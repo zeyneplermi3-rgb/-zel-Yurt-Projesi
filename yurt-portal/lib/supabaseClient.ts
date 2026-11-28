@@ -4,7 +4,7 @@ const supabaseUrl =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "https://pbqiumuzvzlhkbfvlybq.supabase.co";
 const supabaseAnonKey =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "sb_publishable_2TIKq45frzizMAzH9t44qw_IymfzwEA";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBicWl1bXV6dnpsaGtiZnZseWJxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIyMzU5NzYsImV4cCI6MjEwNzgxMTk3Nn0.2WcRI1qiG2ZU6roq02oyi88i1RT0ACt1tWTynMDDBsg";
 
 export function createClient() {
   if (!supabaseUrl || !supabaseAnonKey) {
