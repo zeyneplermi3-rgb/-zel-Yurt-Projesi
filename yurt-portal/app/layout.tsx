@@ -38,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 var session = localStorage.getItem('yurtify_session');
                 if (session) {
                   var parsed = JSON.parse(session);
-                  var maxDur = 8 * 60 * 60 * 1000;
+                  var maxDur = parsed && parsed.rememberMe ? 30 * 24 * 60 * 60 * 1000 : 8 * 60 * 60 * 1000;
                   if (parsed && parsed.role && (!parsed.loginAt || (Date.now() - parsed.loginAt <= maxDur))) {
                     document.documentElement.classList.add('has-session');
                   } else {

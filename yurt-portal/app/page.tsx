@@ -56,6 +56,21 @@ import EntryTimeModal from "../components/modals/EntryTimeModal";
 import { trackGAEvent, trackGAPageView, recordUserActivity } from "../lib/analytics";
 import GoogleAnalyticsLivePanel from "../components/GoogleAnalyticsLivePanel";
 import SuperAdminAnalyticsView from "../components/superadmin/SuperAdminAnalyticsView";
+function persistSession(userObj: any, persistToLocal?: boolean) {
+  if (typeof window === "undefined") return;
+  const serialized = JSON.stringify(userObj);
+  sessionStorage.setItem("yurtify_session", serialized);
+  const shouldPersist =
+    persistToLocal !== undefined
+      ? persistToLocal
+      : Boolean(userObj?.rememberMe || localStorage.getItem("yurtify_session"));
+  if (shouldPersist) {
+    localStorage.setItem("yurtify_session", serialized);
+  } else {
+    localStorage.removeItem("yurtify_session");
+  }
+}
+
 export default function Home() {
   const supabase = createClient();
 
@@ -65,6 +80,9 @@ export default function Home() {
     details: string;
     selectedYurtId?: string;
     selectedYurtName?: string;
+    rememberMe?: boolean;
+    loginAt?: number;
+    sessionToken?: string;
   } | null>(null);
 
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
@@ -100,18 +118,19 @@ export default function Home() {
   const [isSuperAdminLogin, setIsSuperAdminLogin] = useState<boolean>(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  // Beni Hatırla: Kayıtlı kullanıcı adı ve rolü geri yükle
+  // Beni Hatırla: Kayıtlı kullanıcı adı, rol ve tercihi geri yükle
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const savedRemember = localStorage.getItem("yurtify_remember_me") === "true";
+      const savedRememberRaw = localStorage.getItem("yurtify_remember_me");
+      const savedRemember = savedRememberRaw !== "false";
+      setRememberMe(savedRemember);
       const savedUser = localStorage.getItem("yurtify_remembered_username");
       const savedRole = localStorage.getItem("yurtify_remembered_role") as Role;
       if (savedRemember && savedUser) {
-        setRememberMe(true);
         setUsername(savedUser);
         if (savedRole && (savedRole === "ogrenci" || savedRole === "yonetici" || savedRole === "superadmin")) {
           setActiveRole(savedRole);
@@ -1338,12 +1357,17 @@ export default function Home() {
         }
         if (savedSession) {
           const parsedUser = JSON.parse(savedSession);
-          // 8 saatlik güvenli oturum zaman aşımı kontrolü
-          const maxSessionDuration = 8 * 60 * 60 * 1000;
+          // Beni Hatırla seçiliyse 30 gün, değilse 8 saatlik oturum zaman aşımı kontrolü
+          const maxSessionDuration = parsedUser?.rememberMe
+            ? 30 * 24 * 60 * 60 * 1000
+            : 8 * 60 * 60 * 1000;
           const isExpired = parsedUser?.loginAt && Date.now() - parsedUser.loginAt > maxSessionDuration;
           if (parsedUser && parsedUser.role && !isExpired) {
-            setCurrentUser(parsedUser);
-            sessionStorage.setItem("yurtify_session", JSON.stringify(parsedUser));
+            const refreshedUser = parsedUser.rememberMe
+              ? { ...parsedUser, loginAt: Date.now() }
+              : parsedUser;
+            setCurrentUser(refreshedUser);
+            persistSession(refreshedUser);
             document.documentElement.classList.add("has-session");
           } else {
             sessionStorage.removeItem("yurtify_session");
@@ -1770,6 +1794,7 @@ export default function Home() {
         selectedYurtName: activeYurtName,
         sessionToken,
         loginAt: Date.now(),
+        rememberMe,
       };
     } else if (role === "yonetici") {
       userObj = {
@@ -1780,6 +1805,7 @@ export default function Home() {
         selectedYurtName: activeYurtName,
         sessionToken,
         loginAt: Date.now(),
+        rememberMe,
       };
     } else {
       userObj = {
@@ -1790,20 +1816,21 @@ export default function Home() {
         selectedYurtName: activeYurtName,
         sessionToken,
         loginAt: Date.now(),
+        rememberMe,
       };
     }
 
     setCurrentUser(userObj);
     setIsAuthChecking(false);
     if (typeof window !== "undefined") {
-      sessionStorage.setItem("yurtify_session", JSON.stringify(userObj));
+      persistSession(userObj, rememberMe);
       document.documentElement.classList.add("has-session");
       if (rememberMe) {
         localStorage.setItem("yurtify_remember_me", "true");
         localStorage.setItem("yurtify_remembered_username", username.trim());
         localStorage.setItem("yurtify_remembered_role", role);
       } else {
-        localStorage.removeItem("yurtify_remember_me");
+        localStorage.setItem("yurtify_remember_me", "false");
         localStorage.removeItem("yurtify_remembered_username");
         localStorage.removeItem("yurtify_remembered_role");
       }
@@ -3784,7 +3811,7 @@ export default function Home() {
         name: prev.role === "yonetici" ? (settingsToSave.yetkiliAd || prev.name) : prev.name,
       };
       if (typeof window !== "undefined") {
-        sessionStorage.setItem("yurtify_session", JSON.stringify(updated));
+        persistSession(updated);
       }
       return updated;
     });
@@ -4618,7 +4645,7 @@ export default function Home() {
                           };
                           setCurrentUser(updated);
                           if (typeof window !== "undefined") {
-                            sessionStorage.setItem("yurtify_session", JSON.stringify(updated));
+                            persistSession(updated);
                           }
                           fetchDbData(chosenId);
                         }
@@ -4677,10 +4704,13 @@ export default function Home() {
                   role: "superadmin" as const,
                   name: "Sistem Sahibi (Süper Admin)",
                   details: "Platform Yöneticisi • Tüm Yurtlar & Lisans Yönetimi",
+                  rememberMe: currentUser?.rememberMe,
+                  loginAt: Date.now(),
+                  sessionToken: currentUser?.sessionToken,
                 };
                 setCurrentUser(superUser);
                 if (typeof window !== "undefined") {
-                  sessionStorage.setItem("yurtify_session", JSON.stringify(superUser));
+                  persistSession(superUser);
                 }
                 fetchDbData();
               }}
@@ -4879,10 +4909,13 @@ export default function Home() {
                                 details: `Yurt Müdürü • ${yurt.ad}`,
                                 selectedYurtId: yurt.id,
                                 selectedYurtName: yurt.ad,
+                                rememberMe: currentUser?.rememberMe,
+                                loginAt: Date.now(),
+                                sessionToken: currentUser?.sessionToken,
                               };
                               setCurrentUser(managerUser);
                               if (typeof window !== "undefined") {
-                                sessionStorage.setItem("yurtify_session", JSON.stringify(managerUser));
+                                persistSession(managerUser);
                               }
                               fetchDbData(yurt.id);
                             }}
@@ -4985,10 +5018,13 @@ export default function Home() {
                                     details: `Yurt Müdürü • ${yurt.ad}`,
                                     selectedYurtId: yurt.id,
                                     selectedYurtName: yurt.ad,
+                                    rememberMe: currentUser?.rememberMe,
+                                    loginAt: Date.now(),
+                                    sessionToken: currentUser?.sessionToken,
                                   };
                                   setCurrentUser(managerUser);
                                   if (typeof window !== "undefined") {
-                                    sessionStorage.setItem("yurtify_session", JSON.stringify(managerUser));
+                                    persistSession(managerUser);
                                   }
                                   fetchDbData(yurt.id);
                                 }}
