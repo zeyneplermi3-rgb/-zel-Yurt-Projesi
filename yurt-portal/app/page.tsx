@@ -81,6 +81,8 @@ interface DbYurtRow {
   created_at?: string | null;
   admin_kullanici_adi?: string | null;
   admin_sifre?: string | null;
+  gecici_sifre_mi?: boolean | null;
+  gecici_sifre_son_kullanma?: string | null;
   camasirhane_gunluk_limit?: number | null;
   camasirhane_yurt_gunluk_limit?: number | null;
 }
@@ -92,6 +94,7 @@ interface DbStudentRow {
   kullanici_adi?: string | null;
   sifre?: string | null;
   gecici_sifre_mi?: boolean | null;
+  gecici_sifre_son_kullanma?: string | null;
   oda_no?: string | null;
   yatak_no?: string | null;
   telefon?: string | null;
@@ -842,6 +845,28 @@ export default function Home() {
   const [failedLoginAttempts, setFailedLoginAttempts] = useState(0);
   const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
 
+  // Şifremi Unuttum Modal State'leri
+  const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotError, setForgotError] = useState("");
+  const [forgotSuccess, setForgotSuccess] = useState("");
+  const [isForgotSubmitting, setIsForgotSubmitting] = useState(false);
+  const [forgotCooldownSec, setForgotCooldownSec] = useState(0);
+
+  // Yönetici Geçici Şifre Zorunlu Değiştirme Modal State'leri
+  const [managerForcedNewPass, setManagerForcedNewPass] = useState("");
+  const [managerForcedConfirmPass, setManagerForcedConfirmPass] = useState("");
+  const [managerForcedError, setManagerForcedError] = useState("");
+  const [isManagerForcedUpdating, setIsManagerForcedUpdating] = useState(false);
+
+  useEffect(() => {
+    if (forgotCooldownSec <= 0) return;
+    const timer = setTimeout(() => {
+      setForgotCooldownSec((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [forgotCooldownSec]);
+
 
   const [searchTerm, setSearchTerm] = useState("");
   const [cityFilter, setCityFilter] = useState("all");
@@ -945,6 +970,8 @@ export default function Home() {
           kayitTarihi: new Date(d.created_at || Date.now()).toLocaleDateString("tr-TR"),
           admin_kullanici_adi: d.admin_kullanici_adi || "",
           admin_sifre: d.admin_sifre || "",
+          geciciSifreMi: d.gecici_sifre_mi ?? false,
+          geciciSifreSonKullanma: d.gecici_sifre_son_kullanma ?? null,
         }));
         setYurtlar(currentYurtList);
         if (typeof window !== "undefined") {
@@ -997,6 +1024,7 @@ export default function Home() {
           kullaniciAdi: d.kullanici_adi || (d.eposta ? d.eposta.split("@")[0] : ""),
           sifre: d.sifre || "",
           geciciSifreMi: d.gecici_sifre_mi ?? false,
+          geciciSifreSonKullanma: d.gecici_sifre_son_kullanma ?? null,
           odaNo: d.oda_no || "",
           yatakNo: d.yatak_no || "1",
           telefon: d.telefon || undefined,
@@ -2332,6 +2360,8 @@ export default function Home() {
               yurtTuru: d.yurt_turu || "Kız Öğrenci Yurdu",
               admin_kullanici_adi: d.admin_kullanici_adi || "",
               admin_sifre: d.admin_sifre || "",
+              geciciSifreMi: d.gecici_sifre_mi ?? false,
+              geciciSifreSonKullanma: d.gecici_sifre_son_kullanma ?? null,
               kayitTarihi: new Date(d.created_at || Date.now()).toLocaleDateString("tr-TR"),
             }));
             setYurtlar(currentYurtlar);
@@ -2360,6 +2390,16 @@ export default function Home() {
 
         if (!yurtAdminPass || enteredPassword !== yurtAdminPass) {
           recordFailedAttempt("Hatalı yönetici şifresi.");
+          setIsLoading(false);
+          return;
+        }
+
+        if (
+          matchedYurt.geciciSifreMi &&
+          matchedYurt.geciciSifreSonKullanma &&
+          nowMs > new Date(matchedYurt.geciciSifreSonKullanma).getTime()
+        ) {
+          setErrorMessage("Geçici şifrenizin süresi dolmuştur. Lütfen 'Şifremi Unuttum' üzerinden yeni bir geçici şifre isteyiniz.");
           setIsLoading(false);
           return;
         }
@@ -2396,6 +2436,7 @@ export default function Home() {
               kullaniciAdi: d.kullanici_adi || (d.eposta ? d.eposta.split("@")[0] : ""),
               sifre: d.sifre || "",
               geciciSifreMi: d.gecici_sifre_mi ?? false,
+              geciciSifreSonKullanma: d.gecici_sifre_son_kullanma ?? null,
               odaNo: d.oda_no || "",
               yatakNo: d.yatak_no || "1",
               telefon: d.telefon || undefined,
@@ -2494,6 +2535,16 @@ export default function Home() {
           return;
         }
 
+        if (
+          matchedStudent.geciciSifreMi &&
+          matchedStudent.geciciSifreSonKullanma &&
+          nowMs > new Date(matchedStudent.geciciSifreSonKullanma).getTime()
+        ) {
+          setErrorMessage("Geçici şifrenizin süresi dolmuştur. Lütfen 'Şifremi Unuttum' üzerinden yeni bir geçici şifre isteyiniz.");
+          setIsLoading(false);
+          return;
+        }
+
         setFailedLoginAttempts(0);
         setLockoutUntil(null);
         const studentYurt = yurtlar.find((y) => y.id === matchedStudent.yurtId);
@@ -2519,6 +2570,71 @@ export default function Home() {
     setErrorMessage("");
     setUsername("");
     setPassword("");
+  };
+
+  const openForgotPasswordModal = () => {
+    setForgotError("");
+    setForgotSuccess("");
+    const trimmedUser = username.trim();
+    setForgotEmail(trimmedUser.includes("@") ? trimmedUser : "");
+    setIsForgotPasswordOpen(true);
+  };
+
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotError("");
+    setForgotSuccess("");
+
+    const cleanEmail = forgotEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setForgotError("Lütfen geçerli bir e-posta adresi giriniz.");
+      return;
+    }
+
+    if (forgotCooldownSec > 0) {
+      setForgotError(`Yeni bir kod istemeden önce lütfen ${forgotCooldownSec} saniye bekleyiniz.`);
+      return;
+    }
+
+    setIsForgotSubmitting(true);
+    try {
+      const targetRole = activeRole === "yonetici" ? "yonetici" : "ogrenci";
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: cleanEmail,
+          role: targetRole,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+        retryAfter?: number;
+      };
+
+      if (!res.ok || !data.ok) {
+        if (typeof data.retryAfter === "number" && data.retryAfter > 0) {
+          setForgotCooldownSec(data.retryAfter);
+        }
+        setForgotError(data.error || "Şifre sıfırlama talebi işlenemedi.");
+        return;
+      }
+
+      setForgotSuccess(
+        data.message ||
+          "Geçici şifreniz e-posta adresinize gönderildi. Lütfen gelen kutunuzu ve spam klasörünüzü kontrol ediniz."
+      );
+      setForgotCooldownSec(60);
+      setUsername(cleanEmail);
+      setPassword("");
+    } catch {
+      setForgotError("Sunucuya bağlanılamadı. Lütfen internet bağlantınızı kontrol ederek tekrar deneyiniz.");
+    } finally {
+      setIsForgotSubmitting(false);
+    }
   };
 
   // Çıkış Yap: Hem React state'i hem LocalStorage'ı hem Supabase oturumunu temizler
@@ -4170,6 +4286,8 @@ export default function Home() {
                 yetkiliEposta: trimmedEmail || y.yetkiliEposta,
                 admin_kullanici_adi: trimmedUsername,
                 admin_sifre: updatedPassword,
+                geciciSifreMi: false,
+                geciciSifreSonKullanma: null,
               }
             : y
         );
@@ -4186,6 +4304,8 @@ export default function Home() {
             yetkili_eposta: trimmedEmail,
             admin_kullanici_adi: trimmedUsername,
             admin_sifre: updatedPassword,
+            gecici_sifre_mi: false,
+            gecici_sifre_son_kullanma: null,
           })
           .eq("id", targetYurtId)
           .then(({ error }) => {
@@ -4718,9 +4838,15 @@ export default function Home() {
               <div>
                 <div className="flex justify-between items-center mb-1">
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Şifre</label>
-                  <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:underline cursor-pointer font-medium">
-                    Şifremi Unuttum
-                  </span>
+                  {activeRole !== "superadmin" && (
+                    <button
+                      type="button"
+                      onClick={openForgotPasswordModal}
+                      className="text-[11px] text-[#0284C7] dark:text-[#38BDF8] hover:underline cursor-pointer font-semibold py-1 px-1 -mr-1 min-h-[32px] flex items-center"
+                    >
+                      Şifremi Unuttum
+                    </button>
+                  )}
                 </div>
                 <input
                   type="password"
@@ -4809,6 +4935,104 @@ export default function Home() {
             </button>
           </div>
         </div>
+
+        {/* Şifremi Unuttum Modalı */}
+        {isForgotPasswordOpen && (
+          <div
+            className="fixed inset-0 z-[9998] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forgot-password-title"
+          >
+            <div className="w-full max-w-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xl relative my-auto">
+              <div className="flex items-start justify-between gap-3 mb-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 flex items-center justify-center text-[#0284C7] dark:text-[#38BDF8] shrink-0">
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <h2
+                      id="forgot-password-title"
+                      className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight"
+                    >
+                      Şifremi Unuttum
+                    </h2>
+                    <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      {activeRole === "yonetici" ? "Yurt Müdürü Hesabı" : "Öğrenci Hesabı"}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsForgotPasswordOpen(false)}
+                  className="min-w-[44px] min-h-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  aria-label="Kapat"
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-4 leading-relaxed">
+                Sistemde kayıtlı e-posta adresinizi giriniz. Hesabınız doğrulanırsa tek kullanımlık geçici şifreniz e-posta ile gönderilecektir.
+              </p>
+
+              {forgotError && (
+                <div className="p-3 mb-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                  {forgotError}
+                </div>
+              )}
+
+              {forgotSuccess && (
+                <div className="p-3 mb-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold leading-relaxed">
+                  {forgotSuccess}
+                </div>
+              )}
+
+              <form onSubmit={handleForgotPasswordSubmit} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Kayıtlı E-posta Adresi
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="ornek@eposta.com"
+                    autoComplete="email"
+                    className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm focus:outline-hidden focus:border-[#0284C7] focus:ring-1 focus:ring-[#0284C7]"
+                  />
+                </div>
+
+                <div className="pt-1 flex flex-col gap-2">
+                  <button
+                    type="submit"
+                    disabled={isForgotSubmitting || forgotCooldownSec > 0}
+                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-sm shadow-xs transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+                  >
+                    {isForgotSubmitting
+                      ? "Gönderiliyor..."
+                      : forgotCooldownSec > 0
+                        ? `Tekrar Gönder (${forgotCooldownSec} sn)`
+                        : "Geçici Şifre Gönder"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsForgotPasswordOpen(false)}
+                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    {forgotSuccess ? "Giriş Ekranına Dön" : "Vazgeç"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -4817,6 +5041,95 @@ export default function Home() {
   // PANELLER (DASHBOARD)
   // ==========================================
   const openTickets = maintenanceTickets.filter((t) => t.durum !== "Çözüldü").length;
+
+  const activeManagerYurt =
+    currentUser.role === "yonetici"
+      ? yurtlar.find((y) => y.id === currentUser.selectedYurtId) || yurtlar[0]
+      : undefined;
+
+  const isManagerTemporaryPasswordActive = Boolean(
+    currentUser.role === "yonetici" &&
+      !currentUser.name.includes("Süper Admin") &&
+      activeManagerYurt?.geciciSifreMi === true
+  );
+
+  const handleManagerForcedPasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setManagerForcedError("");
+
+    const trimmedNew = managerForcedNewPass.trim();
+    const trimmedConfirm = managerForcedConfirmPass.trim();
+
+    if (!trimmedNew || trimmedNew.length < 6) {
+      setManagerForcedError("Yeni şifreniz en az 6 karakter olmalıdır.");
+      return;
+    }
+    if (
+      trimmedNew.toLowerCase() === "mudur123456" ||
+      (activeManagerYurt?.admin_sifre && trimmedNew === activeManagerYurt.admin_sifre)
+    ) {
+      setManagerForcedError("Yeni şifreniz mevcut geçici şifrenizle aynı olamaz.");
+      return;
+    }
+    if (trimmedNew !== trimmedConfirm) {
+      setManagerForcedError("Girdiğiniz yeni şifreler birbiriyle eşleşmiyor.");
+      return;
+    }
+    if (!activeManagerYurt?.id) {
+      setManagerForcedError("Aktif yurt bilgisi bulunamadı.");
+      return;
+    }
+
+    setIsManagerForcedUpdating(true);
+    try {
+      const { error } = await supabase
+        .from("yurtlar")
+        .update({
+          admin_sifre: trimmedNew,
+          gecici_sifre_mi: false,
+          gecici_sifre_son_kullanma: null,
+        })
+        .eq("id", activeManagerYurt.id);
+
+      if (error) {
+        setManagerForcedError(`Şifre güncellenemedi: ${error.message}`);
+        return;
+      }
+
+      setYurtlar((prev) => {
+        const updatedYurtlar = prev.map((y) =>
+          y.id === activeManagerYurt.id
+            ? {
+                ...y,
+                admin_sifre: trimmedNew,
+                geciciSifreMi: false,
+                geciciSifreSonKullanma: null,
+              }
+            : y
+        );
+        if (typeof window !== "undefined") {
+          localStorage.setItem("yurtify_yurtlar", JSON.stringify(updatedYurtlar));
+        }
+        return updatedYurtlar;
+      });
+
+      setYurtSettings((prev) => {
+        const nextSettings = { ...prev, adminSifre: trimmedNew };
+        if (typeof window !== "undefined") {
+          localStorage.setItem("yurtify_settings", JSON.stringify(nextSettings));
+        }
+        return nextSettings;
+      });
+
+      setManagerForcedNewPass("");
+      setManagerForcedConfirmPass("");
+      showToast("Yeni şifreniz başarıyla belirlendi.");
+    } catch {
+      setManagerForcedError("Şifre güncellenirken beklenmeyen bir hata oluştu.");
+    } finally {
+      setIsManagerForcedUpdating(false);
+    }
+  };
 
   const managerTabItems: {
     id: ManagerTabKey;
@@ -8244,7 +8557,7 @@ export default function Home() {
             onUpdateStudentPassword={(studentName, newPass) => {
               const updated = students.map((s) =>
                 s.adSoyad.trim().toLowerCase() === studentName.trim().toLowerCase()
-                  ? { ...s, sifre: newPass, geciciSifreMi: false }
+                  ? { ...s, sifre: newPass, geciciSifreMi: false, geciciSifreSonKullanma: null }
                   : s
               );
               setStudents(updated);
@@ -8255,7 +8568,7 @@ export default function Home() {
               try {
                 supabase
                   .from("ogrenciler")
-                  .update({ sifre: newPass, gecici_sifre_mi: false })
+                  .update({ sifre: newPass, gecici_sifre_mi: false, gecici_sifre_son_kullanma: null })
                   .ilike("ad_soyad", studentName.trim())
                   .then(({ error }) => {
                     if (error) console.warn("Öğrenci şifre güncelleme uyarısı:", error.message);
@@ -8269,7 +8582,7 @@ export default function Home() {
                     ...s,
                     ...(updates.kullaniciAdi ? { kullaniciAdi: updates.kullaniciAdi.trim() } : {}),
                     ...(updates.eposta ? { eposta: updates.eposta.trim() } : {}),
-                    ...(updates.sifre ? { sifre: updates.sifre, geciciSifreMi: false } : {}),
+                    ...(updates.sifre ? { sifre: updates.sifre, geciciSifreMi: false, geciciSifreSonKullanma: null } : {}),
                   }
                   : s
               );
@@ -8282,7 +8595,7 @@ export default function Home() {
                 supabase.from("ogrenciler").update({
                   ...(updates.kullaniciAdi ? { kullanici_adi: updates.kullaniciAdi.trim() } : {}),
                   ...(updates.eposta ? { eposta: updates.eposta.trim() } : {}),
-                  ...(updates.sifre ? { sifre: updates.sifre, gecici_sifre_mi: false } : {}),
+                  ...(updates.sifre ? { sifre: updates.sifre, gecici_sifre_mi: false, gecici_sifre_son_kullanma: null } : {}),
                 }).ilike("ad_soyad", studentName.trim()).then(({ error }) => {
                   if (error) console.warn("Öğrenci profil güncelleme uyarısı:", error.message);
                 });
@@ -8514,6 +8827,95 @@ export default function Home() {
         onClose={() => setTimePickerModal((prev) => ({ ...prev, isOpen: false }))}
         onSave={handleApplyTimePicker}
       />
+
+      {/* Yurt Müdürü Geçici Şifre Zorunlu Değiştirme Modalı */}
+      {isManagerTemporaryPasswordActive && (
+        <div
+          className="fixed inset-0 z-[9999] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="manager-forced-password-title"
+        >
+          <div className="w-full max-w-md bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xl relative my-auto">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 flex items-center justify-center text-[#0284C7] dark:text-[#38BDF8] shrink-0">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h3
+                  id="manager-forced-password-title"
+                  className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight"
+                >
+                  Geçici Şifrenizi Değiştiriniz
+                </h3>
+                <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Yurt Müdürü Güvenlik Doğrulaması
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-4 leading-relaxed">
+              Hesabınıza geçici şifreniz ile giriş yaptınız. Güvenliğiniz için yönetici paneline devam etmeden önce lütfen yeni ve kalıcı bir şifre belirleyiniz.
+            </p>
+
+            {managerForcedError && (
+              <div className="p-3 mb-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+                {managerForcedError}
+              </div>
+            )}
+
+            <form onSubmit={handleManagerForcedPasswordChange} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Yeni Şifre *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={managerForcedNewPass}
+                  onChange={(e) => setManagerForcedNewPass(e.target.value)}
+                  placeholder="En az 6 karakter"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm focus:outline-hidden focus:border-[#0284C7] focus:ring-1 focus:ring-[#0284C7] min-h-[44px]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Yeni Şifre (Tekrar) *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={managerForcedConfirmPass}
+                  onChange={(e) => setManagerForcedConfirmPass(e.target.value)}
+                  placeholder="Yeni şifrenizi tekrar giriniz"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm focus:outline-hidden focus:border-[#0284C7] focus:ring-1 focus:ring-[#0284C7] min-h-[44px]"
+                />
+              </div>
+
+              <div className="pt-2 flex flex-col gap-2">
+                <button
+                  type="submit"
+                  disabled={isManagerForcedUpdating}
+                  className="w-full py-3 px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-sm shadow-xs transition-colors cursor-pointer text-center min-h-[44px] flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {isManagerForcedUpdating ? "Kaydediliyor..." : "Yeni Şifremi Belirle ve Devam Et"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-xs transition-colors cursor-pointer text-center min-h-[44px]"
+                >
+                  Oturumu Kapat
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

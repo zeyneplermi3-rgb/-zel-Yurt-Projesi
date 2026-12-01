@@ -287,8 +287,11 @@ export default function StudentPortalView({
       setForcedPasswordError("Yeni şifreniz en az 6 karakter olmalıdır.");
       return;
     }
-    if (forcedNewPassword.toLowerCase() === "ogrenci123") {
-      setForcedPasswordError("Yeni şifreniz geçici şifrenizle (ogrenci123) aynı olamaz.");
+    if (
+      forcedNewPassword.toLowerCase() === "ogrenci123" ||
+      (currentStudent?.sifre && forcedNewPassword === currentStudent.sifre)
+    ) {
+      setForcedPasswordError("Yeni şifreniz mevcut geçici şifrenizle aynı olamaz.");
       return;
     }
     if (forcedNewPassword !== forcedConfirmPassword) {

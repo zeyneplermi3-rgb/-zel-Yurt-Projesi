@@ -27,6 +27,8 @@ export interface Yurt {
   kayitTarihi: string;
   admin_kullanici_adi?: string;
   admin_sifre?: string;
+  geciciSifreMi?: boolean;
+  geciciSifreSonKullanma?: string | null;
 }
 
 export interface Student {
@@ -37,6 +39,7 @@ export interface Student {
   eposta?: string;
   sifre?: string;
   geciciSifreMi?: boolean;
+  geciciSifreSonKullanma?: string | null;
   odaNo: string;
   yatakNo: string;
   veliAd?: string;
