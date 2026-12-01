@@ -5345,7 +5345,7 @@ export default function Home() {
 
       {/* Ana Gövde (GPU Transform ile Çekme Hareketi) */}
       <div ref={pullContentRef} className="flex-1 flex flex-col">
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 md:py-8 pb-28 sm:pb-32 space-y-4 sm:space-y-6 md:space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 md:py-8 pb-24 md:pb-8 space-y-4 sm:space-y-6 md:space-y-8">
         {/* ========================================================= */}
         {/* A. SÜPER ADMİN PANELİ */}
         {/* ========================================================= */}
@@ -8656,17 +8656,17 @@ export default function Home() {
         )}
       </main>
 
-      <footer className="mt-auto border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] px-4 py-3 mb-20 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
+      <footer className="mt-auto border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] px-4 py-3 mb-20 md:mb-0 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
         Yurtify • Bilgi & Otomasyon Sistemi
       </footer>
       </div>
 
       {/* ======================================================== */}
-      {/* YÖNETİCİ SABİT ALT GEZİNME ÇUBUĞU (EKRANA ÇİVİLENMİŞ) */}
+      {/* YÖNETİCİ SABİT ALT GEZİNME ÇUBUĞU (YALNIZCA MOBİLDE) */}
       {/* ======================================================== */}
       {currentUser.role === "yonetici" && (
         <nav
-          className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] shadow-lg px-2 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] transform translate-z-0 select-none touch-none"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] shadow-lg px-2 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] transform translate-z-0 select-none touch-none"
           aria-label="Yönetici Alt Menü"
         >
           <div className="flex items-center justify-around gap-0.5 max-w-lg mx-auto">
@@ -8703,11 +8703,11 @@ export default function Home() {
       )}
 
       {/* ======================================================== */}
-      {/* ÖĞRENCİ SABİT ALT GEZİNME ÇUBUĞU (EKRANA ÇİVİLENMİŞ) */}
+      {/* ÖĞRENCİ SABİT ALT GEZİNME ÇUBUĞU (YALNIZCA MOBİLDE) */}
       {/* ======================================================== */}
       {currentUser.role === "ogrenci" && (
         <nav
-          className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] shadow-lg px-2 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] transform translate-z-0 select-none touch-none"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] shadow-lg px-2 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] transform translate-z-0 select-none touch-none"
           aria-label="Öğrenci Alt Menü"
         >
           <div className="flex items-center justify-around gap-1 max-w-lg mx-auto">
