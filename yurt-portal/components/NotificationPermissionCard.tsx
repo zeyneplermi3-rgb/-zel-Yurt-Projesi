@@ -74,6 +74,7 @@ export default function NotificationPermissionCard({
   userName,
   onStatusToast,
 }: NotificationPermissionCardProps) {
+  const [isOpen, setIsOpen] = useState(false);
   const [permissionState, setPermissionState] = useState<
     "checking" | "granted" | "default" | "denied" | "ios_pwa" | "unsupported"
   >("checking");
@@ -81,7 +82,6 @@ export default function NotificationPermissionCard({
   const [isLoading, setIsLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
-  const [isPrefsOpen, setIsPrefsOpen] = useState(true);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -154,11 +154,23 @@ export default function NotificationPermissionCard({
   const enabledCount = categoryItems.filter((item) => prefs[item.key]).length;
 
   return (
-    <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 bg-[#F1F5F9] dark:bg-[#0F172A] text-[#0284C7]">
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs transition-all">
+      {/* Açılır / Kapanır Kart Başlığı */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-expanded={isOpen}
+        className="w-full p-4 sm:p-6 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#F8FAFC]/60 dark:hover:bg-[#0F172A]/40 cursor-pointer"
+      >
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <div
+            className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+              isOpen
+                ? "bg-[#0284C7] text-white"
+                : "bg-[#F1F5F9] dark:bg-[#0F172A] text-[#0284C7]"
+            }`}
+          >
+            <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -168,7 +180,7 @@ export default function NotificationPermissionCard({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm sm:text-base font-black text-[#0F172A] dark:text-[#F1F5F9]">
+              <h3 className="text-sm sm:text-base font-black text-[#0F172A] dark:text-[#F1F5F9] truncate">
                 Anlık Bildirimler
               </h3>
               {permissionState === "granted" && hasSavedToken && (
@@ -177,76 +189,78 @@ export default function NotificationPermissionCard({
                 </span>
               )}
             </div>
-            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">
-              Hangi bildirimleri almak istediğinizi aşağıdan seçebilirsiniz ({enabledCount}/{categoryItems.length} açık).
-            </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          {permissionState === "ios_pwa" ? (
-            <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2">
-              Paylaş &gt; Ana Ekrana Ekle gerekli
-            </span>
-          ) : permissionState === "unsupported" ? (
-            <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 py-2">
-              Desteklenmiyor
-            </span>
-          ) : permissionState === "granted" && hasSavedToken ? (
-            <>
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={handleEnable}
-                className="px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-bold bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer disabled:opacity-60"
-              >
-                Yenile
-              </button>
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={handleDisable}
-                className="px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-60"
-              >
-                Kapat
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              disabled={isLoading || permissionState === "checking"}
-              onClick={handleEnable}
-              className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold bg-[#0284C7] hover:bg-[#0369A1] text-white border border-[#0369A1] transition-colors cursor-pointer disabled:opacity-60 shadow-xs"
-            >
-              {isLoading ? "Etkinleştiriliyor..." : "Bildirimleri Aç"}
-            </button>
-          )}
+          <div
+            className={`w-8 h-8 rounded-xl flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] transition-transform duration-300 ${
+              isOpen ? "rotate-180 bg-[#F1F5F9] dark:bg-[#1E293B]" : ""
+            }`}
+          >
+            <svg className="w-4 h-4 text-[#0F172A] dark:text-[#F1F5F9]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
         </div>
-      </div>
+      </button>
 
-      {/* Bildirim Tercihleri (Açık / Kapalı Seçimi) */}
-      <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#334155] space-y-2.5">
-        <button
-          type="button"
-          onClick={() => setIsPrefsOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between text-left py-1 cursor-pointer min-h-[36px]"
-        >
-          <span className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-            Bildirim Tercihleri
-          </span>
-          <span className="text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-            {isPrefsOpen ? "Gizle" : "Düzenle"}
-          </span>
-        </button>
+      {/* Açılır İçerik */}
+      {isOpen && (
+        <div className="border-t border-[#E2E8F0] dark:border-[#334155] p-5 sm:p-8 animate-accordion-down space-y-4 bg-white dark:bg-[#1E293B]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">
+              Hangi bildirimleri almak istediğinizi aşağıdan seçebilirsiniz ({enabledCount}/{categoryItems.length} açık).
+            </p>
 
-        {isPrefsOpen && (
+            <div className="flex items-center gap-2 shrink-0">
+              {permissionState === "ios_pwa" ? (
+                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2">
+                  Paylaş &gt; Ana Ekrana Ekle gerekli
+                </span>
+              ) : permissionState === "unsupported" ? (
+                <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 py-2">
+                  Desteklenmiyor
+                </span>
+              ) : permissionState === "granted" && hasSavedToken ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={handleEnable}
+                    className="px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-bold bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    Yenile
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={handleDisable}
+                    className="px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    Kapat
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isLoading || permissionState === "checking"}
+                  onClick={handleEnable}
+                  className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold bg-[#0284C7] hover:bg-[#0369A1] text-white border border-[#0369A1] transition-colors cursor-pointer disabled:opacity-60 shadow-xs"
+                >
+                  {isLoading ? "Etkinleştiriliyor..." : "Bildirimleri Aç"}
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="space-y-2">
             {categoryItems.map((item) => {
               const isEnabled = prefs[item.key];
               return (
                 <div
                   key={item.key}
-                  className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] min-h-[52px]"
+                  className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] min-h-[52px]"
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">
@@ -277,31 +291,31 @@ export default function NotificationPermissionCard({
               );
             })}
           </div>
-        )}
-      </div>
 
-      {permissionState === "denied" && (
-        <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 rounded-xl p-2.5">
-          Bildirim izni tarayıcıda engellenmiş görünüyor. Site ayarlarından bildirim iznini açıp tekrar deneyin.
-        </p>
-      )}
+          {permissionState === "denied" && (
+            <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 rounded-xl p-2.5">
+              Bildirim izni tarayıcıda engellenmiş görünüyor. Site ayarlarından bildirim iznini açıp tekrar deneyin.
+            </p>
+          )}
 
-      {permissionState === "ios_pwa" && (
-        <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-2.5">
-          iPhone&apos;da anlık bildirim alabilmek için Safari&apos;de Paylaş butonuna basıp <strong>Ana Ekrana Ekle</strong> deyin ve uygulamayı ana ekrandan açarak buradan bildirimleri etkinleştirin.
-        </p>
-      )}
+          {permissionState === "ios_pwa" && (
+            <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-2.5">
+              iPhone&apos;da anlık bildirim alabilmek için Safari&apos;de Paylaş butonuna basıp <strong>Ana Ekrana Ekle</strong> deyin ve uygulamayı ana ekrandan açarak buradan bildirimleri etkinleştirin.
+            </p>
+          )}
 
-      {feedback && (
-        <p
-          className={`text-[11px] font-semibold rounded-xl p-2.5 border ${
-            feedback.ok
-              ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-              : "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-          }`}
-        >
-          {feedback.text}
-        </p>
+          {feedback && (
+            <p
+              className={`text-[11px] font-semibold rounded-xl p-2.5 border ${
+                feedback.ok
+                  ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                  : "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+              }`}
+            >
+              {feedback.text}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

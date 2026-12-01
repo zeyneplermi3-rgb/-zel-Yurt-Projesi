@@ -1841,7 +1841,16 @@ export default function StudentPortalView({
             )}
           </div>
 
-          {/* 2. GÖRÜNÜM & TEMA AYARLARI (AŞAĞIYA AÇILIR BUTON KART) */}
+          {/* 2. ANLIK BİLDİRİM AYARLARI (AŞAĞIYA AÇILIR BUTON KART) */}
+          <NotificationPermissionCard
+            yurtId={currentUser.selectedYurtId || yurtlar[0]?.id}
+            userRole={currentUser.role || "ogrenci"}
+            userIdentifier={studentEmail || studentUsername || currentUser.name}
+            userName={currentUser.name}
+            onStatusToast={showToast}
+          />
+
+          {/* 3. GÖRÜNÜM & TEMA AYARLARI (AŞAĞIYA AÇILIR BUTON KART) */}
           <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs transition-all">
             <button
               type="button"
@@ -2048,15 +2057,6 @@ export default function StudentPortalView({
               </div>
             )}
           </div>
-
-          {/* Anlık Bildirim Ayarları */}
-          <NotificationPermissionCard
-            yurtId={currentUser.selectedYurtId || yurtlar[0]?.id}
-            userRole={currentUser.role || "ogrenci"}
-            userIdentifier={studentEmail || studentUsername || currentUser.name}
-            userName={currentUser.name}
-            onStatusToast={showToast}
-          />
 
           {/* Çıkış Yap Butonu */}
           {onLogout && (
