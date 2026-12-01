@@ -5,6 +5,71 @@ import { requestNotificationPermissionAndGetToken } from "./firebaseClient";
 import { Role } from "../types";
 
 const FCM_TOKEN_STORAGE_KEY = "yurtify_fcm_token";
+const NOTIFICATION_PREFS_STORAGE_KEY = "yurtify_notification_prefs";
+
+export type NotificationCategory = "announcements" | "laundry" | "maintenance";
+
+export interface NotificationPreferences {
+  announcements: boolean;
+  laundry: boolean;
+  maintenance: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  announcements: true,
+  laundry: true,
+  maintenance: true,
+};
+
+export function getNotificationPreferences(): NotificationPreferences {
+  if (typeof window === "undefined") {
+    return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+  }
+  try {
+    const raw = localStorage.getItem(NOTIFICATION_PREFS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+    const parsed = JSON.parse(raw);
+    return {
+      announcements: parsed?.announcements !== false,
+      laundry: parsed?.laundry !== false,
+      maintenance: parsed?.maintenance !== false,
+    };
+  } catch {
+    return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+  }
+}
+
+export async function saveNotificationPreferences(
+  prefs: NotificationPreferences
+): Promise<{ ok: boolean; syncedToDb: boolean }> {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(NOTIFICATION_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  }
+
+  if (typeof window === "undefined") {
+    return { ok: true, syncedToDb: false };
+  }
+
+  const savedToken = localStorage.getItem(FCM_TOKEN_STORAGE_KEY);
+  if (!savedToken) {
+    return { ok: true, syncedToDb: false };
+  }
+
+  try {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("push_tokens")
+      .update({
+        preferences: prefs,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("fcm_token", savedToken);
+
+    return { ok: true, syncedToDb: !error };
+  } catch {
+    return { ok: true, syncedToDb: false };
+  }
+}
 
 export interface RegisterTokenInput {
   yurtId?: string;
@@ -23,21 +88,32 @@ export async function registerDevicePushToken(input: RegisterTokenInput): Promis
     return { ok: false, message: result.message };
   }
 
+  const prefs = getNotificationPreferences();
+
   try {
     const supabase = createClient();
-    const { error } = await supabase.from("push_tokens").upsert(
-      {
-        yurt_id: input.yurtId || null,
-        user_role: input.userRole,
-        user_identifier: input.userIdentifier.trim().toLowerCase(),
-        user_name: (input.userName || input.userIdentifier).trim(),
-        fcm_token: result.token,
-        platform: result.platform,
-        is_active: true,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "fcm_token" }
-    );
+    const basePayload = {
+      yurt_id: input.yurtId || null,
+      user_role: input.userRole,
+      user_identifier: input.userIdentifier.trim().toLowerCase(),
+      user_name: (input.userName || input.userIdentifier).trim(),
+      fcm_token: result.token,
+      platform: result.platform,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    };
+
+    let { error } = await supabase
+      .from("push_tokens")
+      .upsert({ ...basePayload, preferences: prefs }, { onConflict: "fcm_token" });
+
+    // Eğer Veritabanında preferences kolonu henüz eklenmediyse geriye dönük uyumlu kaydet
+    if (error && error.message?.toLowerCase().includes("preferences")) {
+      const retry = await supabase
+        .from("push_tokens")
+        .upsert(basePayload, { onConflict: "fcm_token" });
+      error = retry.error;
+    }
 
     if (error) {
       return {
@@ -84,6 +160,7 @@ export async function sendPushNotification(params: {
   targetRole?: "ogrenci" | "yonetici" | "superadmin" | "all";
   targetIdentifier?: string;
   targetName?: string;
+  category?: NotificationCategory;
   title: string;
   body: string;
   url?: string;

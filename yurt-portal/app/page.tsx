@@ -58,7 +58,12 @@ import GoogleAnalyticsLivePanel from "../components/GoogleAnalyticsLivePanel";
 import SuperAdminAnalyticsView from "../components/superadmin/SuperAdminAnalyticsView";
 import NotificationPermissionCard from "../components/NotificationPermissionCard";
 import { subscribeForegroundMessages } from "../lib/firebaseClient";
-import { deactivateCurrentPushToken, sendPushNotification } from "../lib/notifications";
+import {
+  deactivateCurrentPushToken,
+  getNotificationPreferences,
+  NotificationCategory,
+  sendPushNotification,
+} from "../lib/notifications";
 function persistSession(userObj: any, persistToLocal?: boolean) {
   if (typeof window === "undefined") return;
   const serialized = JSON.stringify(userObj);
@@ -772,6 +777,11 @@ export default function Home() {
 
     subscribeForegroundMessages((payload) => {
       if (cancelled) return;
+      const category = payload?.data?.category as NotificationCategory | undefined;
+      if (category) {
+        const prefs = getNotificationPreferences();
+        if (prefs[category] === false) return;
+      }
       const title = payload?.notification?.title || payload?.data?.title || "Yurtify";
       const body = payload?.notification?.body || payload?.data?.body || "Yeni bir bildiriminiz var.";
       setForegroundPush({ title, body });
@@ -2690,6 +2700,7 @@ export default function Home() {
         yurtId: customYurtId || currentUser?.selectedYurtId || yurtlar[0]?.id,
         targetRole: "ogrenci",
         targetName: promotedSlot.ogrenciAd,
+        category: "laundry",
         title: "Çamaşırhane Sıranız Onaylandı",
         body: `${cleanMachineName(promotedSlot.makineNo)} (${promotedSlot.saatAraligi}) için beklediğiniz randevu asil sıraya yükseltildi.`,
         url: "/",
@@ -4036,6 +4047,7 @@ export default function Home() {
         yurtId: targetYurtId,
         targetRole: "ogrenci",
         targetName: targetTicket.bildiren,
+        category: "maintenance",
         title: "Arıza Talebiniz Güncellendi",
         body: `"${targetTicket.baslik}" talebinizin durumu "${targetedNextDurum}" olarak güncellendi.`,
         url: "/",
@@ -4220,6 +4232,7 @@ export default function Home() {
     sendPushNotification({
       yurtId: targetYurtId,
       targetRole: "ogrenci",
+      category: "announcements",
       title: created.oncelik === "Acil" ? `Acil Duyuru: ${created.baslik}` : `Yeni Duyuru: ${created.baslik}`,
       body: created.icerik.slice(0, 140),
       url: "/",
@@ -8151,6 +8164,7 @@ export default function Home() {
               sendPushNotification({
                 yurtId: targetYurtId,
                 targetRole: "yonetici",
+                category: "maintenance",
                 title: `Yeni Arıza Bildirimi (Oda ${ticket.odaNo})`,
                 body: `${ticket.bildiren || "Öğrenci"}: ${ticket.baslik}`,
                 url: "/",

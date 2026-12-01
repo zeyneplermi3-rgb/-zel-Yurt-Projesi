@@ -3,7 +3,15 @@
 import { useState, useEffect } from "react";
 import { Role } from "../types";
 import { isIosNonStandalone } from "../lib/firebaseClient";
-import { registerDevicePushToken, deactivateCurrentPushToken } from "../lib/notifications";
+import {
+  registerDevicePushToken,
+  deactivateCurrentPushToken,
+  getNotificationPreferences,
+  saveNotificationPreferences,
+  NotificationCategory,
+  NotificationPreferences,
+  DEFAULT_NOTIFICATION_PREFERENCES,
+} from "../lib/notifications";
 
 interface NotificationPermissionCardProps {
   yurtId?: string;
@@ -11,6 +19,52 @@ interface NotificationPermissionCardProps {
   userIdentifier: string;
   userName?: string;
   onStatusToast?: (message: string) => void;
+}
+
+interface CategoryItem {
+  key: NotificationCategory;
+  title: string;
+  description: string;
+}
+
+function getCategoryItems(userRole: Role): CategoryItem[] {
+  if (userRole === "yonetici" || userRole === "superadmin") {
+    return [
+      {
+        key: "maintenance",
+        title: "Yeni Arıza Talepleri",
+        description: "Öğrenciler yeni arıza kaydı açtığında bildirim alın.",
+      },
+      {
+        key: "announcements",
+        title: "Duyuru Bildirimleri",
+        description: "Yurt genelinde yayınlanan duyurular için bildirim alın.",
+      },
+      {
+        key: "laundry",
+        title: "Çamaşırhane Hareketleri",
+        description: "Çamaşırhane sırası ve yükseltme durumlarında bildirim alın.",
+      },
+    ];
+  }
+
+  return [
+    {
+      key: "announcements",
+      title: "Yurt Duyuruları",
+      description: "Yönetim yeni duyuru yayınladığında bildirim alın.",
+    },
+    {
+      key: "laundry",
+      title: "Çamaşırhane Sırası",
+      description: "Yedek sıranız asil randevuya yükseldiğinde bildirim alın.",
+    },
+    {
+      key: "maintenance",
+      title: "Arıza Güncellemeleri",
+      description: "Açtığınız arıza talebinin durumu değiştiğinde bildirim alın.",
+    },
+  ];
 }
 
 export default function NotificationPermissionCard({
@@ -26,9 +80,13 @@ export default function NotificationPermissionCard({
   const [hasSavedToken, setHasSavedToken] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
+  const [isPrefsOpen, setIsPrefsOpen] = useState(true);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+
+    setPrefs(getNotificationPreferences());
 
     if (isIosNonStandalone()) {
       setPermissionState("ios_pwa");
@@ -83,8 +141,20 @@ export default function NotificationPermissionCard({
     }
   };
 
+  const handleToggleCategory = async (category: NotificationCategory) => {
+    const nextPrefs: NotificationPreferences = {
+      ...prefs,
+      [category]: !prefs[category],
+    };
+    setPrefs(nextPrefs);
+    await saveNotificationPreferences(nextPrefs);
+  };
+
+  const categoryItems = getCategoryItems(userRole);
+  const enabledCount = categoryItems.filter((item) => prefs[item.key]).length;
+
   return (
-    <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
+    <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 bg-[#F1F5F9] dark:bg-[#0F172A] text-[#0284C7]">
@@ -108,7 +178,7 @@ export default function NotificationPermissionCard({
               )}
             </div>
             <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">
-              Duyurular, arıza güncellemeleri ve çamaşırhane sırası bildirimleri alın.
+              Hangi bildirimleri almak istediğinizi aşağıdan seçebilirsiniz ({enabledCount}/{categoryItems.length} açık).
             </p>
           </div>
         </div>
@@ -152,6 +222,62 @@ export default function NotificationPermissionCard({
             </button>
           )}
         </div>
+      </div>
+
+      {/* Bildirim Tercihleri (Açık / Kapalı Seçimi) */}
+      <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#334155] space-y-2.5">
+        <button
+          type="button"
+          onClick={() => setIsPrefsOpen((prev) => !prev)}
+          className="w-full flex items-center justify-between text-left py-1 cursor-pointer min-h-[36px]"
+        >
+          <span className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+            Bildirim Tercihleri
+          </span>
+          <span className="text-[11px] font-semibold text-[#0284C7] dark:text-[#38BDF8]">
+            {isPrefsOpen ? "Gizle" : "Düzenle"}
+          </span>
+        </button>
+
+        {isPrefsOpen && (
+          <div className="space-y-2">
+            {categoryItems.map((item) => {
+              const isEnabled = prefs[item.key];
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] min-h-[52px]"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                      {item.title}
+                    </div>
+                    <div className="text-[11px] text-[#64748B] dark:text-[#94A3B8] leading-snug mt-0.5">
+                      {item.description}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isEnabled}
+                    aria-label={`${item.title} bildirimini ${isEnabled ? "kapat" : "aç"}`}
+                    onClick={() => handleToggleCategory(item.key)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      isEnabled ? "bg-[#0284C7]" : "bg-stone-300 dark:bg-slate-700"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                        isEnabled ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {permissionState === "denied" && (

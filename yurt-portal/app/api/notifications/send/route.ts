@@ -4,15 +4,23 @@ import { getFirebaseAdminMessaging, isFirebaseAdminConfigured } from "../../../.
 
 export const runtime = "nodejs";
 
+type NotificationCategory = "announcements" | "laundry" | "maintenance";
+
 interface SendNotificationBody {
   yurtId?: string;
   targetRole?: "ogrenci" | "yonetici" | "superadmin" | "all";
   targetIdentifier?: string;
   targetName?: string;
+  category?: NotificationCategory;
   title: string;
   body: string;
   url?: string;
   data?: Record<string, string>;
+}
+
+interface PushTokenRow {
+  fcm_token: string;
+  preferences?: Partial<Record<NotificationCategory, boolean>> | null;
 }
 
 export async function POST(req: NextRequest) {
@@ -60,35 +68,51 @@ export async function POST(req: NextRequest) {
 
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    let query = supabase
-      .from("push_tokens")
-      .select("fcm_token")
-      .eq("is_active", true);
+    const buildQuery = (selectCols: string) => {
+      let q = supabase.from("push_tokens").select(selectCols).eq("is_active", true);
+      if (payload.yurtId) {
+        q = q.eq("yurt_id", payload.yurtId);
+      }
+      if (payload.targetRole && payload.targetRole !== "all") {
+        q = q.eq("user_role", payload.targetRole);
+      }
+      if (payload.targetIdentifier) {
+        q = q.ilike("user_identifier", payload.targetIdentifier.trim());
+      }
+      if (payload.targetName) {
+        q = q.ilike("user_name", payload.targetName.trim());
+      }
+      return q;
+    };
 
-    if (payload.yurtId) {
-      query = query.eq("yurt_id", payload.yurtId);
-    }
-    if (payload.targetRole && payload.targetRole !== "all") {
-      query = query.eq("user_role", payload.targetRole);
-    }
-    if (payload.targetIdentifier) {
-      query = query.ilike("user_identifier", payload.targetIdentifier.trim());
-    }
-    if (payload.targetName) {
-      query = query.ilike("user_name", payload.targetName.trim());
+    let rows: PushTokenRow[] | null = null;
+    let queryError: { message: string } | null = null;
+
+    const firstTry = await buildQuery("fcm_token, preferences");
+    if (firstTry.error && firstTry.error.message?.toLowerCase().includes("preferences")) {
+      const fallbackTry = await buildQuery("fcm_token");
+      rows = fallbackTry.data as PushTokenRow[] | null;
+      queryError = fallbackTry.error;
+    } else {
+      rows = firstTry.data as PushTokenRow[] | null;
+      queryError = firstTry.error;
     }
 
-    const { data: rows, error } = await query;
-
-    if (error) {
+    if (queryError) {
       return NextResponse.json(
-        { ok: false, error: `Token sorgu hatası: ${error.message}` },
+        { ok: false, error: `Token sorgu hatası: ${queryError.message}` },
         { status: 500 }
       );
     }
 
+    const category = payload.category;
+    const eligibleRows = (rows || []).filter((row) => {
+      if (!category || !row.preferences) return true;
+      return row.preferences[category] !== false;
+    });
+
     const tokens = Array.from(
-      new Set((rows || []).map((r: { fcm_token: string }) => r.fcm_token).filter(Boolean))
+      new Set(eligibleRows.map((r) => r.fcm_token).filter(Boolean))
     );
 
     if (tokens.length === 0) {
@@ -107,6 +131,7 @@ export async function POST(req: NextRequest) {
 
     const extraData: Record<string, string> = {
       ...(payload.data || {}),
+      ...(category ? { category } : {}),
       title,
       body,
       url: payload.url || "/",
