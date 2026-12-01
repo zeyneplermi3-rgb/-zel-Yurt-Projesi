@@ -12,6 +12,7 @@ export type NotificationCategory =
   | "announcements"
   | "laundry_reminder"
   | "laundry_finished"
+  | "laundry_booking"
   | "maintenance";
 
 export interface NotificationPreferences {
@@ -19,6 +20,7 @@ export interface NotificationPreferences {
   announcements: boolean;
   laundry_reminder: boolean;
   laundry_finished: boolean;
+  laundry_booking: boolean;
   maintenance: boolean;
 }
 
@@ -27,6 +29,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   announcements: true,
   laundry_reminder: true,
   laundry_finished: true,
+  laundry_booking: true,
   maintenance: true,
 };
 
@@ -43,6 +46,7 @@ export function getNotificationPreferences(): NotificationPreferences {
       announcements: parsed?.announcements !== false,
       laundry_reminder: parsed?.laundry_reminder !== false && parsed?.laundry !== false,
       laundry_finished: parsed?.laundry_finished !== false && parsed?.laundry !== false,
+      laundry_booking: parsed?.laundry_booking !== false && parsed?.laundry !== false,
       maintenance: parsed?.maintenance !== false,
     };
   } catch {

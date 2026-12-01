@@ -118,13 +118,13 @@ CREATE TABLE IF NOT EXISTS public.push_tokens (
     fcm_token TEXT NOT NULL UNIQUE,
     platform VARCHAR(30) DEFAULT 'web',
     is_active BOOLEAN NOT NULL DEFAULT true,
-    preferences JSONB NOT NULL DEFAULT '{"menu": true, "announcements": true, "laundry_reminder": true, "laundry_finished": true, "maintenance": true}'::jsonb,
+    preferences JSONB NOT NULL DEFAULT '{"menu": true, "announcements": true, "laundry_reminder": true, "laundry_finished": true, "laundry_booking": true, "maintenance": true}'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 ALTER TABLE public.push_tokens
-    ADD COLUMN IF NOT EXISTS preferences JSONB NOT NULL DEFAULT '{"menu": true, "announcements": true, "laundry_reminder": true, "laundry_finished": true, "maintenance": true}'::jsonb;
+    ADD COLUMN IF NOT EXISTS preferences JSONB NOT NULL DEFAULT '{"menu": true, "announcements": true, "laundry_reminder": true, "laundry_finished": true, "laundry_booking": true, "maintenance": true}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_push_tokens_yurt_role_active
     ON public.push_tokens (yurt_id, user_role, is_active);

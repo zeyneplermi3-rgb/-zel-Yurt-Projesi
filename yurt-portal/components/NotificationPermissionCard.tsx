@@ -31,24 +31,14 @@ function getCategoryItems(userRole: Role): CategoryItem[] {
   if (userRole === "yonetici" || userRole === "superadmin") {
     return [
       {
+        key: "laundry_booking",
+        title: "Çamaşırhane Sırası Bildirimi",
+        description: "Öğrenci çamaşırhane sırası aldığında bildirim alın.",
+      },
+      {
         key: "maintenance",
-        title: "Yeni Arıza Talepleri",
-        description: "Öğrenciler yeni arıza kaydı açtığında bildirim alın.",
-      },
-      {
-        key: "announcements",
-        title: "Duyuru Bildirimleri",
-        description: "Yurt genelinde yayınlanan duyurular için bildirim alın.",
-      },
-      {
-        key: "laundry_reminder",
-        title: "Çamaşırhane Sırası Hatırlatma",
-        description: "Çamaşırhane sırası ve yükseltme durumlarında bildirim alın.",
-      },
-      {
-        key: "laundry_finished",
-        title: "Çamaşırhane Bitiş Hatırlatma",
-        description: "Makine yıkamayı bitirdiğinde bildirim alın.",
+        title: "Arıza Bildirimleri",
+        description: "Öğrenci yeni arıza kaydı bildirdiğinde bildirim alın.",
       },
     ];
   }

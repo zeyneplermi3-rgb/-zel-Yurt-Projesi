@@ -9,6 +9,7 @@ type NotificationCategory =
   | "announcements"
   | "laundry_reminder"
   | "laundry_finished"
+  | "laundry_booking"
   | "maintenance";
 
 interface SendNotificationBody {

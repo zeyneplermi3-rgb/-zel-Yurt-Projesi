@@ -8191,6 +8191,15 @@ export default function Home() {
               } catch (err) {
                 console.warn("Öğrenci randevu kayıt hatası:", err);
               }
+
+              sendPushNotification({
+                yurtId: targetYurtId,
+                targetRole: "yonetici",
+                category: "laundry_booking",
+                title: `Yeni Çamaşırhane Sırası (${normalizedSlot.makineNo})`,
+                body: `${normalizedSlot.ogrenciAd} (Oda ${normalizedSlot.odaNo}) • ${normalizedSlot.tarih} ${normalizedSlot.saatAraligi}${normalizedSlot.not?.includes("Yedek") ? " (Yedek)" : ""}`,
+                url: "/",
+              });
             }}
             onCancelLaundrySlot={(slotId) => {
               const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
