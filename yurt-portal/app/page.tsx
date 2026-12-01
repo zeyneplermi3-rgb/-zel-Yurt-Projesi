@@ -2480,11 +2480,59 @@ export default function Home() {
 
   // D. Yurt Bilgilerini Düzenle
   const handleOpenEditYurt = (yurt: Yurt) => {
-    setEditingYurt(yurt);
+    const isCurrentActiveYurt =
+      currentUser?.selectedYurtId === yurt.id || yurtlar.length === 1;
+    const syncedYurt: Yurt = {
+      ...yurt,
+      admin_kullanici_adi:
+        yurt.admin_kullanici_adi ||
+        (isCurrentActiveYurt ? yurtSettings.adminKullaniciAdi : "") ||
+        yurt.yetkiliEposta,
+    };
+    setEditingYurt(syncedYurt);
     setIsEditModalOpen(true);
   };
 
   const handleUpdateYurt = async (updatedData: Partial<Yurt> & { id: string }) => {
+    const nextAdminUsername = (
+      updatedData.admin_kullanici_adi ||
+      updatedData.yetkiliEposta ||
+      ""
+    ).trim();
+
+    setYurtlar((prev) => {
+      const updatedList = prev.map((y) =>
+        y.id === updatedData.id
+          ? {
+              ...y,
+              ...updatedData,
+              admin_kullanici_adi: nextAdminUsername || y.admin_kullanici_adi,
+            }
+          : y
+      );
+      if (typeof window !== "undefined") {
+        localStorage.setItem("yurtify_yurtlar", JSON.stringify(updatedList));
+      }
+      return updatedList;
+    });
+
+    if (currentUser?.selectedYurtId === updatedData.id || yurtlar.length === 1) {
+      setYurtSettings((prev) => {
+        const nextSettings = {
+          ...prev,
+          ad: updatedData.ad || prev.ad,
+          yetkiliAd: updatedData.yetkiliAd || prev.yetkiliAd,
+          adminEposta: updatedData.yetkiliEposta || prev.adminEposta,
+          adminKullaniciAdi: nextAdminUsername || prev.adminKullaniciAdi,
+          adminSifre: updatedData.admin_sifre || prev.adminSifre,
+        };
+        if (typeof window !== "undefined") {
+          localStorage.setItem("yurtify_settings", JSON.stringify(nextSettings));
+        }
+        return nextSettings;
+      });
+    }
+
     try {
       const payload: any = {
         ad: updatedData.ad,
@@ -2496,7 +2544,7 @@ export default function Home() {
         yetkili_ad: updatedData.yetkiliAd,
         yetkili_tel: updatedData.yetkiliTel,
         yetkili_eposta: updatedData.yetkiliEposta,
-        admin_kullanici_adi: updatedData.admin_kullanici_adi,
+        admin_kullanici_adi: nextAdminUsername,
         admin_sifre: updatedData.admin_sifre,
       };
 
@@ -4078,8 +4126,13 @@ export default function Home() {
       updatedPassword = adminPasswordForm.yeniSifre.trim();
     }
 
+    const trimmedUsername = (yurtSettings.adminKullaniciAdi || "").trim() || (yurtSettings.adminEposta || "").trim();
+    const trimmedEmail = (yurtSettings.adminEposta || "").trim();
+
     const settingsToSave = {
       ...yurtSettings,
+      adminKullaniciAdi: trimmedUsername,
+      adminEposta: trimmedEmail,
       adminSifre: updatedPassword,
     };
 
@@ -4090,12 +4143,29 @@ export default function Home() {
 
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
     if (targetYurtId) {
+      setYurtlar((prev) => {
+        const updatedYurtlar = prev.map((y) =>
+          y.id === targetYurtId
+            ? {
+                ...y,
+                yetkiliEposta: trimmedEmail || y.yetkiliEposta,
+                admin_kullanici_adi: trimmedUsername,
+                admin_sifre: updatedPassword,
+              }
+            : y
+        );
+        if (typeof window !== "undefined") {
+          localStorage.setItem("yurtify_yurtlar", JSON.stringify(updatedYurtlar));
+        }
+        return updatedYurtlar;
+      });
+
       try {
         supabase
           .from("yurtlar")
           .update({
-            yetkili_eposta: settingsToSave.adminEposta,
-            admin_kullanici_adi: settingsToSave.adminKullaniciAdi,
+            yetkili_eposta: trimmedEmail,
+            admin_kullanici_adi: trimmedUsername,
             admin_sifre: updatedPassword,
           })
           .eq("id", targetYurtId)
@@ -5101,6 +5171,9 @@ export default function Home() {
                         <div className="text-[11px] space-y-0.5">
                           <div className="text-[#0F172A]">Yetkili: <strong>{yurt.yetkiliAd}</strong></div>
                           <div className="text-[#64748B] text-[10px] truncate">{yurt.yetkiliEposta}</div>
+                          <div className="text-[#0284C7] text-[10px] font-semibold truncate">
+                            Kullanıcı Adı: {yurt.admin_kullanici_adi || yurt.yetkiliEposta}
+                          </div>
                         </div>
 
                         {/* Aksiyon Butonları */}
@@ -5183,6 +5256,9 @@ export default function Home() {
                             <td className="p-4">
                               <div className="font-medium text-[#0F172A]">{yurt.yetkiliAd}</div>
                               <div className="text-[#64748B] text-[11px]">{yurt.yetkiliEposta}</div>
+                              <div className="text-[#0284C7] text-[10px] font-semibold mt-0.5">
+                                Kullanıcı Adı: {yurt.admin_kullanici_adi || yurt.yetkiliEposta}
+                              </div>
                             </td>
 
                             <td className="p-4">

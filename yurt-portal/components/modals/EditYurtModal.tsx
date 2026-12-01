@@ -25,6 +25,7 @@ export default function EditYurtModal({
     durum: "aktif" as "aktif" | "askida" | "deneme",
     yetkiliAd: "",
     yetkiliEposta: "",
+    adminKullaniciAdi: "",
   });
 
   const [isSaving, setIsSaving] = useState(false);
@@ -40,6 +41,7 @@ export default function EditYurtModal({
         durum: yurt.durum || "aktif",
         yetkiliAd: yurt.yetkiliAd || "",
         yetkiliEposta: yurt.yetkiliEposta || "",
+        adminKullaniciAdi: yurt.admin_kullanici_adi || yurt.yetkiliEposta || "",
       });
     }
   }, [yurt, isOpen]);
@@ -66,7 +68,7 @@ export default function EditYurtModal({
         yetkiliAd: formData.yetkiliAd.trim(),
         yetkiliTel: yurt.yetkiliTel || "",
         yetkiliEposta: formData.yetkiliEposta.trim(),
-        admin_kullanici_adi: formData.yetkiliEposta.trim(),
+        admin_kullanici_adi: formData.adminKullaniciAdi.trim() || formData.yetkiliEposta.trim(),
         admin_sifre: yurt.admin_sifre || "mudur123456",
       });
       onClose();
@@ -233,6 +235,37 @@ export default function EditYurtModal({
                 onChange={(e) => setFormData({ ...formData, yetkiliEposta: e.target.value })}
                 className="w-full bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-[#334155] rounded-xl p-3 text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-sky-500/20 text-xs font-medium"
               />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block font-semibold text-stone-700 dark:text-slate-300">
+                  Yönetici Kullanıcı Adı <span className="text-rose-500">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      adminKullaniciAdi: prev.yetkiliEposta.trim(),
+                    }))
+                  }
+                  className="text-[11px] font-semibold text-[#0284C7] hover:text-[#0369A1] cursor-pointer"
+                >
+                  E-postayı Kullan
+                </button>
+              </div>
+              <input
+                type="text"
+                required
+                value={formData.adminKullaniciAdi}
+                onChange={(e) => setFormData({ ...formData, adminKullaniciAdi: e.target.value })}
+                placeholder="Örn: mudur veya aybuke"
+                className="w-full bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-[#334155] rounded-xl p-3 text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-sky-500/20 text-xs font-medium"
+              />
+              <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-1">
+                Yurt yöneticisinin giriş yaparken kullanacağı güncel kullanıcı adıdır. Yönetici kendi panelinden değiştirirse burada da güncel görünür.
+              </p>
             </div>
           </div>
 
