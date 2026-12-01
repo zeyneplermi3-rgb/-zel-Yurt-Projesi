@@ -90,22 +90,30 @@ export default function NotificationPermissionCard({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let cancelled = false;
 
-    setPrefs(getNotificationPreferences());
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setPrefs(getNotificationPreferences());
 
-    if (isIosNonStandalone()) {
-      setPermissionState("ios_pwa");
-      return;
-    }
+      if (isIosNonStandalone()) {
+        setPermissionState("ios_pwa");
+        return;
+      }
 
-    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-      setPermissionState("unsupported");
-      return;
-    }
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        setPermissionState("unsupported");
+        return;
+      }
 
-    const saved = Boolean(localStorage.getItem("yurtify_fcm_token"));
-    setHasSavedToken(saved);
-    setPermissionState(Notification.permission);
+      const saved = Boolean(localStorage.getItem("yurtify_fcm_token"));
+      setHasSavedToken(saved);
+      setPermissionState(Notification.permission);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleEnable = async () => {

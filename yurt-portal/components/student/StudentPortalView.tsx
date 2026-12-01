@@ -19,6 +19,10 @@ import {
 
 export type StudentTab = "anasayfa" | "camasirhane" | "ariza" | "ayarlar";
 
+function createLaundrySlotId(): string {
+  return "lnd-" + Date.now();
+}
+
 interface StudentPortalViewProps {
   currentUser: {
     name: string;
@@ -72,9 +76,7 @@ interface StudentPortalViewProps {
   mealRatings?: MealRatingRecord[];
   onSaveMealRating?: (rating: number, comment: string) => void;
   onRateMaintenanceTicket?: (id: string, satisfaction: "evet" | "hayir") => void;
-  theme?: "light" | "dark";
   themeMode?: "light" | "dark" | "system";
-  onToggleTheme?: () => void;
   onSelectTheme?: (theme: "light" | "dark" | "system") => void;
   onLogout?: () => void;
 }
@@ -104,9 +106,7 @@ export default function StudentPortalView({
   mealRatings = [],
   onSaveMealRating,
   onRateMaintenanceTicket,
-  theme = "light",
   themeMode = "system",
-  onToggleTheme,
   onSelectTheme,
   onLogout,
 }: StudentPortalViewProps) {
@@ -134,8 +134,8 @@ export default function StudentPortalView({
   };
 
   // Şifre, kullanıcı adı ve e-posta formu state'leri
-  const [studentUsername, setStudentUsername] = useState("");
-  const [studentEmail, setStudentEmail] = useState("");
+  const [draftUsername, setDraftUsername] = useState<string | null>(null);
+  const [draftEmail, setDraftEmail] = useState<string | null>(null);
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -150,7 +150,7 @@ export default function StudentPortalView({
   // Yeni çamaşır randevusu alma state'leri
   const defaultMachineId =
     cleanMachineName(laundryMachines[0]?.name || laundryMachines[0]?.id || "Makine 1");
-  const [selectedLaundryDate, setSelectedLaundryDate] = useState("");
+  const [selectedLaundryDate, setSelectedLaundryDate] = useState(() => getTodayDateKey());
   const [selectedMachine, setSelectedMachine] = useState(defaultMachineId);
   const [selectedStartTime, setSelectedStartTime] = useState("");
 
@@ -164,25 +164,19 @@ export default function StudentPortalView({
       r.date === todayKey
   );
 
-  const [currentRating, setCurrentRating] = useState<number>(0);
+  const [draftRating, setDraftRating] = useState<number | null>(null);
   const [hoverRating, setHoverRating] = useState<number>(0);
-  const [ratingComment, setRatingComment] = useState<string>("");
+  const [draftComment, setDraftComment] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (todayUserRating) {
-      setCurrentRating(todayUserRating.rating);
-      setRatingComment(todayUserRating.comment || "");
-    }
-  }, [todayUserRating]);
-
-  useEffect(() => {
-    setSelectedLaundryDate(getTodayDateKey());
-  }, []);
+  const currentRating = draftRating ?? todayUserRating?.rating ?? 0;
+  const setCurrentRating = setDraftRating;
+  const ratingComment = draftComment ?? todayUserRating?.comment ?? "";
+  const setRatingComment = setDraftComment;
 
   // Seçili makine dolu ise otomatik olarak ilk boş makineye geçiş yap
   useEffect(() => {
-    const todayKey = getTodayDateKey();
-    const isToday = normalizeDateStr(selectedLaundryDate) === todayKey;
+    const todayDate = getTodayDateKey();
+    const isToday = normalizeDateStr(selectedLaundryDate) === todayDate;
     if (!isToday) return;
 
     const list = laundryMachines;
@@ -191,7 +185,7 @@ export default function StudentPortalView({
       const slotClean = cleanMachineName(slot.makineNo);
       return (
         (slotClean === cleanMachineName(selectedMachine) || slot.makineNo === selectedMachine) &&
-        normalizeDateStr(slot.tarih) === todayKey &&
+        normalizeDateStr(slot.tarih) === todayDate &&
         slot.durum !== "İptal" &&
         getDynamicSlotStatus(slot) === "Yıkanıyor"
       );
@@ -204,23 +198,39 @@ export default function StudentPortalView({
           const slotClean = cleanMachineName(slot.makineNo);
           return (
             (slotClean === cleanName || slot.makineNo === m.id) &&
-            normalizeDateStr(slot.tarih) === todayKey &&
+            normalizeDateStr(slot.tarih) === todayDate &&
             slot.durum !== "İptal" &&
             getDynamicSlotStatus(slot) === "Yıkanıyor"
           );
         });
       });
       if (firstFree) {
-        setSelectedMachine(cleanMachineName(firstFree.name || firstFree.id));
+        let cancelled = false;
+        queueMicrotask(() => {
+          if (!cancelled) {
+            setSelectedMachine(cleanMachineName(firstFree.name || firstFree.id));
+          }
+        });
+        return () => {
+          cancelled = true;
+        };
       }
     }
   }, [selectedLaundryDate, laundrySlots, selectedMachine, laundryMachines]);
 
   useEffect(() => {
     if (laundryMachines.length > 0 && (!selectedMachine || selectedMachine.includes("-1793"))) {
-      setSelectedMachine(cleanMachineName(laundryMachines[0].name || laundryMachines[0].id));
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (!cancelled) {
+          setSelectedMachine(cleanMachineName(laundryMachines[0].name || laundryMachines[0].id));
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [laundryMachines]);
+  }, [laundryMachines, selectedMachine]);
 
   // Öğrencinin oda ve kat bilgisini dinamik olarak tespit et
   const currentStudent = students?.find(
@@ -231,28 +241,26 @@ export default function StudentPortalView({
         currentUser.details.toLowerCase().includes(s.eposta.toLowerCase()))
   );
 
-  useEffect(() => {
-    if (currentStudent?.kullaniciAdi) {
-      setStudentUsername(currentStudent.kullaniciAdi);
-    } else if (currentStudent?.adSoyad) {
-      setStudentUsername(currentStudent.adSoyad.toLowerCase().replace(/\s+/g, "."));
-    } else if (currentUser?.name) {
-      setStudentUsername(currentUser.name.toLowerCase().replace(/\s+/g, "."));
-    } else {
-      setStudentUsername("ogrenci");
-    }
+  const defaultStudentUsername = currentStudent?.kullaniciAdi
+    ? currentStudent.kullaniciAdi
+    : currentStudent?.adSoyad
+      ? currentStudent.adSoyad.toLowerCase().replace(/\s+/g, ".")
+      : currentUser?.name
+        ? currentUser.name.toLowerCase().replace(/\s+/g, ".")
+        : "ogrenci";
 
-    if (currentStudent?.eposta) {
-      setStudentEmail(currentStudent.eposta);
-    } else if (currentUser.details && currentUser.details.includes("@")) {
-      const emailPart = currentUser.details.includes("•")
-        ? currentUser.details.split("•")[1]?.trim() || ""
-        : currentUser.details.trim();
-      setStudentEmail(emailPart);
-    } else {
-      setStudentEmail("");
-    }
-  }, [currentStudent?.kullaniciAdi, currentStudent?.adSoyad, currentStudent?.eposta, currentUser?.name, currentUser?.details]);
+  const defaultStudentEmail = currentStudent?.eposta
+    ? currentStudent.eposta
+    : currentUser.details && currentUser.details.includes("@")
+      ? (currentUser.details.includes("•")
+          ? currentUser.details.split("•")[1]?.trim() || ""
+          : currentUser.details.trim())
+      : "";
+
+  const studentUsername = draftUsername ?? defaultStudentUsername;
+  const setStudentUsername = setDraftUsername;
+  const studentEmail = draftEmail ?? defaultStudentEmail;
+  const setStudentEmail = setDraftEmail;
 
   let odaNo = currentStudent?.odaNo;
   if (!odaNo && currentUser.details) {
@@ -264,9 +272,6 @@ export default function StudentPortalView({
   if (!odaNo) {
     odaNo = "-";
   }
-
-  // Öğrenci tam adı (maskeleme olmadan doğrudan ad soyad gösterimi)
-  const formatInitials = (fullName: string) => fullName || '';
 
   // Geçici şifre ile ilk giriş kontrolü (Zorunlu şifre belirleme)
   const isTemporaryPasswordActive = Boolean(
@@ -330,16 +335,10 @@ export default function StudentPortalView({
       : Boolean(dailyMenu.kahvalti?.trim() || dailyMenu.aksam?.trim()))
   );
 
-  const [selectedAttendance, setSelectedAttendance] = useState<"var" | "yok" | null>(
-    currentAttendance?.status || null
-  );
+  const [draftAttendance, setDraftAttendance] = useState<"var" | "yok" | null>(null);
+  const selectedAttendance = draftAttendance ?? currentAttendance?.status ?? null;
+  const setSelectedAttendance = setDraftAttendance;
   const [justSaved, setJustSaved] = useState(false);
-
-  useEffect(() => {
-    if (currentAttendance?.status) {
-      setSelectedAttendance(currentAttendance.status);
-    }
-  }, [currentAttendance?.status]);
 
   const handleSelectAttendance = (status: "var" | "yok") => {
     if (!isMenuPublished) {
@@ -490,8 +489,6 @@ export default function StudentPortalView({
 
     const { formattedRange, startMinutes: newStart, endMinutes: newEnd } = parseSlotMinutes(selectedStartTime);
     const cleanSelectedMachine = cleanMachineName(selectedMachine);
-    const todayKey = getTodayDateKey();
-    const isToday = normalizeDateStr(selectedLaundryDate) === todayKey;
 
     // Seçilen makine ve saat aralığında çakışan mevcut randevuları (asil ve varsa yedekler) bul
     const conflictingSlots = laundrySlots.filter((s) => {
@@ -519,7 +516,7 @@ export default function StudentPortalView({
     if (conflictingSlots.length > 0) {
       const queuePosition = conflictingSlots.length; // 1 asil varsa bu öğrenci Yedek #1, 1 asil + 1 yedek varsa Yedek #2
       const newSlot: LaundrySlot = {
-        id: "lnd-" + Date.now(),
+        id: createLaundrySlotId(),
         ogrenciAd: currentUser.name,
         odaNo: odaNo,
         makineNo: cleanMachineName(selectedMachine),
@@ -546,7 +543,7 @@ export default function StudentPortalView({
     });
 
     const newSlot: LaundrySlot = {
-      id: "lnd-" + Date.now(),
+      id: createLaundrySlotId(),
       ogrenciAd: currentUser.name,
       odaNo: odaNo,
       makineNo: cleanMachineName(selectedMachine),
@@ -1271,7 +1268,7 @@ export default function StudentPortalView({
                 let queuePosition = 0;
                 if (selectedStartTime.trim()) {
                   try {
-                    const { formattedRange, startMinutes: newStart, endMinutes: newEnd } = parseSlotMinutes(selectedStartTime);
+                    const { startMinutes: newStart, endMinutes: newEnd } = parseSlotMinutes(selectedStartTime);
                     const cleanSelected = cleanMachineName(selectedMachine);
                     const conflicts = laundrySlots.filter((s) => {
                       const slotClean = cleanMachineName(s.makineNo);

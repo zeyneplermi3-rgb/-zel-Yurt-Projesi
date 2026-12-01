@@ -21,8 +21,18 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
 const ITEM_HEIGHT = 44;
 
-export default function MenuTimePickerModal({
-  isOpen,
+export default function MenuTimePickerModal(props: MenuTimePickerModalProps) {
+  if (!props.isOpen) return null;
+
+  return (
+    <MenuTimePickerModalContent
+      key={`${props.title}-${props.startHour}-${props.startMinute}-${props.endHour}-${props.endMinute}`}
+      {...props}
+    />
+  );
+}
+
+function MenuTimePickerModalContent({
   title,
   startHour,
   startMinute,
@@ -45,15 +55,8 @@ export default function MenuTimePickerModal({
   const endHourRef = useRef<HTMLDivElement>(null);
   const endMinuteRef = useRef<HTMLDivElement>(null);
 
-  // Modal acildiginda yerel state'i senkronize et ve carklari tam konuma kaydir
+  // Modal acildiginda carklari tam konuma kaydir
   useEffect(() => {
-    if (!isOpen) return;
-
-    setLocalSHour(startHour);
-    setLocalSMin(startMinute);
-    setLocalEHour(endHour);
-    setLocalEMin(endMinute);
-
     const scrollToTarget = () => {
       if (startHourRef.current) {
         startHourRef.current.scrollTop = startHour * ITEM_HEIGHT;
@@ -71,12 +74,9 @@ export default function MenuTimePickerModal({
       }
     };
 
-    // DOM yerlestikten sonra aninda hizala
     const timer = setTimeout(scrollToTarget, 30);
     return () => clearTimeout(timer);
-  }, [isOpen, startHour, startMinute, endHour, endMinute]);
-
-  if (!isOpen) return null;
+  }, [startHour, startMinute, endHour, endMinute]);
 
   const startTotalMinutes = localSHour * 60 + localSMin;
   const endTotalMinutes = localEHour * 60 + localEMin;
@@ -109,7 +109,10 @@ export default function MenuTimePickerModal({
   };
 
   // Fare ile dikey surukleme destegi
-  const handleMouseDown = (ref: React.RefObject<HTMLDivElement | null>) => (e: React.MouseEvent) => {
+  const handleMouseDown = (
+    ref: React.RefObject<HTMLDivElement | null>,
+    e: React.MouseEvent
+  ) => {
     const el = ref.current;
     if (!el) return;
     const startY = e.clientY;
@@ -263,7 +266,7 @@ export default function MenuTimePickerModal({
                   <div
                     ref={startHourRef}
                     onScroll={handleScroll(HOURS, setLocalSHour)}
-                    onMouseDown={handleMouseDown(startHourRef)}
+                    onMouseDown={(e) => handleMouseDown(startHourRef, e)}
                     className="flex-1 h-full overflow-y-auto snap-y snap-mandatory scrollbar-none py-[44px] text-center cursor-grab active:cursor-grabbing select-none"
                   >
                     {HOURS.map((h, idx) => {
@@ -290,7 +293,7 @@ export default function MenuTimePickerModal({
                   <div
                     ref={startMinuteRef}
                     onScroll={handleScroll(MINUTES, setLocalSMin)}
-                    onMouseDown={handleMouseDown(startMinuteRef)}
+                    onMouseDown={(e) => handleMouseDown(startMinuteRef, e)}
                     className="flex-1 h-full overflow-y-auto snap-y snap-mandatory scrollbar-none py-[44px] text-center cursor-grab active:cursor-grabbing select-none"
                   >
                     {MINUTES.map((m, idx) => {
@@ -384,7 +387,7 @@ export default function MenuTimePickerModal({
                   <div
                     ref={endHourRef}
                     onScroll={handleScroll(HOURS, setLocalEHour)}
-                    onMouseDown={handleMouseDown(endHourRef)}
+                    onMouseDown={(e) => handleMouseDown(endHourRef, e)}
                     className="flex-1 h-full overflow-y-auto snap-y snap-mandatory scrollbar-none py-[44px] text-center cursor-grab active:cursor-grabbing select-none"
                   >
                     {HOURS.map((h, idx) => {
@@ -411,7 +414,7 @@ export default function MenuTimePickerModal({
                   <div
                     ref={endMinuteRef}
                     onScroll={handleScroll(MINUTES, setLocalEMin)}
-                    onMouseDown={handleMouseDown(endMinuteRef)}
+                    onMouseDown={(e) => handleMouseDown(endMinuteRef, e)}
                     className="flex-1 h-full overflow-y-auto snap-y snap-mandatory scrollbar-none py-[44px] text-center cursor-grab active:cursor-grabbing select-none"
                   >
                     {MINUTES.map((m, idx) => {

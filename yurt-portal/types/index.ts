@@ -6,6 +6,9 @@ export interface CurrentUser {
   details: string;
   selectedYurtId?: string;
   selectedYurtName?: string;
+  rememberMe?: boolean;
+  loginAt?: number;
+  sessionToken?: string;
 }
 
 export interface Yurt {
@@ -98,46 +101,6 @@ export interface LaundryMachine {
   yurtId?: string;
 }
 
-export type ManagerTab =
-  | "genel-bakis"
-  | "ogrenciler"
-  | "odalar"
-  | "camasirhane"
-  | "arizalar"
-  | "duyurular"
-  | "yemek-menusu"
-  | "ayarlar"
-  | "ogrenci-gorunumu";
-
-export interface MealItem {
-  ad: string;
-  kalori: string;
-}
-
-export interface DailyMenu {
-  tarih: string;
-  kahvalti: {
-    saat: string;
-    kalori: string;
-    ogeler: MealItem[];
-  };
-  ogle: {
-    saat: string;
-    kalori: string;
-    ogeler: MealItem[];
-  };
-  aksam: {
-    saat: string;
-    kalori: string;
-    ogeler: MealItem[];
-  };
-  vejetaryen: {
-    saat: string;
-    kalori: string;
-    ogeler: MealItem[];
-  };
-}
-
 export interface MealAttendanceRecord {
   id: string;
   studentKey: string;
@@ -155,38 +118,5 @@ export interface MealRatingRecord {
   comment: string;
   date: string; // YYYY-MM-DD
   createdAt: string;
-  yurtId?: string;
-}
-
-export interface YurtSettings {
-  haftaIciGiris: string;
-  haftaSonuGiris: string;
-  ozelGunGiris: string;
-  haftaIciCikis: string;
-  haftaSonuCikis: string;
-  kahvaltiSaat: string;
-  aksamYemegiSaat: string;
-  camasirhaneBaslangic: string;
-  camasirhaneBitis: string;
-  camasirhaneGunlukLimit?: number;
-  camasirhaneYurtGunlukLimit?: number;
-  camasirhaneHaftalikLimit: number;
-  odaDegisimiIzni: boolean;
-  misafirPolitikasi: string;
-  sessizlikBaslangic: string;
-  gecKalmaToleransDk: number;
-  yemekKatilimAktif?: boolean;
-  yemekDegerlendirmeAktif?: boolean;
-}
-
-export interface AppNotification {
-  id: string;
-  title: string;
-  message: string;
-  time: string;
-  type: "menu" | "camasir" | "ariza" | "duyuru" | "genel";
-  read: boolean;
-  targetRole?: "ogrenci" | "yonetici" | "all";
-  targetUser?: string;
   yurtId?: string;
 }

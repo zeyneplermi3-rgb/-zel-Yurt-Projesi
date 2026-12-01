@@ -1,5 +1,7 @@
 "use client";
 
+import type { Announcement, MaintenanceTicket } from "../../types";
+
 interface AddMaintenanceModalProps {
   isOpen: boolean;
   newMaintenance: {
@@ -65,7 +67,7 @@ export function AddMaintenanceModal({
               <select
                 value={newMaintenance.kategori}
                 onChange={(e) =>
-                  setNewMaintenance({ ...newMaintenance, kategori: e.target.value as any })
+                  setNewMaintenance({ ...newMaintenance, kategori: e.target.value as MaintenanceTicket["kategori"] })
                 }
                 className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-[#0284C7]"
               >
@@ -183,7 +185,7 @@ export function AddAnnouncementModal({
             <select
               value={newAnnouncement.oncelik}
               onChange={(e) =>
-                setNewAnnouncement({ ...newAnnouncement, oncelik: e.target.value as any })
+                setNewAnnouncement({ ...newAnnouncement, oncelik: e.target.value as Announcement["oncelik"] })
               }
               className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-[#0284C7]"
             >

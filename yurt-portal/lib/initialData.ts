@@ -1,25 +1,3 @@
-import {
-  Student,
-  Room,
-  LaundrySlot,
-  LaundryMachine,
-  MaintenanceTicket,
-  Announcement,
-  MealAttendanceRecord,
-} from "../types";
-
-export const defaultStudents: Student[] = [];
-
-export const defaultRooms: Room[] = [];
-
-export const defaultLaundrySlots: LaundrySlot[] = [];
-
-export const defaultLaundryMachines: LaundryMachine[] = [];
-
-export const defaultMaintenanceTickets: MaintenanceTicket[] = [];
-
-export const defaultAnnouncements: Announcement[] = [];
-
 export const defaultDailyMenu = {
   gorunumModu: "birlikte" as "tek" | "birlikte",
   aktifOgun: "kahvalti" as "kahvalti" | "aksam",
@@ -38,28 +16,3 @@ export const defaultDailyMenu = {
   aksamKalori: "",
   tarih: "",
 };
-
-export const defaultYurtSettings = {
-  ad: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
-  sehir: "Ankara",
-  ilce: "Yenimahalle",
-  adres: "",
-  yetkiliAd: "Aybuke Karahan",
-  yetkiliTel: "",
-  kapasite: 30,
-  sonGirisHaftaIci: "23:00",
-  sonGirisHaftaSonu: "23:45",
-  ilkCikisHaftaIci: "06:00",
-  ilkCikisHaftaSonu: "06:30",
-  adminKullaniciAdi: "mudur",
-  adminEposta: "mudur@gmail.com",
-  adminSifre: "mudur123456",
-  superadminKullaniciAdi: "superadmin",
-  superadminEposta: "superadmin@yurtify.com",
-  superadminSifre: "Admin*2026!",
-  adminGirisAktif: true,
-  hizliGirisIzin: false,
-  guvenliOturum: true,
-};
-
-export const defaultMealAttendance: MealAttendanceRecord[] = [];

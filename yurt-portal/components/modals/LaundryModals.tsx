@@ -147,7 +147,7 @@ export function AddLaundryModal({
             <label className="text-[#64748B] font-semibold block mb-1">Başlangıç Durumu</label>
             <select
               value={newLaundry.durum}
-              onChange={(e) => setNewLaundry({ ...newLaundry, durum: e.target.value as any })}
+              onChange={(e) => setNewLaundry({ ...newLaundry, durum: e.target.value as "Yıkanıyor" | "Sırada" | "Tamamlandı" })}
               className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all"
             >
               <option value="Sırada">Sırada Bekliyor</option>
@@ -218,6 +218,8 @@ export function ManageMachinesModal({
   dailyDormLaundryLimit = 25,
   onSetDailyDormLaundryLimit,
 }: ManageMachinesModalProps) {
+  const [limitScope, setLimitScope] = useState<"kisi" | "yurt">("kisi");
+
   if (!isOpen) return null;
 
   const washingCount = laundryMachines.filter(
@@ -226,8 +228,6 @@ export function ManageMachinesModal({
   const dryerCount = laundryMachines.filter(
     (m) => m.tur === "kurutma" || m.tip.toLowerCase().includes("kurutma") || m.id.includes("Kurutma")
   ).length;
-
-  const [limitScope, setLimitScope] = useState<"kisi" | "yurt">("kisi");
 
   return (
     <div
@@ -547,7 +547,7 @@ export function ManageMachinesModal({
               <label className="text-[10px] text-[#64748B] block mb-1">Makine Türü:</label>
               <select
                 value={newCustomMachine.tur}
-                onChange={(e) => setNewCustomMachine({ ...newCustomMachine, tur: e.target.value as any })}
+                onChange={(e) => setNewCustomMachine({ ...newCustomMachine, tur: e.target.value as "yikama" | "kurutma" })}
                 className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7] font-medium"
               >
                 <option value="yikama">Çamaşır Yıkama Makinesi</option>

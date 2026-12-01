@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { Yurt } from "../../types";
 
 interface EditYurtModalProps {
@@ -16,37 +16,40 @@ export default function EditYurtModal({
   onClose,
   onUpdate,
 }: EditYurtModalProps) {
+  if (!isOpen || !yurt) return null;
+
+  return (
+    <EditYurtModalContent
+      key={yurt.id}
+      yurt={yurt}
+      onClose={onClose}
+      onUpdate={onUpdate}
+    />
+  );
+}
+
+function EditYurtModalContent({
+  yurt,
+  onClose,
+  onUpdate,
+}: {
+  yurt: Yurt;
+  onClose: () => void;
+  onUpdate: (updatedYurt: Partial<Yurt> & { id: string }) => Promise<void>;
+}) {
   const [formData, setFormData] = useState({
-    ad: "",
-    sehir: "İstanbul",
-    ilce: "",
-    adres: "",
-    yurtTuru: "Kız Öğrenci Yurdu",
-    durum: "aktif" as "aktif" | "askida" | "deneme",
-    yetkiliAd: "",
-    yetkiliEposta: "",
-    adminKullaniciAdi: "",
+    ad: yurt.ad || "",
+    sehir: yurt.sehir || "İstanbul",
+    ilce: yurt.ilce || "",
+    adres: yurt.adres || "",
+    yurtTuru: yurt.yurtTuru || "Kız Öğrenci Yurdu",
+    durum: (yurt.durum || "aktif") as "aktif" | "askida" | "deneme",
+    yetkiliAd: yurt.yetkiliAd || "",
+    yetkiliEposta: yurt.yetkiliEposta || "",
+    adminKullaniciAdi: yurt.admin_kullanici_adi || yurt.yetkiliEposta || "",
   });
 
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    if (yurt) {
-      setFormData({
-        ad: yurt.ad || "",
-        sehir: yurt.sehir || "İstanbul",
-        ilce: yurt.ilce || "",
-        adres: yurt.adres || "",
-        yurtTuru: yurt.yurtTuru || "Kız Öğrenci Yurdu",
-        durum: yurt.durum || "aktif",
-        yetkiliAd: yurt.yetkiliAd || "",
-        yetkiliEposta: yurt.yetkiliEposta || "",
-        adminKullaniciAdi: yurt.admin_kullanici_adi || yurt.yetkiliEposta || "",
-      });
-    }
-  }, [yurt, isOpen]);
-
-  if (!isOpen || !yurt) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

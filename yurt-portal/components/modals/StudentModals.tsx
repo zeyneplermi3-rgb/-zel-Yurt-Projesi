@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Student } from "../../types";
 
 export interface NewStudentData {
@@ -357,15 +357,26 @@ export function SetCapacityModal({
   onClose,
   onSave,
 }: SetCapacityModalProps) {
-  const [val, setVal] = useState<string | number>(currentCapacity);
-
-  useEffect(() => {
-    if (isOpen) {
-      setVal(currentCapacity);
-    }
-  }, [isOpen, currentCapacity]);
-
   if (!isOpen) return null;
+
+  return (
+    <SetCapacityModalContent
+      key={String(currentCapacity)}
+      currentCapacity={currentCapacity}
+      totalStudents={totalStudents}
+      onClose={onClose}
+      onSave={onSave}
+    />
+  );
+}
+
+function SetCapacityModalContent({
+  currentCapacity,
+  totalStudents,
+  onClose,
+  onSave,
+}: Omit<SetCapacityModalProps, "isOpen">) {
+  const [val, setVal] = useState<string | number>(currentCapacity);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

@@ -22,11 +22,15 @@ export default function GoogleAnalyticsLivePanel() {
   // İlk yüklemede ve olay dinleyicilerinde durum güncelle
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let cancelled = false;
 
-    const curId = getGAMeasurementId();
-    setMeasurementId(curId);
-    setCustomIdInput(curId);
-    setEvents(getGAEventHistory());
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const curId = getGAMeasurementId();
+      setMeasurementId(curId);
+      setCustomIdInput(curId);
+      setEvents(getGAEventHistory());
+    });
 
     // gtag yüklü mü kontrolü
     const checkGtag = () => {
@@ -34,13 +38,14 @@ export default function GoogleAnalyticsLivePanel() {
       setIsConnected(!!gtagReady);
     };
 
-    checkGtag();
+    queueMicrotask(checkGtag);
     const timer = setInterval(checkGtag, 2000);
 
     // Yeni olay fırlatıldığında anında güncelle
-    const handleNewEvent = (e: any) => {
-      if (e.detail) {
-        setEvents((prev) => [e.detail, ...prev.filter((item) => item.id !== e.detail.id)].slice(0, 50));
+    const handleNewEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<GAEventItem>;
+      if (customEvent.detail) {
+        setEvents((prev) => [customEvent.detail, ...prev.filter((item) => item.id !== customEvent.detail.id)].slice(0, 50));
       } else {
         setEvents(getGAEventHistory());
       }
@@ -54,6 +59,7 @@ export default function GoogleAnalyticsLivePanel() {
     window.addEventListener("yurtify_ga_cleared", handleCleared);
 
     return () => {
+      cancelled = true;
       clearInterval(timer);
       window.removeEventListener("yurtify_ga_event", handleNewEvent);
       window.removeEventListener("yurtify_ga_cleared", handleCleared);
@@ -253,7 +259,7 @@ export default function GoogleAnalyticsLivePanel() {
                       Henüz kaydedilmiş olay yok
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1 max-w-xs mx-auto">
-                      Giriş yapın, menüyü oylayın, randevu alın veya yukarıdaki "Test Olayı Gönder" butonuna basın.
+                      Giriş yapın, menüyü oylayın, randevu alın veya yukarıdaki &ldquo;Test Olayı Gönder&rdquo; butonuna basın.
                     </p>
                   </div>
                 ) : (
@@ -305,7 +311,7 @@ export default function GoogleAnalyticsLivePanel() {
                 <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-100 dark:border-sky-900/50 text-xs text-sky-900 dark:text-sky-200 leading-relaxed">
                   <strong>Kendi Google Analytics Hesabınızı Bağlayın:</strong>
                   <p className="mt-1 text-[11px] opacity-90">
-                    Google Analytics mülkünüzden alacağınız <strong>G-XXXXXXXXXX</strong> formatındaki Ölçüm Kimliğini (Measurement ID) aşağıya yazıp "Kaydet"e bastığınızda tüm veriler anında sizin panelinize akmaya başlayacaktır.
+                    Google Analytics mülkünüzden alacağınız <strong>G-XXXXXXXXXX</strong> formatındaki Ölçüm Kimliğini (Measurement ID) aşağıya yazıp &ldquo;Kaydet&rdquo;e bastığınızda tüm veriler anında sizin panelinize akmaya başlayacaktır.
                   </p>
                 </div>
 
@@ -377,8 +383,9 @@ export default function GoogleAnalyticsLivePanel() {
 
                 <div className="space-y-3">
                   <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 mb-1">
-                      <span>1️⃣</span> Tarayıcı Konsolu (F12 &gt; Console)
+                    <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-1">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-sky-100 dark:bg-sky-900/50 text-[#0284C7] dark:text-[#38BDF8] text-[11px] font-bold">1</span>
+                      <span>Tarayıcı Konsolu (F12 &gt; Console)</span>
                     </div>
                     <p className="text-[11.5px] leading-relaxed">
                       Klavyenizden <kbd className="px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 rounded font-mono">F12</kbd> tuşuna basıp <strong>Console</strong> sekmesine geçin. Her tıklamada, sayfa geçişinde veya girişte mavi <code className="text-[#0284C7] font-bold">[GA4 Canlı Olay Gönderildi]</code> loglarının parametreleriyle birlikte basıldığını görebilirsiniz.
@@ -386,8 +393,9 @@ export default function GoogleAnalyticsLivePanel() {
                   </div>
 
                   <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 mb-1">
-                      <span>2️⃣</span> Ağ İstekleri (F12 &gt; Network)
+                    <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-1">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-sky-100 dark:bg-sky-900/50 text-[#0284C7] dark:text-[#38BDF8] text-[11px] font-bold">2</span>
+                      <span>Ağ İstekleri (F12 &gt; Network)</span>
                     </div>
                     <p className="text-[11.5px] leading-relaxed">
                       <strong>Network</strong> sekmesinde filtre alanına <code className="text-emerald-600 font-bold">collect</code> veya <code className="text-emerald-600 font-bold">google-analytics</code> yazın. Gönderilen her olay için Google Analytics sunucularına giden <strong>204 No Content</strong> durum kodlu canlı ağ paketlerini görebilirsiniz.
@@ -395,8 +403,9 @@ export default function GoogleAnalyticsLivePanel() {
                   </div>
 
                   <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 mb-1">
-                      <span>3️⃣</span> Google Analytics Panelinde "DebugView"
+                    <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 mb-1">
+                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-sky-100 dark:bg-sky-900/50 text-[#0284C7] dark:text-[#38BDF8] text-[11px] font-bold">3</span>
+                      <span>Google Analytics Panelinde &ldquo;DebugView&rdquo;</span>
                     </div>
                     <p className="text-[11.5px] leading-relaxed">
                       Sistemimiz <code className="font-mono text-purple-600 dark:text-purple-400">debug_mode: true</code> parametresiyle yapılandırılmıştır. Google Analytics kontrol panelinde <strong>Yönetici &gt; DebugView</strong> ekranını açtığınızda portaldaki tüm hareketler <strong>1-2 saniye gecikmeyle canlı zaman tünelinde akar</strong>.

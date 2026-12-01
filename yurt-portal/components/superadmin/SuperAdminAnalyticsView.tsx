@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   getUserActivityLogs,
   getUserDailySummaries,
@@ -9,7 +9,6 @@ import {
   trackGAEvent,
   UserActivityLog,
   UserDailySummary,
-  ActionCategory,
 } from "../../lib/analytics";
 
 interface SuperAdminAnalyticsViewProps {
@@ -25,7 +24,7 @@ export default function SuperAdminAnalyticsView({ onBackToDorms }: SuperAdminAna
   const [customIdInput, setCustomIdInput] = useState("");
   const [notification, setNotification] = useState<string | null>(null);
 
-  const loadData = () => {
+  const loadData = useCallback(() => {
     const sum = getUserDailySummaries();
     const act = getUserActivityLogs();
     setSummaries(sum);
@@ -33,10 +32,13 @@ export default function SuperAdminAnalyticsView({ onBackToDorms }: SuperAdminAna
     const mid = getGAMeasurementId();
     setMeasurementId(mid);
     setCustomIdInput(mid);
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) loadData();
+    });
 
     const handleLogged = () => {
       loadData();
@@ -46,10 +48,11 @@ export default function SuperAdminAnalyticsView({ onBackToDorms }: SuperAdminAna
     window.addEventListener("yurtify_ga_event", handleLogged);
 
     return () => {
+      cancelled = true;
       window.removeEventListener("yurtify_activity_logged", handleLogged);
       window.removeEventListener("yurtify_ga_event", handleLogged);
     };
-  }, []);
+  }, [loadData]);
 
   const handleSendTestEvent = () => {
     trackGAEvent("superadmin_test_ping", {

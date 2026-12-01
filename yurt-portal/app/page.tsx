@@ -5,6 +5,7 @@ import { createClient } from "../lib/supabaseClient";
 
 import type {
   Role,
+  CurrentUser,
   Yurt,
   Student,
   Room,
@@ -14,13 +15,11 @@ import type {
   LaundryMachine,
   MealAttendanceRecord,
   MealRatingRecord,
-  AppNotification,
 } from "../types";
 import { defaultDailyMenu } from "../lib/initialData";
 import {
   getTodayDateKey,
   getMsUntilMidnight,
-  getAutoGunTipi,
   getResetDailyMenu,
   formatTurkishDate,
   DailyMenuType,
@@ -52,7 +51,6 @@ import {
 } from "../components/modals/LaundryModals";
 import StudentPortalView, { StudentTab } from "../components/student/StudentPortalView";
 import MenuTimePickerModal from "../components/modals/MenuTimePickerModal";
-import EntryTimeModal from "../components/modals/EntryTimeModal";
 import { trackGAEvent, trackGAPageView, recordUserActivity } from "../lib/analytics";
 import GoogleAnalyticsLivePanel from "../components/GoogleAnalyticsLivePanel";
 import SuperAdminAnalyticsView from "../components/superadmin/SuperAdminAnalyticsView";
@@ -64,7 +62,128 @@ import {
   NotificationCategory,
   sendPushNotification,
 } from "../lib/notifications";
-function persistSession(userObj: any, persistToLocal?: boolean) {
+
+type ManagerTabKey = "anasayfa" | "odalar" | "yemekhane" | "camasirhane" | "arizalar" | "duyurular" | "ayarlar";
+
+interface DbYurtRow {
+  id: string;
+  ad: string;
+  sehir: string;
+  ilce: string;
+  adres?: string | null;
+  kapasite?: number | null;
+  mevcut_ogrenci?: number | null;
+  yetkili_ad?: string | null;
+  yetkili_tel?: string | null;
+  yetkili_eposta?: string | null;
+  durum?: "aktif" | "askida" | "deneme" | null;
+  yurt_turu?: string | null;
+  created_at?: string | null;
+  admin_kullanici_adi?: string | null;
+  admin_sifre?: string | null;
+  camasirhane_gunluk_limit?: number | null;
+  camasirhane_yurt_gunluk_limit?: number | null;
+}
+
+interface DbStudentRow {
+  id: string;
+  ad_soyad: string;
+  eposta?: string | null;
+  kullanici_adi?: string | null;
+  sifre?: string | null;
+  gecici_sifre_mi?: boolean | null;
+  oda_no?: string | null;
+  yatak_no?: string | null;
+  telefon?: string | null;
+  veli_ad?: string | null;
+  veli_tel?: string | null;
+  kayit_tarihi?: string | null;
+  yurt_id?: string;
+}
+
+interface DbRoomRow {
+  id: string;
+  oda_no: string;
+  blok?: string | null;
+  kat?: number | null;
+  kapasite?: number | null;
+  dolu_yatak?: number | null;
+  oda_tipi?: string | null;
+  durum?: "Aktif" | "Bakımda" | null;
+  yurt_id?: string;
+}
+
+interface DbMaintenanceRow {
+  id: string;
+  oda_no: string;
+  baslik: string;
+  kategori: MaintenanceTicket["kategori"];
+  oncelik: MaintenanceTicket["oncelik"];
+  durum?: string | null;
+  memnuniyet?: "evet" | "hayir" | null;
+  bildiren?: string | null;
+  tarih?: string | null;
+  created_at?: string | null;
+  yurt_id?: string;
+}
+
+interface DbAnnouncementRow {
+  id: string;
+  baslik: string;
+  icerik: string;
+  oncelik: Announcement["oncelik"];
+  tarih?: string | null;
+  created_at?: string | null;
+  yurt_id?: string;
+}
+
+interface DbLaundryMachineRow {
+  id: string;
+  name?: string | null;
+  tip: string;
+  tur?: "yikama" | "kurutma" | null;
+  kapasite_kg?: number | null;
+  yurt_id?: string;
+}
+
+interface DbLaundrySlotRow {
+  id: string;
+  ogrenci_ad: string;
+  oda_no: string;
+  makine_no: string;
+  tarih: string;
+  saat_araligi: string;
+  program: LaundrySlot["program"];
+  durum: LaundrySlot["durum"];
+  not_bilgisi?: string | null;
+  yurt_id?: string;
+}
+
+interface DbMealAttendanceRow {
+  id: string;
+  student_key: string;
+  student_name: string;
+  date: string;
+  status: string;
+  updated_at: string;
+}
+
+function getNowTimestamp(): number {
+  return Date.now();
+}
+
+function createSessionToken(): string {
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `sess_${Date.now()}`;
+}
+
+function createEntityId(prefix: string, withRandomSuffix = false): string {
+  const base = `${prefix}-${Date.now()}`;
+  return withRandomSuffix ? `${base}-${Math.random().toString(36).substring(2, 7)}` : base;
+}
+
+function persistSession(userObj: CurrentUser, persistToLocal?: boolean) {
   if (typeof window === "undefined") return;
   const serialized = JSON.stringify(userObj);
   sessionStorage.setItem("yurtify_session", serialized);
@@ -80,18 +199,9 @@ function persistSession(userObj: any, persistToLocal?: boolean) {
 }
 
 export default function Home() {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
-  const [currentUser, setCurrentUser] = useState<{
-    role: Role;
-    name: string;
-    details: string;
-    selectedYurtId?: string;
-    selectedYurtName?: string;
-    rememberMe?: boolean;
-    loginAt?: number;
-    sessionToken?: string;
-  } | null>(null);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
 
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [isSplashMounted, setIsSplashMounted] = useState<boolean>(true);
@@ -132,7 +242,10 @@ export default function Home() {
 
   // Beni Hatırla: Kayıtlı kullanıcı adı, rol ve tercihi geri yükle
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
       const savedRememberRaw = localStorage.getItem("yurtify_remember_me");
       const savedRemember = savedRememberRaw !== "false";
       setRememberMe(savedRemember);
@@ -147,7 +260,10 @@ export default function Home() {
           }
         }
       }
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Süper Admin URL parametresi kontrolü (?role=superadmin veya ?superadmin=true)
@@ -169,7 +285,7 @@ export default function Home() {
         }
       }
     };
-    checkRoleParam();
+    queueMicrotask(checkRoleParam);
     window.addEventListener("popstate", checkRoleParam);
     return () => window.removeEventListener("popstate", checkRoleParam);
   }, []);
@@ -183,7 +299,9 @@ export default function Home() {
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed)) {
-              const cleaned = parsed.filter((t: any) => t.id !== "mnt-1793774973088" && !t.baslik?.includes("lavabo"));
+              const cleaned = parsed.filter(
+                (t: Partial<MaintenanceTicket>) => t.id !== "mnt-1793774973088" && !t.baslik?.includes("lavabo")
+              );
               localStorage.setItem(key, JSON.stringify(cleaned));
             }
           }
@@ -203,7 +321,7 @@ export default function Home() {
     return "light";
   };
 
-  const applyDomTheme = (effectiveTheme: "light" | "dark") => {
+  const applyDomTheme = useCallback((effectiveTheme: "light" | "dark") => {
     setTheme(effectiveTheme);
     if (typeof document !== "undefined") {
       if (effectiveTheme === "dark") {
@@ -212,21 +330,28 @@ export default function Home() {
         document.documentElement.classList.remove("dark");
       }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    try {
-      const savedMode = (localStorage.getItem("yurtify_theme_mode") || localStorage.getItem("yurtify_theme")) as "light" | "dark" | "system" | null;
-      const initialMode: "light" | "dark" | "system" =
-        savedMode === "dark" || savedMode === "light" || savedMode === "system" ? savedMode : "system";
-      setThemeMode(initialMode);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        const savedMode = (localStorage.getItem("yurtify_theme_mode") || localStorage.getItem("yurtify_theme")) as "light" | "dark" | "system" | null;
+        const initialMode: "light" | "dark" | "system" =
+          savedMode === "dark" || savedMode === "light" || savedMode === "system" ? savedMode : "system";
+        setThemeMode(initialMode);
 
-      const resolved = initialMode === "system" ? getSystemTheme() : initialMode;
-      applyDomTheme(resolved);
-    } catch {
-      applyDomTheme("light");
-    }
-  }, []);
+        const resolved = initialMode === "system" ? getSystemTheme() : initialMode;
+        applyDomTheme(resolved);
+      } catch {
+        applyDomTheme("light");
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyDomTheme]);
 
   // Sistem teması değişikliklerini anlık dinleme (OS karanlık/aydınlık mod değişirse)
   useEffect(() => {
@@ -244,9 +369,9 @@ export default function Home() {
       mediaQuery.addListener(handleChange);
       return () => mediaQuery.removeListener(handleChange);
     }
-  }, [themeMode]);
+  }, [themeMode, applyDomTheme]);
 
-  const selectTheme = (selectedMode: "light" | "dark" | "system", notify: boolean = false) => {
+  const selectTheme = (selectedMode: "light" | "dark" | "system") => {
     setThemeMode(selectedMode);
     try {
       localStorage.setItem("yurtify_theme_mode", selectedMode);
@@ -265,9 +390,9 @@ export default function Home() {
     if (typeof document !== "undefined") {
       document.documentElement.classList.add("theme-switching");
 
-      if ("startViewTransition" in document) {
+      if (typeof document.startViewTransition === "function") {
         try {
-          const transition = (document as any).startViewTransition(() => {
+          const transition = document.startViewTransition(() => {
             applyThemeChange();
           });
           transition.finished.finally(() => {
@@ -292,11 +417,10 @@ export default function Home() {
 
   const toggleTheme = () => {
     const nextMode = theme === "dark" ? "light" : "dark";
-    selectTheme(nextMode, false);
+    selectTheme(nextMode);
   };
 
-  // Veritabanı ve Realtime Durumu
-  const [isDbConnected, setIsDbConnected] = useState<boolean | null>(null);
+  // Realtime Durumu
   const [realtimeActive, setRealtimeActive] = useState<boolean>(false);
 
   // Yurtlar: Yalnızca veritabanındaki gerçek verileri tutar (başlangıçta boştur)
@@ -310,9 +434,7 @@ export default function Home() {
   // ==========================================
   // YÖNETİCİ PANELİ STATE & VERİLERİ
   // ==========================================
-  const [managerTab, setManagerTab] = useState<
-    "anasayfa" | "odalar" | "ogrenciler" | "yemekhane" | "camasirhane" | "arizalar" | "duyurular" | "ayarlar"
-  >("anasayfa");
+  const [managerTab, setManagerTab] = useState<ManagerTabKey>("anasayfa");
   const [studentTab, setStudentTab] = useState<StudentTab>("anasayfa");
 
   // Ayarlar Sekmesi Genişletilebilir Bölüm Butonları State'i
@@ -334,14 +456,6 @@ export default function Home() {
       [sectionKey]: !prev[sectionKey],
     }));
   };
-
-  // Öğrenciler veya Duyurular doğrudan tetiklenirse uygun sekmeye yönlendir
-  useEffect(() => {
-    if (managerTab === "ogrenciler") {
-      setManagerTab("ayarlar");
-      setOpenSettingsSections((prev) => ({ ...prev, ogrenciler: true }));
-    }
-  }, [managerTab]);
 
   // Google Analytics 4 Sayfa / Sekme Değişimi Canlı İzleme
   useEffect(() => {
@@ -381,11 +495,11 @@ export default function Home() {
 
   // Çamaşırhane Sırası & Takvim State'leri
   const [laundrySlots, setLaundrySlots] = useState<LaundrySlot[]>([]);
-  const [laundryClockTick, setLaundryClockTick] = useState(0);
+  const [laundryNow, setLaundryNow] = useState<Date | undefined>(undefined);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setLaundryClockTick((t) => t + 1);
+      setLaundryNow(new Date());
     }, 15000);
     return () => clearInterval(timer);
   }, []);
@@ -393,14 +507,14 @@ export default function Home() {
   // Tüm çamaşırhane randevularının canlı saate göre anlık dinamik durumları
   const liveLaundrySlots = useMemo(() => {
     return laundrySlots.map((slot) => {
-      const dynamicStatus = slot.durum === "İptal" ? "İptal" : getDynamicSlotStatus(slot);
+      const dynamicStatus = slot.durum === "İptal" ? "İptal" : getDynamicSlotStatus(slot, laundryNow);
       return {
         ...slot,
         makineNo: cleanMachineName(slot.makineNo),
         durum: dynamicStatus,
       };
     });
-  }, [laundrySlots, laundryClockTick]);
+  }, [laundrySlots, laundryNow]);
   const [selectedLaundryDate, setSelectedLaundryDate] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -408,9 +522,6 @@ export default function Home() {
   const [laundryViewYear, setLaundryViewYear] = useState<number>(() => new Date().getFullYear());
   const [laundryViewMonth, setLaundryViewMonth] = useState<number>(() => new Date().getMonth());
   const [laundryCalendarView, setLaundryCalendarView] = useState<"month" | "day">("month");
-  const [isDayTimelineOpen, setIsDayTimelineOpen] = useState<boolean>(true);
-  const [isLiveQueueExpanded, setIsLiveQueueExpanded] = useState<boolean>(true);
-  const [liveQueueScope, setLiveQueueScope] = useState<"active" | "selected">("active");
   const [laundryMachineFilter, setLaundryMachineFilter] = useState<string>("all");
   const [isAddLaundryModalOpen, setIsAddLaundryModalOpen] = useState(false);
   const [newLaundry, setNewLaundry] = useState({
@@ -462,7 +573,7 @@ export default function Home() {
       supabase.from("yurtlar").update({ camasirhane_gunluk_limit: newLimit }).eq("id", targetYurtId).then(({ error }) => {
         if (error) console.warn("Supabase limit güncelleme:", error.message);
       });
-    } catch (e) { }
+    } catch { }
   };
 
   const [dailyDormLaundryLimit, setDailyDormLaundryLimit] = useState<number>(() => {
@@ -502,7 +613,7 @@ export default function Home() {
       supabase.from("yurtlar").update({ camasirhane_yurt_gunluk_limit: newLimit }).eq("id", targetYurtId).then(({ error }) => {
         if (error) console.warn("Supabase yurt limit güncelleme:", error.message);
       });
-    } catch (e) { }
+    } catch { }
   };
 
   const [laundryLimitSaved, setLaundryLimitSaved] = useState(false);
@@ -587,7 +698,6 @@ export default function Home() {
 
   // Yemekhane Menüsü (Yönetici öğünler, saat tarifeleri ve kalori gösterimini seçebilir)
   const [dailyMenu, setDailyMenu] = useState<DailyMenuType>(defaultDailyMenu);
-  const [isEditingMenu, setIsEditingMenu] = useState(false);
 
   // Günlük Yemek Katılım Bildirimi State'i (Öğrenci Varım / Yokum tercihleri)
   const [mealAttendance, setMealAttendance] = useState<MealAttendanceRecord[]>([]);
@@ -629,21 +739,6 @@ export default function Home() {
     startMinute: 30,
     endHour: 10,
     endMinute: 0,
-  });
-
-  // Yurda Giriş ve Çıkış Saatleri Modalı State'i
-  const [entryTimeModal, setEntryTimeModal] = useState<{
-    isOpen: boolean;
-    field: "haftaici" | "haftasonu" | "cikisHaftaIci" | "cikisHaftaSonu";
-    title: string;
-    hour: number;
-    minute: number;
-  }>({
-    isOpen: false,
-    field: "haftaici",
-    title: "",
-    hour: 23,
-    minute: 0,
   });
 
   // Metin alanlarının (textarea) içeriğe göre dinamik ve otomatik büyümesi
@@ -753,7 +848,6 @@ export default function Home() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingYurt, setEditingYurt] = useState<Yurt | null>(null);
-  const [notification, setNotification] = useState<string | null>(null);
 
   const [newYurt, setNewYurt] = useState({
     ad: "",
@@ -768,7 +862,9 @@ export default function Home() {
   });
 
   // Bildirim Yardımcısı (Kullanıcı talebi doğrultusunda üstteki kutucuk kaldırıldı)
-  const showToast = (_msg: string) => { };
+  const showToast = (msg?: string) => {
+    void msg;
+  };
   const [foregroundPush, setForegroundPush] = useState<{ title: string; body: string } | null>(null);
 
   useEffect(() => {
@@ -811,8 +907,18 @@ export default function Home() {
   // 1. SUPABASE REALTIME & VERİTABANI YÖNETİMİ
   // ========================================================
 
+  const selectedYurtIdRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    selectedYurtIdRef.current = currentUser?.selectedYurtId;
+  }, [currentUser?.selectedYurtId]);
+
+  const yurtlarRefIdRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    yurtlarRefIdRef.current = yurtlar[0]?.id;
+  }, [yurtlar]);
+
   // Veritabanından doğrudan ve anlık veri çekme fonksiyonu (Tüm Tablolar - Multi-Tenant İzolasyonlu)
-  const fetchDbData = async (forcedYurtId?: string) => {
+  const fetchDbData = useCallback(async (forcedYurtId?: string) => {
     try {
       // 1. Yurtları doğrudan Supabase'den çek
       const { data: yurtData, error: yurtError } = await supabase
@@ -821,9 +927,9 @@ export default function Home() {
         .order("created_at", { ascending: false });
 
       let currentYurtList: Yurt[] = [];
+      const typedYurtRows = (yurtData || []) as DbYurtRow[];
       if (!yurtError && yurtData) {
-        setIsDbConnected(true);
-        currentYurtList = yurtData.map((d: any) => ({
+        currentYurtList = typedYurtRows.map((d) => ({
           id: d.id,
           ad: d.ad,
           sehir: d.sehir,
@@ -846,12 +952,11 @@ export default function Home() {
         }
       } else if (yurtError) {
         console.warn("Supabase yurtlar çekme uyarısı:", yurtError.message);
-        setIsDbConnected(false);
       }
 
-      // Aktif yurt ID'sini belirle: Parametre olarak gelen forcedYurtId -> currentUser.selectedYurtId -> ilk yurt -> varsayılan ID
-      const curYurtId = forcedYurtId || currentUser?.selectedYurtId || currentYurtList[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-      const rawCurYurt = (yurtData || []).find((y: any) => y.id === curYurtId) || yurtData?.[0] || {};
+      // Aktif yurt ID'sini belirle: Parametre olarak gelen forcedYurtId -> selectedYurtIdRef -> ilk yurt -> varsayılan ID
+      const curYurtId = forcedYurtId || selectedYurtIdRef.current || currentYurtList[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+      const rawCurYurt: Partial<DbYurtRow> = typedYurtRows.find((y) => y.id === curYurtId) || typedYurtRows[0] || {};
       const curYurtObj = currentYurtList.find((y) => y.id === curYurtId) || currentYurtList[0];
 
       if (curYurtObj) {
@@ -885,7 +990,7 @@ export default function Home() {
         .order("created_at", { ascending: false });
 
       if (!stdError && stdData) {
-        const mappedStudents: Student[] = stdData.map((d: any) => ({
+        const mappedStudents: Student[] = (stdData as DbStudentRow[]).map((d) => ({
           id: d.id,
           adSoyad: d.ad_soyad,
           eposta: d.eposta || "",
@@ -916,7 +1021,7 @@ export default function Home() {
         .order("oda_no", { ascending: true });
 
       if (!roomError && roomData) {
-        const mappedRooms: Room[] = roomData.map((r: any) => ({
+        const mappedRooms: Room[] = (roomData as DbRoomRow[]).map((r) => ({
           id: r.id,
           odaNo: r.oda_no,
           blok: r.blok || "A Blok",
@@ -943,7 +1048,7 @@ export default function Home() {
         .order("created_at", { ascending: false });
 
       if (!mntError && mntData) {
-        const mappedTickets: MaintenanceTicket[] = mntData.map((m: any) => {
+        const mappedTickets: MaintenanceTicket[] = (mntData as DbMaintenanceRow[]).map((m) => {
           const rawDurum = (m.durum || "Açık").toString();
           let memnuniyet: "evet" | "hayir" | undefined = undefined;
           if (rawDurum.includes("Memnuniyet: Evet") || m.memnuniyet === "evet") {
@@ -951,7 +1056,7 @@ export default function Home() {
           } else if (rawDurum.includes("Memnuniyet: Hayır") || m.memnuniyet === "hayir") {
             memnuniyet = "hayir";
           }
-          const baseDurum = rawDurum.startsWith("Çözüldü")
+          const baseDurum: MaintenanceTicket["durum"] = rawDurum.startsWith("Çözüldü")
             ? "Çözüldü"
             : rawDurum.startsWith("İnceleniyor")
               ? "İnceleniyor"
@@ -961,9 +1066,9 @@ export default function Home() {
             id: m.id,
             odaNo: m.oda_no,
             baslik: m.baslik,
-            kategori: m.kategori as any,
-            oncelik: m.oncelik as any,
-            durum: baseDurum as any,
+            kategori: m.kategori,
+            oncelik: m.oncelik,
+            durum: baseDurum,
             bildiren: m.bildiren || "Öğrenci",
             tarih: m.tarih || new Date(m.created_at || Date.now()).toLocaleDateString("tr-TR"),
             yurtId: m.yurt_id,
@@ -991,11 +1096,11 @@ export default function Home() {
         .order("created_at", { ascending: false });
 
       if (!ancError && ancData) {
-        const mappedAnc: Announcement[] = ancData.map((a: any) => ({
+        const mappedAnc: Announcement[] = (ancData as DbAnnouncementRow[]).map((a) => ({
           id: a.id,
           baslik: a.baslik,
           icerik: a.icerik,
-          oncelik: a.oncelik as any,
+          oncelik: a.oncelik,
           tarih: a.tarih || new Date(a.created_at || Date.now()).toLocaleDateString("tr-TR"),
           yurtId: a.yurt_id,
         }));
@@ -1015,7 +1120,7 @@ export default function Home() {
         .order("name", { ascending: true });
 
       if (!machError && machData && machData.length > 0) {
-        const mappedMach: LaundryMachine[] = machData.map((m: any) => ({
+        const mappedMach: LaundryMachine[] = (machData as DbLaundryMachineRow[]).map((m) => ({
           id: m.id,
           name: cleanMachineName(m.name || m.id),
           tip: m.tip,
@@ -1039,7 +1144,7 @@ export default function Home() {
         .order("created_at", { ascending: false });
 
       if (!slotError && slotData) {
-        const mappedSlots: LaundrySlot[] = slotData.map((s: any) => {
+        const mappedSlots: LaundrySlot[] = (slotData as DbLaundrySlotRow[]).map((s) => {
           const { formattedRange } = parseSlotMinutes(s.saat_araligi);
           const dynamicStatus = getDynamicSlotStatus({
             tarih: s.tarih,
@@ -1145,7 +1250,7 @@ export default function Home() {
         .order("created_at", { ascending: false });
 
       if (!attError && attData) {
-        const mappedAtt: MealAttendanceRecord[] = attData.map((a: any) => ({
+        const mappedAtt: MealAttendanceRecord[] = (attData as DbMealAttendanceRow[]).map((a) => ({
           id: a.id,
           studentKey: a.student_key,
           studentName: a.student_name,
@@ -1163,7 +1268,7 @@ export default function Home() {
     } catch (err) {
       console.warn("Veritabanı bağlantı notu:", err);
     }
-  };
+  }, [supabase]);
 
   // ==========================================
   // PULL-TO-REFRESH (AŞAĞI KAYDIRARAK GÜNCELLEME - 120FPS GPU ACCELERATED)
@@ -1179,7 +1284,6 @@ export default function Home() {
   const rafIdRef = useRef<number | null>(null);
 
   const headerRef = useRef<HTMLElement | null>(null);
-  const contentRef = useRef<HTMLElement | null>(null);
   const spinnerContainerRef = useRef<HTMLDivElement | null>(null);
   const spokeSvgRef = useRef<SVGSVGElement | null>(null);
 
@@ -1193,10 +1297,12 @@ export default function Home() {
     } catch (e) {
       console.warn("fetchDbData error:", e);
     }
-  }, []);
+  }, [fetchDbData]);
 
   const handleRefreshAllRef = useRef(handleRefreshAll);
-  handleRefreshAllRef.current = handleRefreshAll;
+  useEffect(() => {
+    handleRefreshAllRef.current = handleRefreshAll;
+  }, [handleRefreshAll]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1232,7 +1338,7 @@ export default function Home() {
     };
 
     const handleDragStart = (clientY: number, clientX: number, target: HTMLElement | null) => {
-      if (!currentUser) return false;
+      if (!selectedYurtIdRef.current && !sessionStorage.getItem("yurtify_session") && !localStorage.getItem("yurtify_session")) return false;
       if (isRefreshingRef.current) return false;
       const currentScrollY = window.scrollY || document.documentElement.scrollTop || 0;
       if (currentScrollY > 6) return false;
@@ -1392,257 +1498,267 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    // A. Sayfa yenilendiğinde kullanıcıyı atmaması için (Persistent Session)
-    if (typeof window !== "undefined") {
-      try {
-        // Her sekmenin kendi bağımsız oturumunu koruması için (Tab-Isolated Session)
-        let savedSession = sessionStorage.getItem("yurtify_session");
-        if (!savedSession) {
-          savedSession = localStorage.getItem("yurtify_session");
-        }
-        if (savedSession) {
-          const parsedUser = JSON.parse(savedSession);
-          // Beni Hatırla seçiliyse 30 gün, değilse 8 saatlik oturum zaman aşımı kontrolü
-          const maxSessionDuration = parsedUser?.rememberMe
-            ? 30 * 24 * 60 * 60 * 1000
-            : 8 * 60 * 60 * 1000;
-          const isExpired = parsedUser?.loginAt && Date.now() - parsedUser.loginAt > maxSessionDuration;
-          if (parsedUser && parsedUser.role && !isExpired) {
-            const refreshedUser = parsedUser.rememberMe
-              ? { ...parsedUser, loginAt: Date.now() }
-              : parsedUser;
-            setCurrentUser(refreshedUser);
-            persistSession(refreshedUser);
-            document.documentElement.classList.add("has-session");
+    let cancelled = false;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    queueMicrotask(() => {
+      if (cancelled) return;
+      // A. Sayfa yenilendiğinde kullanıcıyı atmaması için (Persistent Session)
+      if (typeof window !== "undefined") {
+        try {
+          // Her sekmenin kendi bağımsız oturumunu koruması için (Tab-Isolated Session)
+          let savedSession = sessionStorage.getItem("yurtify_session");
+          if (!savedSession) {
+            savedSession = localStorage.getItem("yurtify_session");
+          }
+          let parsedSessionUser: CurrentUser | null = null;
+          if (savedSession) {
+            const parsedUser = JSON.parse(savedSession) as CurrentUser;
+            // Beni Hatırla seçiliyse 30 gün, değilse 8 saatlik oturum zaman aşımı kontrolü
+            const maxSessionDuration = parsedUser?.rememberMe
+              ? 30 * 24 * 60 * 60 * 1000
+              : 8 * 60 * 60 * 1000;
+            const isExpired = parsedUser?.loginAt && Date.now() - parsedUser.loginAt > maxSessionDuration;
+            if (parsedUser && parsedUser.role && !isExpired) {
+              const refreshedUser: CurrentUser = parsedUser.rememberMe
+                ? { ...parsedUser, loginAt: Date.now() }
+                : parsedUser;
+              parsedSessionUser = refreshedUser;
+              setCurrentUser(refreshedUser);
+              persistSession(refreshedUser);
+              document.documentElement.classList.add("has-session");
+            } else {
+              sessionStorage.removeItem("yurtify_session");
+              localStorage.removeItem("yurtify_session");
+              document.documentElement.classList.remove("has-session");
+              setCurrentUser(null);
+            }
           } else {
+            document.documentElement.classList.remove("has-session");
+            setCurrentUser(null);
+          }
+
+          // Eski dummy/mock cache'i temizle
+          const savedYurtlar = localStorage.getItem("yurtify_yurtlar");
+          if (savedYurtlar) {
+            const parsed = JSON.parse(savedYurtlar) as Partial<Yurt>[];
+            const hasDummy = parsed.some((y) => y.id === "11111111-1111-1111-1111-111111111111" || y.ad?.includes("Güneş Yükseköğrenim"));
+            if (hasDummy) {
+              localStorage.removeItem("yurtify_yurtlar");
+              setYurtlar([]);
+            } else {
+              setYurtlar(parsed as Yurt[]);
+            }
+          }
+          // Öğrenci Verilerini Yükle (Sahte/mock hesapları temizle, yalnızca gerçek verileri yükle)
+          const fakeStudentEmails = new Set([
+            "zeynep.lermi@gmail.com",
+            "elif.yildiz@hotmail.com",
+            "ayse.demir@gmail.com",
+            "merve.kaya@gmail.com",
+            "selin.celik@outlook.com",
+          ]);
+
+          const savedStudents = localStorage.getItem("yurtify_students");
+          let finalStudentList: Student[] = [];
+
+          if (savedStudents) {
+            try {
+              const parsed = JSON.parse(savedStudents);
+              if (Array.isArray(parsed)) {
+                finalStudentList = (parsed as Student[]).filter(
+                  (s) =>
+                    !fakeStudentEmails.has((s.eposta || "").toLowerCase().trim()) &&
+                    s.id !== "std-dummy"
+                );
+              }
+            } catch (e) {
+              console.error("Öğrenci yükleme hatası:", e);
+            }
+          }
+
+          setStudents(finalStudentList);
+          if (finalStudentList.length > 0) {
+            localStorage.setItem("yurtify_students", JSON.stringify(finalStudentList));
+          }
+
+          // Eğer mevcut oturum silinen sahte bir öğrenciye aitse oturumu temizle
+          if (
+            parsedSessionUser &&
+            parsedSessionUser.role === "ogrenci" &&
+            fakeStudentEmails.has((parsedSessionUser.details || "").toLowerCase().trim())
+          ) {
             sessionStorage.removeItem("yurtify_session");
             localStorage.removeItem("yurtify_session");
             document.documentElement.classList.remove("has-session");
             setCurrentUser(null);
           }
-        } else {
-          document.documentElement.classList.remove("has-session");
-          setCurrentUser(null);
-        }
 
-        // Eski dummy/mock cache'i temizle
-        const savedYurtlar = localStorage.getItem("yurtify_yurtlar");
-        if (savedYurtlar) {
-          const parsed = JSON.parse(savedYurtlar);
-          const hasDummy = parsed.some((y: any) => y.id === "11111111-1111-1111-1111-111111111111" || y.ad?.includes("Güneş Yükseköğrenim"));
-          if (hasDummy) {
-            localStorage.removeItem("yurtify_yurtlar");
-            setYurtlar([]);
+          const fakeRoomIds = new Set(["r-101", "r-104", "r-201", "r-202", "r-305", "r-306"]);
+          const savedRooms = localStorage.getItem("yurtify_rooms");
+          if (savedRooms) {
+            try {
+              const parsed = JSON.parse(savedRooms);
+              if (Array.isArray(parsed)) {
+                setRooms((parsed as Room[]).filter((r) => !fakeRoomIds.has(r.id)));
+              }
+            } catch { }
           } else {
-            setYurtlar(parsed);
+            setRooms([]);
           }
-        }
-        // Öğrenci Verilerini Yükle (Sahte/mock hesapları temizle, yalnızca gerçek verileri yükle)
-        const fakeStudentEmails = new Set([
-          "zeynep.lermi@gmail.com",
-          "elif.yildiz@hotmail.com",
-          "ayse.demir@gmail.com",
-          "merve.kaya@gmail.com",
-          "selin.celik@outlook.com",
-        ]);
 
-        const savedStudents = localStorage.getItem("yurtify_students");
-        let finalStudentList: Student[] = [];
-
-        if (savedStudents) {
-          try {
-            const parsed = JSON.parse(savedStudents);
-            if (Array.isArray(parsed)) {
-              finalStudentList = parsed.filter(
-                (s: any) =>
-                  !fakeStudentEmails.has((s.eposta || "").toLowerCase().trim()) &&
-                  s.id !== "std-dummy"
-              );
-            }
-          } catch (e) {
-            console.error("Öğrenci yükleme hatası:", e);
+          const fakeIds = new Set(["lnd-1", "lnd-2", "lnd-3", "lnd-4", "lnd-5", "lnd-6", "lnd-7"]);
+          const savedLaundry = localStorage.getItem("yurtify_laundry") || localStorage.getItem("yurtify_laundry_slots");
+          if (savedLaundry) {
+            try {
+              const parsed = JSON.parse(savedLaundry);
+              if (Array.isArray(parsed)) {
+                const realSlots = (parsed as LaundrySlot[]).filter((slot) => !fakeIds.has(slot.id));
+                const { updatedSlots } = syncSlotsWithCurrentTime(realSlots);
+                setLaundrySlots(updatedSlots);
+              }
+            } catch { }
+          } else {
+            setLaundrySlots([]);
           }
-        }
 
-        setStudents(finalStudentList);
-        if (finalStudentList.length > 0) {
-          localStorage.setItem("yurtify_students", JSON.stringify(finalStudentList));
-        }
+          const savedMachines = localStorage.getItem("yurtify_laundry_machines");
+          if (savedMachines) {
+            try {
+              const parsed = JSON.parse(savedMachines);
+              if (Array.isArray(parsed)) {
+                setLaundryMachines(
+                  (parsed as LaundryMachine[]).map((m) => ({
+                    ...m,
+                    name: cleanMachineName(m.name || m.id),
+                  }))
+                );
+              }
+            } catch { }
+          } else {
+            setLaundryMachines([]);
+          }
 
-        // Eğer mevcut oturum silinen sahte bir öğrenciye aitse oturumu temizle
-        if (
-          savedSession &&
-          currentUser &&
-          currentUser.role === "ogrenci" &&
-          fakeStudentEmails.has((currentUser.details || "").toLowerCase().trim())
-        ) {
-          sessionStorage.removeItem("yurtify_session");
-          localStorage.removeItem("yurtify_session");
-          document.documentElement.classList.remove("has-session");
-          setCurrentUser(null);
-        }
+          const fakeTicketIds = new Set(["mnt-1", "mnt-2", "mnt-3", "mnt-1793774973088"]);
+          const defaultYurtId = "af81f031-1988-401e-84af-42ac75b4d409";
+          const savedMnt = localStorage.getItem(`yurtify_${defaultYurtId}_maintenance`) || localStorage.getItem("yurtify_maintenance");
+          if (savedMnt) {
+            try {
+              const parsed = JSON.parse(savedMnt);
+              if (Array.isArray(parsed)) {
+                const clean = (parsed as MaintenanceTicket[]).filter(
+                  (t) => !fakeTicketIds.has(t.id) && t.id !== "mnt-1793774973088" && !t.baslik?.includes("lavabo")
+                );
+                setMaintenanceTickets(clean);
+                localStorage.setItem("yurtify_maintenance", JSON.stringify(clean));
+                localStorage.setItem(`yurtify_${defaultYurtId}_maintenance`, JSON.stringify(clean));
+              }
+            } catch { }
+          } else {
+            setMaintenanceTickets([]);
+          }
 
-        const fakeRoomIds = new Set(["r-101", "r-104", "r-201", "r-202", "r-305", "r-306"]);
-        const savedRooms = localStorage.getItem("yurtify_rooms");
-        if (savedRooms) {
-          try {
-            const parsed = JSON.parse(savedRooms);
-            if (Array.isArray(parsed)) {
-              setRooms(parsed.filter((r: any) => !fakeRoomIds.has(r.id)));
-            }
-          } catch { }
-        } else {
-          setRooms([]);
-        }
+          const fakeAncIds = new Set(["anc-1", "anc-2", "anc-3"]);
+          const savedAnc = localStorage.getItem("yurtify_announcements");
+          if (savedAnc) {
+            try {
+              const parsed = JSON.parse(savedAnc);
+              if (Array.isArray(parsed)) {
+                setAnnouncements((parsed as Announcement[]).filter((a) => !fakeAncIds.has(a.id)));
+              }
+            } catch { }
+          } else {
+            setAnnouncements([]);
+          }
 
-        const fakeIds = new Set(["lnd-1", "lnd-2", "lnd-3", "lnd-4", "lnd-5", "lnd-6", "lnd-7"]);
-        const savedLaundry = localStorage.getItem("yurtify_laundry") || localStorage.getItem("yurtify_laundry_slots");
-        if (savedLaundry) {
-          try {
-            const parsed = JSON.parse(savedLaundry);
-            if (Array.isArray(parsed)) {
-              const realSlots = parsed.filter((slot: any) => !fakeIds.has(slot.id));
-              const { updatedSlots } = syncSlotsWithCurrentTime(realSlots);
-              setLaundrySlots(updatedSlots);
-            }
-          } catch { }
-        } else {
-          setLaundrySlots([]);
-        }
+          const todayKey = getTodayDateKey();
+          const savedMenu = localStorage.getItem("yurtify_menu");
+          if (savedMenu) {
+            try {
+              const parsedMenu = JSON.parse(savedMenu);
+              if (parsedMenu.tarih && parsedMenu.tarih !== todayKey) {
+                const resetMenu = getResetDailyMenu(parsedMenu);
+                setDailyMenu(resetMenu);
+              } else {
+                setDailyMenu((prev) => ({ ...prev, ...parsedMenu }));
+              }
+            } catch { }
+          } else {
+            setDailyMenu({
+              ...defaultDailyMenu,
+              tarih: todayKey,
+            });
+          }
 
-        const savedMachines = localStorage.getItem("yurtify_laundry_machines");
-        if (savedMachines) {
-          try {
-            const parsed = JSON.parse(savedMachines);
-            if (Array.isArray(parsed)) {
-              setLaundryMachines(
-                parsed.map((m: any) => ({
-                  ...m,
-                  name: cleanMachineName(m.name || m.id),
-                }))
-              );
-            }
-          } catch { }
-        } else {
-          setLaundryMachines([]);
-        }
+          const savedSettings = localStorage.getItem("yurtify_settings");
+          if (savedSettings) {
+            try {
+              const parsedSettings = JSON.parse(savedSettings);
+              if (parsedSettings && parsedSettings.ad && !parsedSettings.ad.includes("Güneş")) {
+                setYurtSettings((prev) => ({ ...prev, ...parsedSettings }));
+              }
+              if (parsedSettings && parsedSettings.camasirhaneGunlukLimit !== undefined) {
+                setDailyLaundryLimit(Number(parsedSettings.camasirhaneGunlukLimit));
+              }
+              if (parsedSettings && parsedSettings.camasirhaneYurtGunlukLimit !== undefined) {
+                setDailyDormLaundryLimit(Number(parsedSettings.camasirhaneYurtGunlukLimit));
+              }
+            } catch { }
+          }
 
-        const fakeTicketIds = new Set(["mnt-1", "mnt-2", "mnt-3", "mnt-1793774973088"]);
-        const defaultYurtId = "af81f031-1988-401e-84af-42ac75b4d409";
-        const savedMnt = localStorage.getItem(`yurtify_${defaultYurtId}_maintenance`) || localStorage.getItem("yurtify_maintenance");
-        if (savedMnt) {
-          try {
-            const parsed = JSON.parse(savedMnt);
-            if (Array.isArray(parsed)) {
-              const clean = parsed.filter((t: any) => !fakeTicketIds.has(t.id) && t.id !== "mnt-1793774973088" && !t.baslik?.includes("lavabo"));
-              setMaintenanceTickets(clean);
-              localStorage.setItem("yurtify_maintenance", JSON.stringify(clean));
-              localStorage.setItem(`yurtify_${defaultYurtId}_maintenance`, JSON.stringify(clean));
-            }
-          } catch { }
-        } else {
-          setMaintenanceTickets([]);
+          const savedAttendance = localStorage.getItem("yurtify_meal_attendance");
+          if (savedAttendance) {
+            try {
+              const parsed = JSON.parse(savedAttendance);
+              if (Array.isArray(parsed)) setMealAttendance(parsed);
+            } catch { }
+          } else {
+            setMealAttendance([]);
+          }
+        } catch (e) {
+          console.error("Local storage error:", e);
+        } finally {
+          setIsAuthChecking(false);
         }
-
-        const fakeAncIds = new Set(["anc-1", "anc-2", "anc-3"]);
-        const savedAnc = localStorage.getItem("yurtify_announcements");
-        if (savedAnc) {
-          try {
-            const parsed = JSON.parse(savedAnc);
-            if (Array.isArray(parsed)) {
-              setAnnouncements(parsed.filter((a: any) => !fakeAncIds.has(a.id)));
-            }
-          } catch { }
-        } else {
-          setAnnouncements([]);
-        }
-
-        const todayKey = getTodayDateKey();
-        const savedMenu = localStorage.getItem("yurtify_menu");
-        if (savedMenu) {
-          try {
-            const parsedMenu = JSON.parse(savedMenu);
-            if (parsedMenu.tarih && parsedMenu.tarih !== todayKey) {
-              const resetMenu = getResetDailyMenu(parsedMenu);
-              setDailyMenu(resetMenu);
-            } else {
-              setDailyMenu((prev) => ({ ...prev, ...parsedMenu }));
-            }
-          } catch { }
-        } else {
-          setDailyMenu({
-            ...defaultDailyMenu,
-            tarih: todayKey,
-          });
-        }
-
-        const savedSettings = localStorage.getItem("yurtify_settings");
-        if (savedSettings) {
-          try {
-            const parsedSettings = JSON.parse(savedSettings);
-            if (parsedSettings && parsedSettings.ad && !parsedSettings.ad.includes("Güneş")) {
-              setYurtSettings((prev) => ({ ...prev, ...parsedSettings }));
-            }
-            if (parsedSettings && parsedSettings.camasirhaneGunlukLimit !== undefined) {
-              setDailyLaundryLimit(Number(parsedSettings.camasirhaneGunlukLimit));
-            }
-            if (parsedSettings && parsedSettings.camasirhaneYurtGunlukLimit !== undefined) {
-              setDailyDormLaundryLimit(Number(parsedSettings.camasirhaneYurtGunlukLimit));
-            }
-          } catch { }
-        }
-
-        const savedAttendance = localStorage.getItem("yurtify_meal_attendance");
-        if (savedAttendance) {
-          try {
-            const parsed = JSON.parse(savedAttendance);
-            if (Array.isArray(parsed)) setMealAttendance(parsed);
-          } catch { }
-        } else {
-          setMealAttendance([]);
-        }
-      } catch (e) {
-        console.error("Local storage error:", e);
-      } finally {
+      } else {
         setIsAuthChecking(false);
       }
-    } else {
-      setIsAuthChecking(false);
-    }
 
-    // B. Veritabanından en güncel verileri hemen çek
-    fetchDbData();
+      // B. Veritabanından en güncel verileri hemen çek
+      void fetchDbData();
 
-    // C. Supabase Realtime Dinleyicileri (Tüm tablolardaki canlı değişiklikleri dinle)
-    let channel: any = null;
-
-    try {
-      const channelSuffix = Math.random().toString(36).substring(2, 8);
-      channel = supabase
-        .channel(`public-all-changes-${channelSuffix}`)
-        .on("postgres_changes", { event: "*", schema: "public" }, () => {
-          setRealtimeActive(true);
-          setIsDbConnected(true);
-          fetchDbData(currentUser?.selectedYurtId);
-        })
-        .subscribe((status) => {
-          if (status === "SUBSCRIBED") setRealtimeActive(true);
-        });
-    } catch (err) {
-      console.warn("Realtime aboneliği başlatılamadı:", err);
-    }
+      // C. Supabase Realtime Dinleyicileri (Tüm tablolardaki canlı değişiklikleri dinle)
+      try {
+        const channelSuffix = Math.random().toString(36).substring(2, 8);
+        channel = supabase
+          .channel(`public-all-changes-${channelSuffix}`)
+          .on("postgres_changes", { event: "*", schema: "public" }, () => {
+            setRealtimeActive(true);
+            void fetchDbData(selectedYurtIdRef.current);
+          })
+          .subscribe((status) => {
+            if (status === "SUBSCRIBED") setRealtimeActive(true);
+          });
+      } catch (err) {
+        console.warn("Realtime aboneliği başlatılamadı:", err);
+      }
+    });
 
     return () => {
+      cancelled = true;
       if (channel) supabase.removeChannel(channel);
     };
-  }, []);
+  }, [fetchDbData, supabase]);
 
   // Aktif seçili yurt değiştiğinde veya kullanıcı başka bir yurda geçtiğinde tüm verileri o yurda izole olarak çek
   useEffect(() => {
-    if (currentUser?.selectedYurtId) {
-      fetchDbData(currentUser.selectedYurtId);
+    const selectedId = currentUser?.selectedYurtId;
+    if (selectedId) {
+      queueMicrotask(() => {
+        void fetchDbData(selectedId);
+      });
     }
-  }, [currentUser?.selectedYurtId]);
+  }, [currentUser?.selectedYurtId, fetchDbData]);
 
   // ========================================================
   // GÜNLÜK MENÜ 00:00 OTOMATİK SIFIRLAMA SİSTEMİ
@@ -1767,8 +1883,12 @@ export default function Home() {
     }, 30000);
 
     const syncAllFromStorage = () => {
+      const targetId = selectedYurtIdRef.current || yurtlarRefIdRef.current || "af81f031-1988-401e-84af-42ac75b4d409";
+
       try {
-        const freshStudents = localStorage.getItem("yurtify_students");
+        const freshStudents =
+          localStorage.getItem(`yurtify_${targetId}_students`) ||
+          localStorage.getItem("yurtify_students");
         if (freshStudents) {
           const parsed = JSON.parse(freshStudents);
           if (Array.isArray(parsed) && parsed.length > 0) setStudents(parsed);
@@ -1776,34 +1896,41 @@ export default function Home() {
       } catch { }
 
       try {
-        const freshLaundry = localStorage.getItem("yurtify_laundry") || localStorage.getItem("yurtify_laundry_slots");
+        const freshLaundry =
+          localStorage.getItem(`yurtify_${targetId}_laundry`) ||
+          localStorage.getItem(`yurtify_${targetId}_laundry_slots`) ||
+          localStorage.getItem("yurtify_laundry") ||
+          localStorage.getItem("yurtify_laundry_slots");
         if (freshLaundry) {
           const parsed = JSON.parse(freshLaundry);
           if (Array.isArray(parsed)) {
             const { updatedSlots, hasChanges } = syncSlotsWithCurrentTime(parsed);
             setLaundrySlots(updatedSlots);
             if (hasChanges) {
-              localStorage.setItem("yurtify_laundry", JSON.stringify(updatedSlots));
-              localStorage.setItem("yurtify_laundry_slots", JSON.stringify(updatedSlots));
+              localStorage.setItem(`yurtify_${targetId}_laundry`, JSON.stringify(updatedSlots));
+              localStorage.setItem(`yurtify_${targetId}_laundry_slots`, JSON.stringify(updatedSlots));
             }
           }
         }
       } catch { }
 
       try {
-        const targetId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
         const freshMnt = localStorage.getItem(`yurtify_${targetId}_maintenance`) || localStorage.getItem("yurtify_maintenance");
         if (freshMnt) {
           const parsed = JSON.parse(freshMnt);
           if (Array.isArray(parsed)) {
-            const clean = parsed.filter((t: any) => t.id !== "mnt-1793774973088" && !t.baslik?.includes("lavabo"));
+            const clean = (parsed as MaintenanceTicket[]).filter(
+              (t) => t.id !== "mnt-1793774973088" && !t.baslik?.includes("lavabo")
+            );
             setMaintenanceTickets(clean);
           }
         }
       } catch { }
 
       try {
-        const freshAttendance = localStorage.getItem("yurtify_meal_attendance");
+        const freshAttendance =
+          localStorage.getItem(`yurtify_${targetId}_meal_attendance`) ||
+          localStorage.getItem("yurtify_meal_attendance");
         if (freshAttendance) {
           const parsed = JSON.parse(freshAttendance);
           if (Array.isArray(parsed)) setMealAttendance(parsed);
@@ -1892,8 +2019,9 @@ export default function Home() {
     const matchedYurt = yurtlar.find((y) => y.id === chosenYurtId);
     const activeYurtName = targetYurtName || matchedYurt?.ad || yurtSettings.ad || "Karahan Yükseköğrenim Kız Öğrenci Yurdu";
 
-    const sessionToken = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `sess_${Date.now()}`;
-    let userObj: any = null;
+    const sessionToken = createSessionToken();
+    const loginAt = getNowTimestamp();
+    let userObj: CurrentUser;
     if (role === "superadmin") {
       userObj = {
         role: "superadmin",
@@ -1902,7 +2030,7 @@ export default function Home() {
         selectedYurtId: chosenYurtId,
         selectedYurtName: activeYurtName,
         sessionToken,
-        loginAt: Date.now(),
+        loginAt,
         rememberMe,
       };
     } else if (role === "yonetici") {
@@ -1913,7 +2041,7 @@ export default function Home() {
         selectedYurtId: chosenYurtId,
         selectedYurtName: activeYurtName,
         sessionToken,
-        loginAt: Date.now(),
+        loginAt,
         rememberMe,
       };
     } else {
@@ -1924,7 +2052,7 @@ export default function Home() {
         selectedYurtId: chosenYurtId,
         selectedYurtName: activeYurtName,
         sessionToken,
-        loginAt: Date.now(),
+        loginAt,
         rememberMe,
       };
     }
@@ -1976,8 +2104,9 @@ export default function Home() {
     e.preventDefault();
 
     // 1. Brute-force ve Geçici Kilitlenme Kontrolü
-    if (lockoutUntil && Date.now() < lockoutUntil) {
-      const remainingSec = Math.ceil((lockoutUntil - Date.now()) / 1000);
+    const nowMs = getNowTimestamp();
+    if (lockoutUntil && nowMs < lockoutUntil) {
+      const remainingSec = Math.ceil((lockoutUntil - nowMs) / 1000);
       setErrorMessage(`Çok sayıda hatalı giriş yapıldı. Güvenlik nedeniyle lütfen ${remainingSec} saniye bekleyiniz.`);
       return;
     }
@@ -2000,7 +2129,7 @@ export default function Home() {
         reason: customMsg || "Hatalı kimlik bilgisi",
       });
       if (nextCount >= 5) {
-        const lockoutTime = Date.now() + 60000;
+        const lockoutTime = getNowTimestamp() + 60000;
         setLockoutUntil(lockoutTime);
         setErrorMessage("5 kez art arda hatalı giriş denemesi yapıldı. Sistem güvenliği için giriş 60 saniye süreyle kilitlendi.");
       } else {
@@ -2012,7 +2141,6 @@ export default function Home() {
       const enteredIdentifier = username.trim().toLowerCase();
       const enteredPassword = password.trim();
 
-      // ==========================================
       // ==========================================
       // A. SÜPER ADMİN GİRİŞİ
       // ==========================================
@@ -2061,12 +2189,11 @@ export default function Home() {
         }
 
         // Tüm yurtlar arasından girilen kullanıcı adı veya e-postaya ait yurdu doğrudan Supabase veritabanından anlık çekerek doğrula
-        let currentYurtlar: any[] = yurtlar;
+        let currentYurtlar: Yurt[] = yurtlar;
         try {
           const { data: dbYurtlar, error: yurtErr } = await supabase.from("yurtlar").select("*");
           if (!yurtErr && dbYurtlar && dbYurtlar.length > 0) {
-            currentYurtlar = dbYurtlar;
-            setYurtlar(dbYurtlar.map((d: any) => ({
+            currentYurtlar = (dbYurtlar as DbYurtRow[]).map((d) => ({
               id: d.id,
               ad: d.ad,
               sehir: d.sehir,
@@ -2079,18 +2206,19 @@ export default function Home() {
               yetkiliEposta: d.yetkili_eposta || "",
               durum: d.durum || "aktif",
               yurtTuru: d.yurt_turu || "Kız Öğrenci Yurdu",
-              admin_kullanici_adi: d.admin_kullanici_adi,
-              admin_sifre: d.admin_sifre,
+              admin_kullanici_adi: d.admin_kullanici_adi || "",
+              admin_sifre: d.admin_sifre || "",
               kayitTarihi: new Date(d.created_at || Date.now()).toLocaleDateString("tr-TR"),
-            })));
+            }));
+            setYurtlar(currentYurtlar);
           }
         } catch (e) {
           console.warn("Veritabanından yurtlar çekilirken uyarı:", e);
         }
 
-        const matchedYurt = currentYurtlar.find((y: any) => {
-          const dbUser = ((y as any)?.admin_kullanici_adi || y?.adminKullaniciAdi || "").toLowerCase().trim();
-          const dbEmail = ((y as any)?.yetkili_eposta || y?.yetkiliEposta || "").toLowerCase().trim();
+        const matchedYurt = currentYurtlar.find((y) => {
+          const dbUser = (y.admin_kullanici_adi || "").toLowerCase().trim();
+          const dbEmail = (y.yetkiliEposta || "").toLowerCase().trim();
           return (
             (dbUser && enteredIdentifier === dbUser) ||
             (dbEmail && enteredIdentifier === dbEmail)
@@ -2104,7 +2232,7 @@ export default function Home() {
         }
 
         // Şifreyi yalnızca ve doğrudan veritabanındaki admin_sifre alanı ile doğrula (sabit fallback yok)
-        const yurtAdminPass = (matchedYurt as any)?.admin_sifre || (matchedYurt as any)?.adminSifre;
+        const yurtAdminPass = matchedYurt.admin_sifre;
 
         if (!yurtAdminPass || enteredPassword !== yurtAdminPass) {
           recordFailedAttempt("Hatalı yönetici şifresi.");
@@ -2113,7 +2241,7 @@ export default function Home() {
         }
 
         try {
-          const authEmail = enteredIdentifier.includes("@") ? enteredIdentifier : ((matchedYurt as any).yetkili_eposta || matchedYurt.yetkiliEposta);
+          const authEmail = enteredIdentifier.includes("@") ? enteredIdentifier : matchedYurt.yetkiliEposta;
           if (authEmail) {
             await supabase.auth.signInWithPassword({
               email: authEmail,
@@ -2124,7 +2252,7 @@ export default function Home() {
 
         setFailedLoginAttempts(0);
         setLockoutUntil(null);
-        loginUserDirect("yonetici", matchedYurt.yetkiliAd || (matchedYurt as any).yetkili_ad || "Yurt Müdürü", (matchedYurt as any).yetkili_eposta || matchedYurt.yetkiliEposta, matchedYurt.id, matchedYurt.ad);
+        loginUserDirect("yonetici", matchedYurt.yetkiliAd || "Yurt Müdürü", matchedYurt.yetkiliEposta, matchedYurt.id, matchedYurt.ad);
         return;
       }
 
@@ -2137,7 +2265,7 @@ export default function Home() {
         try {
           const { data: dbStudents, error: stdErr } = await supabase.from("ogrenciler").select("*");
           if (!stdErr && dbStudents && dbStudents.length > 0) {
-            currentStudents = dbStudents.map((d: any) => ({
+            currentStudents = (dbStudents as DbStudentRow[]).map((d) => ({
               id: d.id,
               adSoyad: d.ad_soyad,
               eposta: d.eposta || "",
@@ -2254,7 +2382,7 @@ export default function Home() {
         );
         return;
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Giriş işlemi hatası:", err);
       setErrorMessage("Giriş işlemi gerçekleştirilemedi. Lütfen bilgilerinizi kontrol ederek tekrar deneyiniz.");
     } finally {
@@ -2267,18 +2395,6 @@ export default function Home() {
     setErrorMessage("");
     setUsername("");
     setPassword("");
-  };
-
-  const handleQuickLogin = (role: Role) => {
-    if (yurtSettings.hizliGirisIzin !== true) {
-      setErrorMessage("Güvenli Giriş Protokolü: Tek tıkla hızlı giriş seçeneği ayarlardan devre dışı bırakılmıştır.");
-      return;
-    }
-    if (role === "yonetici" && yurtSettings.adminGirisAktif === false) {
-      setErrorMessage("Yönetici girişi yurt ayarlarından geçici olarak durdurulmuştur.");
-      return;
-    }
-    loginUserDirect(role);
   };
 
   // Çıkış Yap: Hem React state'i hem LocalStorage'ı hem Supabase oturumunu temizler
@@ -2324,7 +2440,7 @@ export default function Home() {
 
     const uniqueId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : undefined;
 
-    const payload: any = {
+    const payload: Record<string, string | number> = {
       ad: newYurt.ad.trim(),
       sehir: newYurt.sehir,
       ilce: newYurt.ilce.trim() || "Merkez",
@@ -2412,7 +2528,7 @@ export default function Home() {
           } catch { }
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Supabase ekleme hatası:", err);
     } finally {
       // Her durumda veritabanından en güncel veriyi çek
@@ -2432,24 +2548,7 @@ export default function Home() {
     });
   };
 
-  // B. Yurt Durumu Güncelle
-  const toggleYurtStatus = async (id: string, currentStatus: string) => {
-    const newStatus = currentStatus === "aktif" ? "askida" : "aktif";
-    showToast(`Yurt durumu güncelleniyor: ${newStatus === "aktif" ? "Aktif" : "Askıda"}...`);
-
-    try {
-      const { error } = await supabase.from("yurtlar").update({ durum: newStatus }).eq("id", id);
-      if (error) {
-        console.warn("Supabase update error:", error);
-      }
-    } catch (e) {
-      console.warn("Supabase update hata:", e);
-    } finally {
-      await fetchDbData();
-    }
-  };
-
-  // C. Yurt Sil (Tüm bağlı verilerle birlikte tam temizleme)
+  // B. Yurt Sil (Tüm bağlı verilerle birlikte tam temizleme)
   const deleteYurt = async (id: string, ad: string) => {
     if (!confirm(`"${ad}" yurdunu veritabanından kalıcı olarak silmek istediğinize emin misiniz?`)) return;
 
@@ -2534,7 +2633,7 @@ export default function Home() {
     }
 
     try {
-      const payload: any = {
+      const payload = {
         ad: updatedData.ad,
         sehir: updatedData.sehir,
         ilce: updatedData.ilce,
@@ -2554,7 +2653,7 @@ export default function Home() {
       } else {
         await fetchDbData();
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Yurt güncelleme işleminde hata:", err);
     }
   };
@@ -2901,7 +3000,7 @@ export default function Home() {
         return;
       }
 
-      let updatedWashing = [...currentWashing];
+      const updatedWashing = [...currentWashing];
       if (delta > 0) {
         const nextNum = updatedWashing.length + 1;
         const block = nextNum <= 3 ? "A Blok" : nextNum <= 6 ? "B Blok" : "C Blok";
@@ -2958,7 +3057,7 @@ export default function Home() {
         return;
       }
 
-      let updatedDryers = [...currentDryers];
+      const updatedDryers = [...currentDryers];
       if (delta > 0) {
         const nextNum = updatedDryers.length + 1;
         const id = `mach_dry_${Date.now()}_${nextNum}`;
@@ -3154,7 +3253,7 @@ export default function Home() {
             currentList = parsed;
           }
         }
-      } catch (err) { }
+      } catch { }
     }
 
     const updatedStudents = [
@@ -3504,7 +3603,6 @@ export default function Home() {
 
   const handleSaveMenu = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsEditingMenu(false);
     const todayKey = getTodayDateKey();
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     const updated = {
@@ -3544,31 +3642,6 @@ export default function Home() {
       syncMenuToDb(reset);
       showToast("Günün yemek menüsü sıfırlandı.");
     }
-  };
-
-  const handleToggleViewMode = (mode: "tek" | "birlikte") => {
-    const updated = { ...dailyMenu, gorunumModu: mode };
-    setDailyMenu(updated);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("yurtify_menu", JSON.stringify(updated));
-    }
-    syncMenuToDb(updated);
-    showToast(
-      mode === "tek"
-        ? " Menü modu: Sadece seçili tek öğün gösterilecek."
-        : " Menü modu: Hem Kahvaltı hem Akşam Yemeği aynı anda gösterilecek."
-    );
-  };
-
-
-  const handleToggleActiveMeal = (meal: "kahvalti" | "aksam") => {
-    const updated = { ...dailyMenu, aktifOgun: meal };
-    setDailyMenu(updated);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("yurtify_menu", JSON.stringify(updated));
-    }
-    syncMenuToDb(updated);
-    showToast(`Tek öğün modunda "${meal === "kahvalti" ? "Sabah Kahvaltısı" : "Akşam Yemeği"}" seçildi.`);
   };
 
   // Günlük yemek katılım tercihini kaydet (Öğrenci Varım / Yokum tercihi)
@@ -3675,7 +3748,7 @@ export default function Home() {
     const currentStudent = students.find((s) => s.adSoyad.trim().toLowerCase() === sName.trim().toLowerCase());
 
     const newRatingRecord: MealRatingRecord = {
-      id: `rating-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      id: createEntityId("rating", true),
       studentName: sName,
       odaNo: currentStudent?.odaNo || "",
       rating,
@@ -3711,7 +3784,7 @@ export default function Home() {
       yurtName: currentUser?.selectedYurtName || yurtSettings.ad,
       actionType: "meal_rating",
       actionTitle: "Yemekhane Menüsünü Puanladı",
-      actionDetail: `Puan: ${rating} Yıldız ★ • Yorum: "${comment.trim() || 'Yorumsuz'}"`,
+      actionDetail: `Puan: ${rating} Yıldız • Yorum: "${comment.trim() || 'Yorumsuz'}"`,
       gaEventName: "meal_rating_submitted",
     });
 
@@ -3913,184 +3986,6 @@ export default function Home() {
       endMinute: finalEM,
     }));
     showToast(`Servis saati güncellendi: ${formatted}`);
-  };
-
-  const openEntryTimePicker = (
-    field: "haftaici" | "haftasonu" | "cikisHaftaIci" | "cikisHaftaSonu",
-    title: string
-  ) => {
-    let currentVal = "23:00";
-    let defaultH = 23;
-    let defaultM = 0;
-
-    if (field === "haftaici") {
-      currentVal = yurtSettings.sonGirisHaftaIci || "23:00";
-      defaultH = 23;
-      defaultM = 0;
-    } else if (field === "haftasonu") {
-      currentVal = yurtSettings.sonGirisHaftaSonu || "23:45";
-      defaultH = 23;
-      defaultM = 45;
-    } else if (field === "cikisHaftaIci") {
-      currentVal = yurtSettings.ilkCikisHaftaIci || "06:00";
-      defaultH = 6;
-      defaultM = 0;
-    } else if (field === "cikisHaftaSonu") {
-      currentVal = yurtSettings.ilkCikisHaftaSonu || "06:30";
-      defaultH = 6;
-      defaultM = 30;
-    }
-
-    let h = defaultH;
-    let m = defaultM;
-    if (currentVal && currentVal.includes(":")) {
-      const [hStr, mStr] = currentVal.split(":").map((v) => parseInt(v, 10));
-      if (!isNaN(hStr)) h = Math.min(23, Math.max(0, hStr));
-      if (!isNaN(mStr)) m = Math.min(55, Math.max(0, Math.round(mStr / 5) * 5));
-    }
-    setEntryTimeModal({
-      isOpen: true,
-      field,
-      title,
-      hour: h,
-      minute: m,
-    });
-  };
-
-  const handleApplyEntryTime = () => {
-    const h = String(entryTimeModal.hour).padStart(2, "0");
-    const m = String(entryTimeModal.minute).padStart(2, "0");
-    const formatted = `${h}:${m}`;
-
-    let settingKey: "sonGirisHaftaIci" | "sonGirisHaftaSonu" | "ilkCikisHaftaIci" | "ilkCikisHaftaSonu" = "sonGirisHaftaIci";
-    let label = "Son giriş saati";
-
-    if (entryTimeModal.field === "haftaici") {
-      settingKey = "sonGirisHaftaIci";
-      label = "Hafta içi son giriş saati";
-    } else if (entryTimeModal.field === "haftasonu") {
-      settingKey = "sonGirisHaftaSonu";
-      label = "Hafta sonu son giriş saati";
-    } else if (entryTimeModal.field === "cikisHaftaIci") {
-      settingKey = "ilkCikisHaftaIci";
-      label = "Hafta içi ilk çıkış saati";
-    } else if (entryTimeModal.field === "cikisHaftaSonu") {
-      settingKey = "ilkCikisHaftaSonu";
-      label = "Hafta sonu ilk çıkış saati";
-    }
-
-    const updatedSettings = {
-      ...yurtSettings,
-      [settingKey]: formatted,
-    };
-    setYurtSettings(updatedSettings);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("yurtify_settings", JSON.stringify(updatedSettings));
-    }
-    setEntryTimeModal((prev) => ({ ...prev, isOpen: false }));
-    showToast(`${label} güncellendi: ${formatted}`);
-  };
-
-  const handleSaveYurtSettings = async (e: React.FormEvent, customToast?: string) => {
-    e.preventDefault();
-    const finalKapasite = typeof yurtSettings.kapasite === "string"
-      ? (parseInt(yurtSettings.kapasite, 10) || 0)
-      : (yurtSettings.kapasite || 0);
-    const settingsToSave = {
-      ...yurtSettings,
-      kapasite: finalKapasite,
-    };
-
-    // 1. Local state güncelle
-    setYurtSettings(settingsToSave);
-
-    // 2. LocalStorage'a kaydet
-    if (typeof window !== "undefined") {
-      localStorage.setItem("yurtify_settings", JSON.stringify(settingsToSave));
-    }
-
-    // 3. Aktif kullanıcıyı (currentUser) hemen güncelle
-    setCurrentUser((prev: any) => {
-      if (!prev) return prev;
-      const updated = {
-        ...prev,
-        selectedYurtName: settingsToSave.ad,
-        name: prev.role === "yonetici" ? (settingsToSave.yetkiliAd || prev.name) : prev.name,
-      };
-      if (typeof window !== "undefined") {
-        persistSession(updated);
-      }
-      return updated;
-    });
-
-    // 4. Hedef yurt ID'sini belirle ve yurtlar state'ini güncelle
-    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-
-    if (yurtlar.length > 0) {
-      const updatedYurtlar = yurtlar.map((y) =>
-        y.id === targetYurtId || yurtlar.length === 1
-          ? {
-            ...y,
-            ad: settingsToSave.ad,
-            yetkiliAd: settingsToSave.yetkiliAd,
-            kapasite: finalKapasite,
-          }
-          : y
-      );
-      setYurtlar(updatedYurtlar);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("yurtify_yurtlar", JSON.stringify(updatedYurtlar));
-      }
-    } else {
-      const newYurtObj: Yurt = {
-        id: targetYurtId,
-        ad: settingsToSave.ad,
-        sehir: settingsToSave.sehir || "Ankara",
-        ilce: settingsToSave.ilce || "Yenimahalle",
-        adres: settingsToSave.adres || "",
-        kapasite: finalKapasite,
-        mevcutOgrenci: 0,
-        yetkiliAd: settingsToSave.yetkiliAd,
-        yetkiliTel: settingsToSave.yetkiliTel || "",
-        yetkiliEposta: settingsToSave.adminEposta || "mudur@gmail.com",
-        durum: "aktif",
-        yurtTuru: "Kız Öğrenci Yurdu",
-        kayitTarihi: new Date().toLocaleDateString("tr-TR"),
-      };
-      setYurtlar([newYurtObj]);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("yurtify_yurtlar", JSON.stringify([newYurtObj]));
-      }
-    }
-
-    // 5. Supabase veritabanında da güncelle
-    try {
-      if (targetYurtId) {
-        const { error } = await supabase
-          .from("yurtlar")
-          .update({
-            ad: settingsToSave.ad,
-            yetkili_ad: settingsToSave.yetkiliAd,
-            kapasite: finalKapasite,
-            sehir: settingsToSave.sehir || "Ankara",
-            ilce: settingsToSave.ilce || "Yenimahalle",
-            adres: settingsToSave.adres || "",
-            yetkili_tel: settingsToSave.yetkiliTel || "",
-            yetkili_eposta: settingsToSave.adminEposta || "mudur@gmail.com",
-            camasirhane_gunluk_limit: settingsToSave.camasirhaneGunlukLimit || 2,
-            camasirhane_yurt_gunluk_limit: settingsToSave.camasirhaneYurtGunlukLimit || 25,
-          })
-          .eq("id", targetYurtId);
-
-        if (error) {
-          console.warn("Supabase yurt güncelleme uyarısı:", error.message);
-        }
-      }
-    } catch (err) {
-      console.warn("Supabase veritabanı bağlantı hatası:", err);
-    }
-
-    showToast(customToast || "Yurt kurumsal ve operasyonel ayarları kaydedildi.");
   };
 
   const handleSaveAdminSecuritySettings = (e: React.FormEvent) => {
@@ -4300,7 +4195,7 @@ export default function Home() {
     }
 
     const created: MaintenanceTicket = {
-      id: "mnt-" + Date.now(),
+      id: createEntityId("mnt"),
       odaNo: newMaintenance.odaNo,
       baslik: newMaintenance.baslik.trim(),
       kategori: newMaintenance.kategori,
@@ -4441,7 +4336,6 @@ export default function Home() {
     return matchesSearch && matchesCity;
   });
 
-  const totalKapasite = yurtlar.reduce((acc, y) => acc + y.kapasite, 0);
   const totalOgrenci = yurtlar.reduce((acc, y) => acc + y.mevcutOgrenci, 0);
   const activeYurtlar = yurtlar.filter((y) => y.durum === "aktif").length;
 
@@ -4783,7 +4677,14 @@ export default function Home() {
   // ==========================================
   const openTickets = maintenanceTickets.filter((t) => t.durum !== "Çözüldü").length;
 
-  const managerTabItems = [
+  const managerTabItems: {
+    id: ManagerTabKey;
+    label: string;
+    name: string;
+    shortName: string;
+    badge: string;
+    icon: React.ReactNode;
+  }[] = [
     {
       id: "anasayfa",
       label: "Ana Sayfa",
@@ -4846,8 +4747,6 @@ export default function Home() {
       ),
     },
   ];
-
-  const currentTabInfo = managerTabItems.find((t) => t.id === managerTab) || managerTabItems[0];
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans">
@@ -5387,7 +5286,7 @@ export default function Home() {
                 {managerTabItems.map((tab) => (
                   <button
                     key={tab.id}
-                    onClick={() => setManagerTab(tab.id as any)}
+                    onClick={() => setManagerTab(tab.id)}
                     className={`px-3 sm:px-4 py-1.5 sm:py-2.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${managerTab === tab.id
                         ? "bg-[#0284C7] text-white border border-[#0369A1]"
                         : "text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] hover:bg-white dark:hover:bg-[#0F172A]"
@@ -5671,7 +5570,7 @@ export default function Home() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {rooms.length === 0 ? (
                         <div className="col-span-full p-8 text-center bg-[#F8FAFC] dark:bg-[#1E293B] border border-dashed border-[#CBD5E1] dark:border-[#334155] rounded-2xl text-slate-500 dark:text-slate-400 text-xs sm:text-sm">
-                          Henüz kayıtlı oda bulunmamaktadır. "Yeni Oda Ekle" butonu ile oda tanımlayabilirsiniz.
+                          Henüz kayıtlı oda bulunmamaktadır. &ldquo;Yeni Oda Ekle&rdquo; butonu ile oda tanımlayabilirsiniz.
                         </div>
                       ) : (
                         rooms.map((room) => {
@@ -5783,28 +5682,6 @@ export default function Home() {
                           );
                         }))}
                     </div>
-                  </div>
-                )}
-
-                {/* ======================================================== */}
-                {/* MODÜL 3: ÖĞRENCİ KÜTÜĞÜ (YURT AYARLARINA ENTEGRE EDİLDİ) */}
-                {/* ======================================================== */}
-                {managerTab === "ogrenciler" && (
-                  <div className="bg-white border border-[#E2E8F0] p-5 sm:p-6 rounded-2xl sm:rounded-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
-                    <div className="space-y-1">
-                      <h4 className="font-bold text-sm text-[#0F172A]">Öğrenci Yönetimi Yurt Ayarlarına Taşındı</h4>
-                      <p className="text-xs text-[#64748B]">Tüm öğrenci arama, listeleme, kayıt ekleme ve düzenleme işlemleri Yurt Ayarları sekmesi altında toplanmıştır.</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setManagerTab("ayarlar");
-                        setOpenSettingsSections((prev) => ({ ...prev, ogrenciler: true }));
-                      }}
-                      className="px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs font-bold rounded-xl cursor-pointer transition-colors shrink-0"
-                    >
-                      Yurt Ayarlarına Git
-                    </button>
                   </div>
                 )}
 
@@ -6036,7 +5913,7 @@ export default function Home() {
                                     </div>
                                     {r.comment && (
                                       <p className="text-stone-700 dark:text-stone-300 text-[11.5px] leading-relaxed pt-0.5">
-                                        "{r.comment}"
+                                        &ldquo;{r.comment}&rdquo;
                                       </p>
                                     )}
                                   </div>
@@ -6055,9 +5932,6 @@ export default function Home() {
                 {/* MODÜL 5.5: ÇAMAŞIRHANE SIRASI VE REZERVASYON TAKVİMİ */}
                 {/* ======================================================== */}
                 {managerTab === "camasirhane" && (() => {
-                  const washingMachines = laundryMachines.filter((m) => m.tur === "yikama" || m.tip.toLowerCase().includes("yıkama") || m.id.includes("Makine"));
-                  const dryerMachines = laundryMachines.filter((m) => m.tur === "kurutma" || m.tip.toLowerCase().includes("kurutma") || m.id.includes("Kurutma"));
-
                   const timeSlots = [
                     "08:00 - 09:30",
                     "09:30 - 11:00",
@@ -6151,10 +6025,6 @@ export default function Home() {
                   const todayObj = new Date();
                   const todayDateStr = `${todayObj.getFullYear()}-${String(todayObj.getMonth() + 1).padStart(2, "0")}-${String(todayObj.getDate()).padStart(2, "0")}`;
 
-                  // Ay boyunca toplam randevu sayısı
-                  const monthPrefix = `${laundryViewYear}-${String(laundryViewMonth + 1).padStart(2, "0")}`;
-                  const currentMonthSlotsCount = liveLaundrySlots.filter(s => normalizeDateStr(s.tarih).startsWith(monthPrefix) && s.durum !== "İptal").length;
-
                   const goToPrevMonth = () => {
                     if (laundryViewMonth === 0) {
                       setLaundryViewYear((y) => y - 1);
@@ -6237,8 +6107,6 @@ export default function Home() {
                   ];
 
                   const currentHourNum = todayObj.getHours();
-                  const currentMinNum = todayObj.getMinutes();
-                  const currentTimeStr = `${String(currentHourNum).padStart(2, "0")}:${String(currentMinNum).padStart(2, "0")}`;
 
                   const getSlotsForHour = (hourStr: string) => {
                     const hourNum = parseInt(hourStr.split(":")[0], 10);
@@ -6261,30 +6129,9 @@ export default function Home() {
                   const activeWashingNow = currentDisplayedQueue.filter((s) => s.durum === "Yıkanıyor");
                   const waitingQueueList = currentDisplayedQueue.filter((s) => s.durum === "Sırada");
 
-                  const runningMachinesCount = laundryMachines.filter((m) =>
-                    liveLaundrySlots.some((s) => s.makineNo === m.id && s.durum === "Yıkanıyor")
-                  ).length;
-
-                  const queuedSlotsCount = liveLaundrySlots.filter((s) => s.durum === "Sırada").length;
-                  const freeMachinesCount = Math.max(0, laundryMachines.length - runningMachinesCount);
-
                   const freeMachinesList = laundryMachines.filter(
                     (m) => !liveLaundrySlots.some((s) => s.makineNo === m.id && s.durum === "Yıkanıyor")
                   );
-
-                  const machineStatusList = laundryMachines.map((m) => {
-                    const activeSlot = liveLaundrySlots.find(
-                      (s) => s.makineNo === m.id && s.durum === "Yıkanıyor"
-                    );
-                    const nextQueueSlot = !activeSlot
-                      ? liveLaundrySlots.find((s) => s.makineNo === m.id && s.durum === "Sırada")
-                      : null;
-                    return {
-                      machine: m,
-                      activeSlot,
-                      nextQueueSlot,
-                    };
-                  });
 
                   return (
                     <div className="space-y-4">
@@ -7598,12 +7445,6 @@ export default function Home() {
 
                     {/* 3. ÇAMAŞIRHANE & MAKİNE KAPASİTE AYARLARI (AŞAĞIYA AÇILIR BUTON KART) */}
                     <div className="bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs transition-all">
-                      {(() => {
-                        const washingCount = laundryMachines.filter((m) => m.tur === "yikama" || m.tip.toLowerCase().includes("yıkama") || m.id.includes("Makine")).length;
-                        const dryerCount = laundryMachines.filter((m) => m.tur === "kurutma" || m.tip.toLowerCase().includes("kurutma") || m.id.includes("Kurutma")).length;
-
-                        return (
-                          <>
                             <button
                               type="button"
                               onClick={() => toggleSettingsSection("camasirhane")}
@@ -7881,7 +7722,7 @@ export default function Home() {
                                       <label className="text-[11px] text-[#64748B] block mb-1">Makine Türü:</label>
                                       <select
                                         value={newCustomMachine.tur}
-                                        onChange={(e) => setNewCustomMachine({ ...newCustomMachine, tur: e.target.value as any })}
+                                        onChange={(e) => setNewCustomMachine({ ...newCustomMachine, tur: e.target.value as "yikama" | "kurutma" })}
                                         className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7] font-medium"
                                       >
                                         <option value="yikama">Çamaşır Yıkama Makinesi</option>
@@ -7912,9 +7753,6 @@ export default function Home() {
                                 </form>
                               </div>
                             )}
-                          </>
-                        );
-                      })()}
                     </div>
 
                     {/* ANLIK BİLDİRİM AYARLARI */}
@@ -7961,7 +7799,7 @@ export default function Home() {
                         {/* Aydınlık Mod Seçeneği */}
                         <button
                           type="button"
-                          onClick={() => selectTheme("light", true)}
+                          onClick={() => selectTheme("light")}
                           className={`p-3 rounded-xl sm:rounded-2xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[48px] active:scale-[0.99] ${themeMode === "light"
                               ? "border-[#0284C7] bg-[#F1F5F9] dark:bg-[#162032]"
                               : "border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#0F172A] hover:border-[#CBD5E1] dark:hover:border-[#475569] hover:bg-white dark:hover:bg-[#1E293B]"
@@ -8001,7 +7839,7 @@ export default function Home() {
                         {/* Karanlık Mod Seçeneği */}
                         <button
                           type="button"
-                          onClick={() => selectTheme("dark", true)}
+                          onClick={() => selectTheme("dark")}
                           className={`p-3 rounded-xl sm:rounded-2xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[48px] active:scale-[0.99] ${themeMode === "dark"
                               ? "border-[#0284C7] bg-[#F1F5F9] dark:bg-[#162032]"
                               : "border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#0F172A] hover:border-[#CBD5E1] dark:hover:border-[#475569] hover:bg-white dark:hover:bg-[#1E293B]"
@@ -8033,7 +7871,7 @@ export default function Home() {
                         {/* Sistem Varsayılanı Seçeneği */}
                         <button
                           type="button"
-                          onClick={() => selectTheme("system", true)}
+                          onClick={() => selectTheme("system")}
                           className={`p-3 rounded-xl sm:rounded-2xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-3 min-h-[48px] active:scale-[0.99] ${themeMode === "system"
                               ? "border-[#0284C7] bg-[#F1F5F9] dark:bg-[#162032]"
                               : "border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#0F172A] hover:border-[#CBD5E1] dark:hover:border-[#475569] hover:bg-white dark:hover:bg-[#1E293B]"
@@ -8177,6 +8015,7 @@ export default function Home() {
         {/* ========================================================= */}
         {currentUser.role === "ogrenci" && (
           <StudentPortalView
+            key={`${currentUser.selectedYurtId || "default"}-${currentUser.name}-${todayMealDateKey}`}
             currentUser={currentUser}
             activeTab={studentTab}
             onTabChange={setStudentTab}
@@ -8300,7 +8139,7 @@ export default function Home() {
                   .then(({ error }) => {
                     if (error) console.warn("Öğrenci şifre güncelleme uyarısı:", error.message);
                   });
-              } catch (err) { }
+              } catch { }
             }}
             onUpdateStudentProfile={(studentName, updates) => {
               const updated = students.map((s) =>
@@ -8326,12 +8165,10 @@ export default function Home() {
                 }).ilike("ad_soyad", studentName.trim()).then(({ error }) => {
                   if (error) console.warn("Öğrenci profil güncelleme uyarısı:", error.message);
                 });
-              } catch (err) { }
+              } catch { }
             }}
-            theme={theme}
             themeMode={themeMode}
-            onToggleTheme={toggleTheme}
-            onSelectTheme={(selectedTheme) => selectTheme(selectedTheme, true)}
+            onSelectTheme={(selectedTheme) => selectTheme(selectedTheme)}
             onLogout={handleLogout}
             onAddMaintenanceTicket={(ticket) => {
               let currentMnt = maintenanceTickets;
@@ -8404,7 +8241,7 @@ export default function Home() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setManagerTab(tab.id as any)}
+                  onClick={() => setManagerTab(tab.id)}
                   className={`flex flex-col items-center justify-center flex-1 py-1.5 px-0.5 rounded-xl transition-all cursor-pointer relative min-h-[44px] ${isActive
                       ? "text-[#0284C7] dark:text-[#38BDF8] font-bold bg-[#F1F5F9] dark:bg-[#1E293B]"
                       : "text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] font-medium"
@@ -8421,7 +8258,7 @@ export default function Home() {
                     )}
                   </div>
                   <span className="text-[10.5px] mt-0.5 tracking-tight whitespace-nowrap">
-                    {(tab as any).shortName || tab.name}
+                    {tab.shortName || tab.name}
                   </span>
                 </button>
               );
@@ -8539,7 +8376,7 @@ export default function Home() {
       )}
 
       {/* ======================================================== */}
-      {/* ZAMAN SEÇİCİ VE YURDA GİRİŞ/ÇIKIŞ SAATİ MODALLARI */}
+      {/* ZAMAN SEÇİCİ MODALI                                      */}
       {/* ======================================================== */}
       <MenuTimePickerModal
         isOpen={timePickerModal.isOpen}
@@ -8554,17 +8391,6 @@ export default function Home() {
         onEndMinuteChange={(m) => setTimePickerModal((p) => ({ ...p, endMinute: m }))}
         onClose={() => setTimePickerModal((prev) => ({ ...prev, isOpen: false }))}
         onSave={handleApplyTimePicker}
-      />
-
-      <EntryTimeModal
-        isOpen={entryTimeModal.isOpen}
-        title={entryTimeModal.title}
-        hour={entryTimeModal.hour}
-        minute={entryTimeModal.minute}
-        onHourChange={(h) => setEntryTimeModal((p) => ({ ...p, hour: h }))}
-        onMinuteChange={(m) => setEntryTimeModal((p) => ({ ...p, minute: m }))}
-        onClose={() => setEntryTimeModal((prev) => ({ ...prev, isOpen: false }))}
-        onSave={handleApplyEntryTime}
       />
     </div>
   );

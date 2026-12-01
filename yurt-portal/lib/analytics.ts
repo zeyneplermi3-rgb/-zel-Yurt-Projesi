@@ -11,7 +11,7 @@ export const GA_DEFAULT_MEASUREMENT_ID = "G-97S16X4ECZ";
 export interface GAEventItem {
   id: string;
   eventName: string;
-  params: Record<string, any>;
+  params: Record<string, unknown>;
   timestamp: string;
 }
 
@@ -59,8 +59,8 @@ export interface UserDailySummary {
 
 declare global {
   interface Window {
-    dataLayer?: any[];
-    gtag?: (...args: any[]) => void;
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
   }
 }
 
@@ -130,7 +130,7 @@ export function clearGAEventHistory(): void {
 /**
  * Google Analytics 4 Olay Gönderici
  */
-export function trackGAEvent(eventName: string, params: Record<string, any> = {}): void {
+export function trackGAEvent(eventName: string, params: Record<string, unknown> = {}): void {
   if (typeof window === "undefined") return;
 
   const currentId = getGAMeasurementId();
@@ -243,7 +243,7 @@ function getDefaultInitialActivities(): UserActivityLog[] {
       yurtName: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
       actionType: "meal_rating",
       actionTitle: "Yemekhane Menüsünü Puanladı",
-      actionDetail: "Puan: 5 Yıldız ★★★★★ • Yorum: 'Bugünkü akşam menüsü ve çorba harikaydı, ellerinize sağlık.'",
+      actionDetail: "Puan: 5 Yıldız • Yorum: 'Bugünkü akşam menüsü ve çorba harikaydı, ellerinize sağlık.'",
       gaEventName: "meal_rating_submitted",
     },
     {
@@ -439,7 +439,7 @@ export function getUserDailySummaries(targetDate?: string): UserDailySummary[] {
   const allActivities = getUserActivityLogs(dateKey);
 
   // LocalStorage'daki giriş sayacını oku
-  let loginCounts: Record<string, any> = {};
+  let loginCounts: Record<string, { count?: number; lastLogin?: string }> = {};
   if (typeof window !== "undefined") {
     try {
       const raw = localStorage.getItem("yurtify_daily_login_counts");
