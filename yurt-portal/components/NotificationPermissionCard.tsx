@@ -41,23 +41,38 @@ function getCategoryItems(userRole: Role): CategoryItem[] {
         description: "Yurt genelinde yayınlanan duyurular için bildirim alın.",
       },
       {
-        key: "laundry",
-        title: "Çamaşırhane Hareketleri",
+        key: "laundry_reminder",
+        title: "Çamaşırhane Sırası Hatırlatma",
         description: "Çamaşırhane sırası ve yükseltme durumlarında bildirim alın.",
+      },
+      {
+        key: "laundry_finished",
+        title: "Çamaşırhane Bitiş Hatırlatma",
+        description: "Makine yıkamayı bitirdiğinde bildirim alın.",
       },
     ];
   }
 
   return [
     {
+      key: "menu",
+      title: "Yemekhane Menü",
+      description: "Günlük yemek menüsü yayınlandığında veya güncellendiğinde bildirim alın.",
+    },
+    {
       key: "announcements",
       title: "Yurt Duyuruları",
       description: "Yönetim yeni duyuru yayınladığında bildirim alın.",
     },
     {
-      key: "laundry",
-      title: "Çamaşırhane Sırası",
-      description: "Yedek sıranız asil randevuya yükseldiğinde bildirim alın.",
+      key: "laundry_reminder",
+      title: "Çamaşırhane Sırası Hatırlatma",
+      description: "Yedek sıranız onaylandığında veya yıkama sıranız başladığında bildirim alın.",
+    },
+    {
+      key: "laundry_finished",
+      title: "Çamaşırhane Bitiş Hatırlatma",
+      description: "Makine yıkamayı bitirdiğinde çamaşırınızı almanız için bildirim alın.",
     },
     {
       key: "maintenance",

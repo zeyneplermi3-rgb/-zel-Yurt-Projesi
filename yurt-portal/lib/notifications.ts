@@ -7,17 +7,26 @@ import { Role } from "../types";
 const FCM_TOKEN_STORAGE_KEY = "yurtify_fcm_token";
 const NOTIFICATION_PREFS_STORAGE_KEY = "yurtify_notification_prefs";
 
-export type NotificationCategory = "announcements" | "laundry" | "maintenance";
+export type NotificationCategory =
+  | "menu"
+  | "announcements"
+  | "laundry_reminder"
+  | "laundry_finished"
+  | "maintenance";
 
 export interface NotificationPreferences {
+  menu: boolean;
   announcements: boolean;
-  laundry: boolean;
+  laundry_reminder: boolean;
+  laundry_finished: boolean;
   maintenance: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  menu: true,
   announcements: true,
-  laundry: true,
+  laundry_reminder: true,
+  laundry_finished: true,
   maintenance: true,
 };
 
@@ -30,8 +39,10 @@ export function getNotificationPreferences(): NotificationPreferences {
     if (!raw) return { ...DEFAULT_NOTIFICATION_PREFERENCES };
     const parsed = JSON.parse(raw);
     return {
+      menu: parsed?.menu !== false,
       announcements: parsed?.announcements !== false,
-      laundry: parsed?.laundry !== false,
+      laundry_reminder: parsed?.laundry_reminder !== false && parsed?.laundry !== false,
+      laundry_finished: parsed?.laundry_finished !== false && parsed?.laundry !== false,
       maintenance: parsed?.maintenance !== false,
     };
   } catch {
@@ -107,7 +118,7 @@ export async function registerDevicePushToken(input: RegisterTokenInput): Promis
       .from("push_tokens")
       .upsert({ ...basePayload, preferences: prefs }, { onConflict: "fcm_token" });
 
-    // Eğer Veritabanında preferences kolonu henüz eklenmediyse geriye dönük uyumlu kaydet
+    // Eğer veritabanında preferences kolonu henüz eklenmediyse geriye dönük uyumlu kaydet
     if (error && error.message?.toLowerCase().includes("preferences")) {
       const retry = await supabase
         .from("push_tokens")

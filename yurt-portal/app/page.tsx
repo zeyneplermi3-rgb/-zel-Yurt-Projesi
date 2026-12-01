@@ -1696,6 +1696,70 @@ export default function Home() {
         if (hasChanges && typeof window !== "undefined") {
           localStorage.setItem("yurtify_laundry", JSON.stringify(updatedSlots));
           localStorage.setItem("yurtify_laundry_slots", JSON.stringify(updatedSlots));
+
+          // Çamaşır sırası başlangıç ve bitiş bildirimlerini tetikle (tekrarlamayı önleyerek)
+          try {
+            const notifiedRaw = localStorage.getItem("yurtify_notified_laundry_events");
+            const notifiedList: string[] = notifiedRaw ? JSON.parse(notifiedRaw) : [];
+            const notifiedSet = new Set<string>(Array.isArray(notifiedList) ? notifiedList : []);
+            let setUpdated = false;
+
+            const activeSessionRaw = sessionStorage.getItem("yurtify_session") || localStorage.getItem("yurtify_session");
+            const activeSession = activeSessionRaw ? JSON.parse(activeSessionRaw) : null;
+
+            updatedSlots.forEach((nextSlot) => {
+              if (nextSlot.not?.includes("Yedek")) return;
+              const prevSlot = prev.find((p) => p.id === nextSlot.id);
+              if (!prevSlot || prevSlot.durum === nextSlot.durum) return;
+
+              const isOwnerOrAdmin =
+                activeSession?.role === "yonetici" ||
+                (activeSession?.name &&
+                  nextSlot.ogrenciAd &&
+                  activeSession.name.trim().toLowerCase() === nextSlot.ogrenciAd.trim().toLowerCase());
+              if (!isOwnerOrAdmin) return;
+
+              if (prevSlot.durum === "Sırada" && nextSlot.durum === "Yıkanıyor") {
+                const eventKey = `${nextSlot.id}_started`;
+                if (!notifiedSet.has(eventKey)) {
+                  notifiedSet.add(eventKey);
+                  setUpdated = true;
+                  sendPushNotification({
+                    yurtId: nextSlot.yurtId || activeSession?.selectedYurtId,
+                    targetRole: "ogrenci",
+                    targetName: nextSlot.ogrenciAd,
+                    category: "laundry_reminder",
+                    title: "Çamaşırhane Sıranız Başladı",
+                    body: `${cleanMachineName(nextSlot.makineNo)} (${nextSlot.saatAraligi}) kullanım sıranız başladı.`,
+                    url: "/",
+                  });
+                }
+              } else if (prevSlot.durum === "Yıkanıyor" && nextSlot.durum === "Tamamlandı") {
+                const eventKey = `${nextSlot.id}_finished`;
+                if (!notifiedSet.has(eventKey)) {
+                  notifiedSet.add(eventKey);
+                  setUpdated = true;
+                  sendPushNotification({
+                    yurtId: nextSlot.yurtId || activeSession?.selectedYurtId,
+                    targetRole: "ogrenci",
+                    targetName: nextSlot.ogrenciAd,
+                    category: "laundry_finished",
+                    title: "Çamaşırınız Tamamlandı",
+                    body: `${cleanMachineName(nextSlot.makineNo)} (${nextSlot.saatAraligi}) yıkamayı tamamladı. Çamaşırlarınızı alabilirsiniz.`,
+                    url: "/",
+                  });
+                }
+              }
+            });
+
+            if (setUpdated) {
+              localStorage.setItem(
+                "yurtify_notified_laundry_events",
+                JSON.stringify(Array.from(notifiedSet).slice(-100))
+              );
+            }
+          } catch { }
+
           return updatedSlots;
         }
         return prev;
@@ -2582,6 +2646,7 @@ export default function Home() {
         }
       } catch { }
     }
+    const targetSlot = currentSlots.find((s) => s.id === id);
     const updated = currentSlots.map((s) => (s.id === id ? { ...s, durum: newStatus } : s));
     setLaundrySlots(updated);
     if (typeof window !== "undefined") {
@@ -2595,6 +2660,32 @@ export default function Home() {
     } catch (err) {
       console.warn("Çamaşır durumu hatası:", err);
     }
+
+    if (targetSlot?.ogrenciAd && !targetSlot.not?.includes("Yedek")) {
+      const targetYurtId = targetSlot.yurtId || currentUser?.selectedYurtId || yurtlar[0]?.id;
+      if (newStatus === "Yıkanıyor") {
+        sendPushNotification({
+          yurtId: targetYurtId,
+          targetRole: "ogrenci",
+          targetName: targetSlot.ogrenciAd,
+          category: "laundry_reminder",
+          title: "Çamaşırhane Sıranız Başladı",
+          body: `${cleanMachineName(targetSlot.makineNo)} (${targetSlot.saatAraligi}) kullanım sıranız başladı.`,
+          url: "/",
+        });
+      } else if (newStatus === "Tamamlandı") {
+        sendPushNotification({
+          yurtId: targetYurtId,
+          targetRole: "ogrenci",
+          targetName: targetSlot.ogrenciAd,
+          category: "laundry_finished",
+          title: "Çamaşırınız Tamamlandı",
+          body: `${cleanMachineName(targetSlot.makineNo)} (${targetSlot.saatAraligi}) yıkamayı tamamladı. Çamaşırlarınızı alabilirsiniz.`,
+          url: "/",
+        });
+      }
+    }
+
     showToast(`Çamaşır durumu güncellendi: ${newStatus}`);
   };
 
@@ -2701,7 +2792,7 @@ export default function Home() {
         yurtId: customYurtId || currentUser?.selectedYurtId || yurtlar[0]?.id,
         targetRole: "ogrenci",
         targetName: promotedSlot.ogrenciAd,
-        category: "laundry",
+        category: "laundry_reminder",
         title: "Çamaşırhane Sıranız Onaylandı",
         body: `${cleanMachineName(promotedSlot.makineNo)} (${promotedSlot.saatAraligi}) için beklediğiniz randevu asil sıraya yükseltildi.`,
         url: "/",
@@ -3380,6 +3471,19 @@ export default function Home() {
 
     syncMenuToDb(updated);
     showToast("Günün yemek menüsü güncellendi ve öğrencilere yayınlandı!");
+    sendPushNotification({
+      yurtId: targetYurtId,
+      targetRole: "ogrenci",
+      category: "menu",
+      title: "Günün Yemek Menüsü Güncellendi",
+      body:
+        updated.gorunumModu === "tek" && updated.aktifOgun === "kahvalti"
+          ? `Kahvaltı (${updated.kahvaltiSaat}): ${updated.kahvalti.slice(0, 100)}`
+          : updated.gorunumModu === "tek" && updated.aktifOgun === "aksam"
+            ? `Akşam Yemeği (${updated.aksamSaat}): ${updated.aksam.slice(0, 100)}`
+            : `Kahvaltı ve Akşam Yemeği menüsü güncellendi. Günün menüsünü görüntüleyebilirsiniz.`,
+      url: "/",
+    });
   };
 
   const handleManualResetMenu = () => {

@@ -4,7 +4,12 @@ import { getFirebaseAdminMessaging, isFirebaseAdminConfigured } from "../../../.
 
 export const runtime = "nodejs";
 
-type NotificationCategory = "announcements" | "laundry" | "maintenance";
+type NotificationCategory =
+  | "menu"
+  | "announcements"
+  | "laundry_reminder"
+  | "laundry_finished"
+  | "maintenance";
 
 interface SendNotificationBody {
   yurtId?: string;
