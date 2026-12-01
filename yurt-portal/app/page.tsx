@@ -1271,19 +1271,24 @@ export default function Home() {
   }, [supabase]);
 
   // ==========================================
-  // PULL-TO-REFRESH (AŞAĞI KAYDIRARAK GÜNCELLEME - 120FPS GPU ACCELERATED)
+  // PULL-TO-REFRESH (AŞAĞI KAYDIRARAK GÜNCELLEME - 120FPS GPU TRANSFORM)
   // ==========================================
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [isRefreshSuccess, setIsRefreshSuccess] = useState(false);
+  const [isReadyToRefresh, setIsReadyToRefresh] = useState(false);
 
   const pullStartYRef = useRef(0);
   const pullStartXRef = useRef(0);
   const isPullingRef = useRef(false);
   const pullDistanceRef = useRef(0);
   const isRefreshingRef = useRef(false);
+  const isReadyRef = useRef(false);
   const rafIdRef = useRef<number | null>(null);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestPullRef = useRef({ distance: 0, progress: 0 });
 
   const headerRef = useRef<HTMLElement | null>(null);
+  const pullContentRef = useRef<HTMLDivElement | null>(null);
   const spinnerContainerRef = useRef<HTMLDivElement | null>(null);
   const spokeSvgRef = useRef<SVGSVGElement | null>(null);
 
@@ -1307,50 +1312,117 @@ export default function Home() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const resetVisuals = (animated: boolean) => {
-      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+    const PULL_DEADZONE = 6;
+    const PULL_MAX = 88;
+    const PULL_RESISTANCE = 110;
+    const PULL_THRESHOLD = 44;
+    const REFRESH_HOLD_OFFSET = 52;
+
+    const clearResetTimer = () => {
+      if (resetTimerRef.current) {
+        clearTimeout(resetTimerRef.current);
+        resetTimerRef.current = null;
+      }
+    };
+
+    const resetVisuals = (animated: boolean, onDone?: () => void) => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      clearResetTimer();
+
       if (animated) {
+        if (pullContentRef.current) {
+          pullContentRef.current.style.transition = "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)";
+          pullContentRef.current.style.transform = "translate3d(0, 0px, 0)";
+        }
         if (spinnerContainerRef.current) {
-          spinnerContainerRef.current.style.transition = "height 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease";
-          spinnerContainerRef.current.style.height = "0px";
+          spinnerContainerRef.current.style.transition =
+            "transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease";
+          spinnerContainerRef.current.style.transform = "translate3d(0, -36px, 0) scale(0.86)";
           spinnerContainerRef.current.style.opacity = "0";
         }
-        setTimeout(() => {
-          if (!isRefreshingRef.current && spinnerContainerRef.current) {
-            spinnerContainerRef.current.style.transition = "";
-            spinnerContainerRef.current.style.visibility = "hidden";
+        resetTimerRef.current = setTimeout(() => {
+          resetTimerRef.current = null;
+          if (!isPullingRef.current && !isRefreshingRef.current) {
+            if (pullContentRef.current) {
+              pullContentRef.current.style.transition = "";
+              pullContentRef.current.style.transform = "";
+              pullContentRef.current.style.willChange = "";
+            }
+            if (spinnerContainerRef.current) {
+              spinnerContainerRef.current.style.transition = "";
+              spinnerContainerRef.current.style.visibility = "hidden";
+              spinnerContainerRef.current.style.willChange = "";
+            }
+            if (spokeSvgRef.current) {
+              spokeSvgRef.current.style.transform = "";
+            }
           }
-          if (spokeSvgRef.current) {
-            spokeSvgRef.current.style.transform = "";
-          }
-        }, 260);
+          onDone?.();
+        }, 370);
       } else {
+        if (pullContentRef.current) {
+          pullContentRef.current.style.transition = "";
+          pullContentRef.current.style.transform = "";
+          pullContentRef.current.style.willChange = "";
+        }
         if (spinnerContainerRef.current) {
           spinnerContainerRef.current.style.transition = "";
-          spinnerContainerRef.current.style.height = "0px";
+          spinnerContainerRef.current.style.transform = "translate3d(0, -36px, 0) scale(0.86)";
           spinnerContainerRef.current.style.opacity = "0";
           spinnerContainerRef.current.style.visibility = "hidden";
+          spinnerContainerRef.current.style.willChange = "";
         }
         if (spokeSvgRef.current) {
           spokeSvgRef.current.style.transform = "";
         }
+        onDone?.();
       }
+    };
+
+    const hasScrolledParent = (target: HTMLElement | null) => {
+      let el = target;
+      while (el && el !== document.body && el !== document.documentElement) {
+        const style = window.getComputedStyle(el);
+        const overflowY = style.overflowY;
+        if (
+          (overflowY === "auto" || overflowY === "scroll") &&
+          el.scrollHeight > el.clientHeight &&
+          el.scrollTop > 0
+        ) {
+          return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
     };
 
     const handleDragStart = (clientY: number, clientX: number, target: HTMLElement | null) => {
       if (!selectedYurtIdRef.current && !sessionStorage.getItem("yurtify_session") && !localStorage.getItem("yurtify_session")) return false;
       if (isRefreshingRef.current) return false;
       const currentScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-      if (currentScrollY > 6) return false;
+      if (currentScrollY > 2) return false;
+
+      if (document.querySelector('[role="dialog"], .fixed.inset-0:not(.pointer-events-none)')) {
+        return false;
+      }
 
       // Doğrudan tıklanabilir buton, link veya form elemanlarına basıldığında sayfayı çekme
       if (target && target.closest('button, a, input, textarea, select, [contenteditable="true"], [role="dialog"], .fixed.inset-0')) {
         return false;
       }
 
+      if (hasScrolledParent(target)) {
+        return false;
+      }
+
+      clearResetTimer();
       pullStartYRef.current = clientY;
       pullStartXRef.current = clientX;
       pullDistanceRef.current = 0;
+      isReadyRef.current = false;
       isPullingRef.current = true;
       return true;
     };
@@ -1360,76 +1432,123 @@ export default function Home() {
       const diffY = clientY - pullStartYRef.current;
       const diffX = Math.abs(clientX - pullStartXRef.current);
 
-      // Sadece bariz yatay kaydırmada iptal et (başparmak kavislerini engelleme)
-      if (diffX > 40 && diffX > diffY * 1.4) {
+      // Yatay kaydırma veya yukarı kaydırma algılanırsa çekmeyi iptal et
+      if (pullDistanceRef.current < 8 && diffX > 12 && diffX > diffY * 1.15) {
         isPullingRef.current = false;
         pullDistanceRef.current = 0;
+        isReadyRef.current = false;
+        setIsReadyToRefresh(false);
         resetVisuals(true);
         return;
       }
 
       const currentScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-      if (diffY > 0 && currentScrollY <= 15) {
-        // Yumuşak doğal yay direnci (maksimum 56px)
-        const distance = Math.min(diffY * 0.5, 56);
+      if (diffY > PULL_DEADZONE && currentScrollY <= 4) {
+        preventScrollFn();
+
+        const effectivePull = diffY - PULL_DEADZONE;
+        const distance = (PULL_MAX * effectivePull) / (effectivePull + PULL_RESISTANCE);
+        const progress = Math.min(1, distance / PULL_THRESHOLD);
         pullDistanceRef.current = distance;
 
-        if (distance > 8) {
-          preventScrollFn();
+        const nowReady = distance >= PULL_THRESHOLD;
+        if (nowReady !== isReadyRef.current) {
+          isReadyRef.current = nowReady;
+          setIsReadyToRefresh(nowReady);
+          if (nowReady) {
+            try {
+              if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+                navigator.vibrate(8);
+              }
+            } catch { }
+          }
         }
 
-        // 120FPS GPU Donanım Hızlandırmalı Akıcı Çizim
-        if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = requestAnimationFrame(() => {
-          if (spinnerContainerRef.current) {
-            spinnerContainerRef.current.style.visibility = "visible";
-            spinnerContainerRef.current.style.transition = "none";
-            spinnerContainerRef.current.style.height = `${distance}px`;
-            spinnerContainerRef.current.style.opacity = `${Math.min(1, Math.max(0, (distance - 4) / 18))}`;
-          }
-          if (spokeSvgRef.current) {
-            spokeSvgRef.current.style.transform = `rotate(${distance * 7}deg)`;
-          }
-        });
-      } else if (diffY <= -15) {
-        // Yukarı kaydırma algılandı
+        latestPullRef.current = { distance, progress };
+
+        if (rafIdRef.current === null) {
+          rafIdRef.current = requestAnimationFrame(() => {
+            rafIdRef.current = null;
+            if (!isPullingRef.current || isRefreshingRef.current) return;
+            const { distance: d, progress: p } = latestPullRef.current;
+
+            if (pullContentRef.current) {
+              pullContentRef.current.style.willChange = "transform";
+              pullContentRef.current.style.transition = "none";
+              pullContentRef.current.style.transform = `translate3d(0, ${d.toFixed(2)}px, 0)`;
+            }
+            if (spinnerContainerRef.current) {
+              const pillY = d * 0.9 - 35;
+              const pillScale = 0.86 + p * 0.14;
+              const pillOpacity = Math.min(1, Math.max(0, (d - 4) / 20));
+              spinnerContainerRef.current.style.visibility = "visible";
+              spinnerContainerRef.current.style.willChange = "transform, opacity";
+              spinnerContainerRef.current.style.transition = "none";
+              spinnerContainerRef.current.style.transform = `translate3d(0, ${pillY.toFixed(2)}px, 0) scale(${pillScale.toFixed(3)})`;
+              spinnerContainerRef.current.style.opacity = `${pillOpacity.toFixed(3)}`;
+            }
+            if (spokeSvgRef.current) {
+              spokeSvgRef.current.style.transform = `rotate(${(d * 6.5).toFixed(1)}deg)`;
+            }
+          });
+        }
+      } else if (diffY <= -12) {
         isPullingRef.current = false;
         pullDistanceRef.current = 0;
-        resetVisuals(false);
+        isReadyRef.current = false;
+        setIsReadyToRefresh(false);
+        resetVisuals(true);
       }
     };
 
     const handleDragEnd = async () => {
       if (!isPullingRef.current || isRefreshingRef.current) return;
       isPullingRef.current = false;
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
 
       const currentDistance = pullDistanceRef.current;
-      if (currentDistance >= 24) {
+      isReadyRef.current = false;
+      setIsReadyToRefresh(false);
+
+      if (currentDistance >= PULL_THRESHOLD) {
         isRefreshingRef.current = true;
         setIsPullRefreshing(true);
         setIsRefreshSuccess(false);
 
+        if (pullContentRef.current) {
+          pullContentRef.current.style.willChange = "transform";
+          pullContentRef.current.style.transition = "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)";
+          pullContentRef.current.style.transform = `translate3d(0, ${REFRESH_HOLD_OFFSET}px, 0)`;
+        }
         if (spinnerContainerRef.current) {
           spinnerContainerRef.current.style.visibility = "visible";
-          spinnerContainerRef.current.style.transition = "height 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease";
-          spinnerContainerRef.current.style.height = "52px";
+          spinnerContainerRef.current.style.willChange = "transform, opacity";
+          spinnerContainerRef.current.style.transition =
+            "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease";
+          spinnerContainerRef.current.style.transform = "translate3d(0, 9px, 0) scale(1)";
           spinnerContainerRef.current.style.opacity = "1";
-        }
-        if (spokeSvgRef.current) {
-          spokeSvgRef.current.style.animation = "spin 0.8s linear infinite";
-          spokeSvgRef.current.style.transform = "";
         }
 
         try {
-          await handleRefreshAllRef.current();
+          await Promise.all([
+            handleRefreshAllRef.current(),
+            new Promise((resolve) => setTimeout(resolve, 420)),
+          ]);
           setIsRefreshSuccess(true);
         } catch (err) {
           console.warn("Yenileme hatası:", err);
         } finally {
-          // Sayfayı ve verileri anında gerçek olarak yenile
           setTimeout(() => {
-            window.location.reload();
-          }, 200);
+            isRefreshingRef.current = false;
+            pullDistanceRef.current = 0;
+            resetVisuals(true, () => {
+              setIsPullRefreshing(false);
+              setIsRefreshSuccess(false);
+            });
+          }, 550);
         }
       } else {
         resetVisuals(true);
@@ -1439,11 +1558,13 @@ export default function Home() {
 
     // Dokunmatik (Mobil / Tablet)
     const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
       const touch = e.touches[0];
       handleDragStart(touch.clientY, touch.clientX, e.target as HTMLElement | null);
     };
 
     const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
       const touch = e.touches[0];
       handleDragMove(touch.clientY, touch.clientX, () => {
         if (e.cancelable) e.preventDefault();
@@ -1458,7 +1579,7 @@ export default function Home() {
     let isMouseDown = false;
 
     const handleMouseDown = (e: MouseEvent) => {
-      if (e.button !== 0 || e.clientY > 120) return;
+      if (e.button !== 0 || e.clientY > 140) return;
       if (handleDragStart(e.clientY, e.clientX, e.target as HTMLElement | null)) {
         isMouseDown = true;
       }
@@ -1480,16 +1601,19 @@ export default function Home() {
     window.addEventListener("touchstart", handleTouchStart, { passive: true });
     window.addEventListener("touchmove", handleTouchMove, { passive: false });
     window.addEventListener("touchend", handleTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
 
     window.addEventListener("mousedown", handleMouseDown);
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("mouseup", handleMouseUp);
 
     return () => {
-      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
+      clearResetTimer();
       window.removeEventListener("touchstart", handleTouchStart);
       window.removeEventListener("touchmove", handleTouchMove);
       window.removeEventListener("touchend", handleTouchEnd);
+      window.removeEventListener("touchcancel", handleTouchEnd);
 
       window.removeEventListener("mousedown", handleMouseDown);
       window.removeEventListener("mousemove", handleMouseMove);
@@ -4346,31 +4470,39 @@ export default function Home() {
   const renderPullIndicator = () => {
     return (
       <div
-        ref={spinnerContainerRef}
         aria-hidden="true"
-        className="pointer-events-none w-full flex items-center justify-center overflow-hidden select-none"
-        style={{
-          height: "0px",
-          opacity: 0,
-          visibility: "hidden",
-        }}
+        className="fixed top-[58px] sm:top-[66px] left-0 right-0 z-30 pointer-events-none flex justify-center select-none px-4"
       >
-        <div className="py-2 flex items-center justify-center">
-          <div className="h-8 px-3 rounded-full bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] shadow-xs flex items-center gap-1.5 text-[#0284C7] dark:text-[#38BDF8] transition-all">
+        <div
+          ref={spinnerContainerRef}
+          style={{
+            transform: "translate3d(0, -36px, 0) scale(0.86)",
+            opacity: 0,
+            visibility: "hidden",
+          }}
+        >
+          <div
+            className={`h-[34px] px-3.5 rounded-full backdrop-blur-md border shadow-sm flex items-center gap-2 transition-colors duration-200 ${
+              isRefreshSuccess
+                ? "bg-emerald-50/95 dark:bg-emerald-950/90 border-emerald-200 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400"
+                : isReadyToRefresh
+                  ? "bg-white/95 dark:bg-[#1E293B]/95 border-[#0284C7]/50 dark:border-[#38BDF8]/50 text-[#0284C7] dark:text-[#38BDF8]"
+                  : "bg-white/95 dark:bg-[#1E293B]/95 border-[#E2E8F0] dark:border-[#334155] text-[#64748B] dark:text-[#94A3B8]"
+            }`}
+          >
             {isRefreshSuccess ? (
               <>
                 <svg className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
-                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="text-[11px] font-bold whitespace-nowrap">
                   Güncellendi
                 </span>
               </>
             ) : isPullRefreshing ? (
               <>
                 <svg
-                  ref={spokeSvgRef}
-                  className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8] shrink-0"
+                  className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8] shrink-0 animate-spin"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -4386,29 +4518,38 @@ export default function Home() {
                   <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(270 12 12)" opacity="0.25" />
                   <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(315 12 12)" opacity="0.12" />
                 </svg>
-                <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+                <span className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] whitespace-nowrap">
                   Yenileniyor...
                 </span>
               </>
             ) : (
-              <svg
-                ref={spokeSvgRef}
-                className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8] shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              >
-                <line x1="12" y1="3.5" x2="12" y2="7.5" opacity="1" />
-                <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(45 12 12)" opacity="0.87" />
-                <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(90 12 12)" opacity="0.75" />
-                <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(135 12 12)" opacity="0.62" />
-                <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(180 12 12)" opacity="0.5" />
-                <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(225 12 12)" opacity="0.38" />
-                <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(270 12 12)" opacity="0.25" />
-                <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(315 12 12)" opacity="0.12" />
-              </svg>
+              <>
+                <svg
+                  ref={spokeSvgRef}
+                  className={`w-4 h-4 shrink-0 transition-colors duration-200 ${
+                    isReadyToRefresh
+                      ? "text-[#0284C7] dark:text-[#38BDF8]"
+                      : "text-[#64748B] dark:text-[#94A3B8]"
+                  }`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                >
+                  <line x1="12" y1="3.5" x2="12" y2="7.5" opacity="1" />
+                  <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(45 12 12)" opacity="0.87" />
+                  <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(90 12 12)" opacity="0.75" />
+                  <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(135 12 12)" opacity="0.62" />
+                  <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(180 12 12)" opacity="0.5" />
+                  <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(225 12 12)" opacity="0.38" />
+                  <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(270 12 12)" opacity="0.25" />
+                  <line x1="12" y1="3.5" x2="12" y2="7.5" transform="rotate(315 12 12)" opacity="0.12" />
+                </svg>
+                <span className="text-[11px] font-semibold whitespace-nowrap">
+                  {isReadyToRefresh ? "Bırakın, yenilenecek" : "Yenilemek için çekin"}
+                </span>
+              </>
             )}
           </div>
         </div>
@@ -4845,72 +4986,52 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* Sayfayı Yenile Butonu */}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            title="Sayfayı Yenile"
-            aria-label="Sayfayı Yenile"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl text-xs font-bold bg-[#F1F5F9] dark:bg-[#1E293B] hover:bg-[#E2E8F0] dark:hover:bg-[#334155] text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] cursor-pointer transition-all active:scale-95 shadow-2xs shrink-0"
-          >
-            <svg
-              className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#0284C7] shrink-0"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              />
-            </svg>
-            <span className="text-[11px] sm:text-xs">Yenile</span>
-          </button>
+        {((currentUser.name.includes("Süper Admin") && currentUser.role === "yonetici") ||
+          currentUser.role === "superadmin") && (
+          <div className="flex items-center gap-2 sm:gap-3">
+            {currentUser.name.includes("Süper Admin") && currentUser.role === "yonetici" && (
+              <button
+                onClick={() => {
+                  const superUser = {
+                    role: "superadmin" as const,
+                    name: "Sistem Sahibi (Süper Admin)",
+                    details: "Platform Yöneticisi • Tüm Yurtlar & Lisans Yönetimi",
+                    rememberMe: currentUser?.rememberMe,
+                    loginAt: Date.now(),
+                    sessionToken: currentUser?.sessionToken,
+                  };
+                  setCurrentUser(superUser);
+                  if (typeof window !== "undefined") {
+                    persistSession(superUser);
+                  }
+                  fetchDbData();
+                }}
+                className="px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold bg-[#0284C7] hover:bg-[#0369A1] text-white border border-[#0369A1] transition-colors cursor-pointer"
+              >
+                ← <span className="hidden sm:inline">Süper Admin </span>Dön
+              </button>
+            )}
 
-          {currentUser.name.includes("Süper Admin") && currentUser.role === "yonetici" && (
-            <button
-              onClick={() => {
-                const superUser = {
-                  role: "superadmin" as const,
-                  name: "Sistem Sahibi (Süper Admin)",
-                  details: "Platform Yöneticisi • Tüm Yurtlar & Lisans Yönetimi",
-                  rememberMe: currentUser?.rememberMe,
-                  loginAt: Date.now(),
-                  sessionToken: currentUser?.sessionToken,
-                };
-                setCurrentUser(superUser);
-                if (typeof window !== "undefined") {
-                  persistSession(superUser);
-                }
-                fetchDbData();
-              }}
-              className="px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold bg-[#0284C7] hover:bg-[#0369A1] text-white border border-[#0369A1] transition-colors cursor-pointer"
-            >
-              ← <span className="hidden sm:inline">Süper Admin </span>Dön
-            </button>
-          )}
-
-          {currentUser.role === "superadmin" && (
-            <button
-              onClick={handleLogout}
-              className="px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer"
-            >
-              Çıkış Yap
-            </button>
-          )}
-        </div>
+            {currentUser.role === "superadmin" && (
+              <button
+                onClick={handleLogout}
+                className="px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer"
+              >
+                Çıkış Yap
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       {/* Sabit Header Boşluk Doldurucu (İçeriğin Sabit Header Altında Kalmasını Önler) */}
       <div className="h-[58px] sm:h-[66px] shrink-0 pointer-events-none" aria-hidden="true" />
 
-      {/* Yenileme Göstergesi (Header ile İçerik Arasında Kusursuz Konumlanmış) */}
+      {/* Yenileme Göstergesi (Sabit Header Altından Akıcı Şekilde Aşağı Süzülür) */}
       {renderPullIndicator()}
 
-      {/* Ana Gövde */}
+      {/* Ana Gövde (GPU Transform ile Çekme Hareketi) */}
+      <div ref={pullContentRef} className="flex-1 flex flex-col">
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 md:py-8 pb-28 sm:pb-32 space-y-4 sm:space-y-6 md:space-y-8">
         {/* ========================================================= */}
         {/* A. SÜPER ADMİN PANELİ */}
@@ -8225,6 +8346,7 @@ export default function Home() {
       <footer className="mt-auto border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] px-4 py-3 mb-20 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
         Yurtify • Bilgi & Otomasyon Sistemi
       </footer>
+      </div>
 
       {/* ======================================================== */}
       {/* YÖNETİCİ SABİT ALT GEZİNME ÇUBUĞU (EKRANA ÇİVİLENMİŞ) */}
