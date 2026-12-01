@@ -56,6 +56,9 @@ import EntryTimeModal from "../components/modals/EntryTimeModal";
 import { trackGAEvent, trackGAPageView, recordUserActivity } from "../lib/analytics";
 import GoogleAnalyticsLivePanel from "../components/GoogleAnalyticsLivePanel";
 import SuperAdminAnalyticsView from "../components/superadmin/SuperAdminAnalyticsView";
+import NotificationPermissionCard from "../components/NotificationPermissionCard";
+import { subscribeForegroundMessages } from "../lib/firebaseClient";
+import { deactivateCurrentPushToken, sendPushNotification } from "../lib/notifications";
 function persistSession(userObj: any, persistToLocal?: boolean) {
   if (typeof window === "undefined") return;
   const serialized = JSON.stringify(userObj);
@@ -760,6 +763,37 @@ export default function Home() {
 
   // Bildirim Yardımcısı (Kullanıcı talebi doğrultusunda üstteki kutucuk kaldırıldı)
   const showToast = (_msg: string) => { };
+  const [foregroundPush, setForegroundPush] = useState<{ title: string; body: string } | null>(null);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+
+    subscribeForegroundMessages((payload) => {
+      if (cancelled) return;
+      const title = payload?.notification?.title || payload?.data?.title || "Yurtify";
+      const body = payload?.notification?.body || payload?.data?.body || "Yeni bir bildiriminiz var.";
+      setForegroundPush({ title, body });
+    }).then((unsub) => {
+      if (cancelled) {
+        unsub();
+      } else {
+        unsubscribe = unsub;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (unsubscribe) unsubscribe();
+    };
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!foregroundPush) return;
+    const timer = setTimeout(() => setForegroundPush(null), 6000);
+    return () => clearTimeout(timer);
+  }, [foregroundPush]);
 
   // ========================================================
   // ========================================================
@@ -2174,6 +2208,7 @@ export default function Home() {
 
   // Çıkış Yap: Hem React state'i hem LocalStorage'ı hem Supabase oturumunu temizler
   const handleLogout = async () => {
+    await deactivateCurrentPushToken();
     trackGAEvent("logout", {
       role: currentUser?.role || "unknown",
       name: currentUser?.name || "Kullanıcı",
@@ -2651,6 +2686,14 @@ export default function Home() {
       }
 
       showToast(`Randevu silindi. Bekleme sırasındaki 1. öğrenci (${promotedSlot.ogrenciAd}) asil randevuya yükseltildi!`);
+      sendPushNotification({
+        yurtId: customYurtId || currentUser?.selectedYurtId || yurtlar[0]?.id,
+        targetRole: "ogrenci",
+        targetName: promotedSlot.ogrenciAd,
+        title: "Çamaşırhane Sıranız Onaylandı",
+        body: `${cleanMachineName(promotedSlot.makineNo)} (${promotedSlot.saatAraligi}) için beklediğiniz randevu asil sıraya yükseltildi.`,
+        url: "/",
+      });
     } else {
       showToast("Çamaşır sırası silindi.");
     }
@@ -3961,6 +4004,7 @@ export default function Home() {
   // 6. Arıza Durumu Döngüsü (Açık -> İnceleniyor -> Çözüldü)
   const handleToggleMaintenanceStatus = (id: string) => {
     let targetedNextDurum: string = "İnceleniyor";
+    const targetTicket = maintenanceTickets.find((m) => m.id === id);
     const updated = maintenanceTickets.map((m) => {
       if (m.id === id) {
         let nextDurum: "Açık" | "İnceleniyor" | "Çözüldü" = "İnceleniyor";
@@ -3984,6 +4028,18 @@ export default function Home() {
       });
     } catch (err) {
       console.warn("Arıza durumu hatası:", err);
+    }
+
+    if (targetTicket?.bildiren && (targetedNextDurum === "İnceleniyor" || targetedNextDurum === "Çözüldü")) {
+      const targetYurtId = targetTicket.yurtId || currentUser?.selectedYurtId || yurtlar[0]?.id;
+      sendPushNotification({
+        yurtId: targetYurtId,
+        targetRole: "ogrenci",
+        targetName: targetTicket.bildiren,
+        title: "Arıza Talebiniz Güncellendi",
+        body: `"${targetTicket.baslik}" talebinizin durumu "${targetedNextDurum}" olarak güncellendi.`,
+        url: "/",
+      });
     }
   };
 
@@ -4161,6 +4217,13 @@ export default function Home() {
     setIsAddAnnouncementModalOpen(false);
     setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
     showToast(" Yeni duyuru panoya asıldı!");
+    sendPushNotification({
+      yurtId: targetYurtId,
+      targetRole: "ogrenci",
+      title: created.oncelik === "Acil" ? `Acil Duyuru: ${created.baslik}` : `Yeni Duyuru: ${created.baslik}`,
+      body: created.icerik.slice(0, 140),
+      url: "/",
+    });
   };
 
   // 9. Duyuru Sil
@@ -4601,6 +4664,29 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans">
       {renderSplashOverlay()}
+      {foregroundPush && (
+        <div className="fixed top-4 right-4 left-4 sm:left-auto sm:max-w-sm z-[9998] bg-white dark:bg-[#1E293B] border border-[#0284C7]/40 dark:border-[#38BDF8]/40 rounded-2xl p-3.5 shadow-xl flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-[#0284C7] text-white flex items-center justify-center shrink-0 mt-0.5">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate">{foregroundPush.title}</div>
+              <div className="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-0.5 leading-snug">{foregroundPush.body}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setForegroundPush(null)}
+            className="text-xs font-bold text-[#64748B] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] px-1.5 py-0.5 cursor-pointer shrink-0"
+            aria-label="Kapat"
+          >
+            Kapat
+          </button>
+        </div>
+      )}
       {/* Sabit Üst Bar (Ekrana Çivilenmiş / Kaydırmada Asla Hareket Etmez) */}
       <header
         ref={headerRef}
@@ -7637,6 +7723,15 @@ export default function Home() {
                       })()}
                     </div>
 
+                    {/* ANLIK BİLDİRİM AYARLARI */}
+                    <NotificationPermissionCard
+                      yurtId={currentUser?.selectedYurtId || yurtlar[0]?.id}
+                      userRole={currentUser?.role || "yonetici"}
+                      userIdentifier={currentUser?.details || currentUser?.name || "yonetici"}
+                      userName={currentUser?.name}
+                      onStatusToast={showToast}
+                    />
+
                     {/* TEMA AYARLARI */}
                     <div className="bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
                       <div className="flex items-center gap-3">
@@ -8052,6 +8147,14 @@ export default function Home() {
               } catch (err) {
                 console.warn("Öğrenci arıza kayıt hatası:", err);
               }
+
+              sendPushNotification({
+                yurtId: targetYurtId,
+                targetRole: "yonetici",
+                title: `Yeni Arıza Bildirimi (Oda ${ticket.odaNo})`,
+                body: `${ticket.bildiren || "Öğrenci"}: ${ticket.baslik}`,
+                url: "/",
+              });
             }}
             showToast={showToast}
           />

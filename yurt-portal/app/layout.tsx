@@ -5,6 +5,16 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Yurtify - Yurt Yönetim & Öğrenci Portalı",
   description: "Öğrenci konaklama, oda rezervasyonu, izin ve yurt yönetim otomasyonu",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/icon-192.png",
+    apple: "/icon-192.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Yurtify",
+  },
 };
 
 export const viewport: Viewport = {

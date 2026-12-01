@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { getTodayDateKey } from "../../lib/menuUtils";
 import { cleanMachineName, getDynamicSlotStatus, parseSlotMinutes, normalizeDateStr } from "../../lib/laundryUtils";
+import NotificationPermissionCard from "../NotificationPermissionCard";
 import {
   Announcement,
   MaintenanceTicket,
@@ -21,6 +22,7 @@ export type StudentTab = "anasayfa" | "camasirhane" | "ariza" | "ayarlar";
 interface StudentPortalViewProps {
   currentUser: {
     name: string;
+    selectedYurtId?: string;
     selectedYurtName?: string;
     details?: string;
     role?: Role;
@@ -2046,6 +2048,15 @@ export default function StudentPortalView({
               </div>
             )}
           </div>
+
+          {/* Anlık Bildirim Ayarları */}
+          <NotificationPermissionCard
+            yurtId={currentUser.selectedYurtId || yurtlar[0]?.id}
+            userRole={currentUser.role || "ogrenci"}
+            userIdentifier={studentEmail || studentUsername || currentUser.name}
+            userName={currentUser.name}
+            onStatusToast={showToast}
+          />
 
           {/* Çıkış Yap Butonu */}
           {onLogout && (

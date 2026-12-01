@@ -107,3 +107,28 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
   NULL;
 END $$;
+
+-- 7. BİLDİRİM CİHAZ ANAHTARLARI (FIREBASE FCM PUSH TOKENS)
+CREATE TABLE IF NOT EXISTS public.push_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    yurt_id UUID REFERENCES public.yurtlar(id) ON DELETE CASCADE,
+    user_role VARCHAR(30) NOT NULL,
+    user_identifier VARCHAR(255) NOT NULL,
+    user_name VARCHAR(255),
+    fcm_token TEXT NOT NULL UNIQUE,
+    platform VARCHAR(30) DEFAULT 'web',
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_tokens_yurt_role_active
+    ON public.push_tokens (yurt_id, user_role, is_active);
+
+CREATE INDEX IF NOT EXISTS idx_push_tokens_identifier
+    ON public.push_tokens (user_identifier);
+
+ALTER TABLE public.push_tokens ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "push_tokens_tum" ON public.push_tokens;
+CREATE POLICY "push_tokens_tum" ON public.push_tokens FOR ALL USING (true) WITH CHECK (true);
