@@ -6801,67 +6801,6 @@ export default function Home() {
                             </p>
                           </div>
 
-                            {/* Genel Admin Girişi ve Güvenlik Tercihleri */}
-                            <div className="space-y-2.5 pt-1">
-                              <span className="text-xs font-bold text-[#0F172A] block">
-                                Erişim ve Giriş İzinleri
-                              </span>
-
-                              {/* Ana Yönetici Girişi Açık/Kapalı */}
-                              <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl gap-3">
-                                <span className="text-xs font-bold text-[#0F172A]">
-                                  Genel Yönetici Girişi
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setYurtSettings({ ...yurtSettings, adminGirisAktif: yurtSettings.adminGirisAktif === false ? true : false })}
-                                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${yurtSettings.adminGirisAktif !== false ? "bg-[#0284C7]" : "bg-stone-300"
-                                    }`}
-                                >
-                                  <span
-                                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${yurtSettings.adminGirisAktif !== false ? "translate-x-5" : "translate-x-0"
-                                      }`}
-                                  />
-                                </button>
-                              </div>
-
-                              {/* Hızlı Giriş Butonları İzni */}
-                              <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl gap-3">
-                                <span className="text-xs font-bold text-[#0F172A]">
-                                  Giriş Ekranında Hızlı Giriş Butonları
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setYurtSettings({ ...yurtSettings, hizliGirisIzin: yurtSettings.hizliGirisIzin === false ? true : false })}
-                                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${yurtSettings.hizliGirisIzin !== false ? "bg-[#0284C7]" : "bg-stone-300"
-                                    }`}
-                                >
-                                  <span
-                                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${yurtSettings.hizliGirisIzin !== false ? "translate-x-5" : "translate-x-0"
-                                      }`}
-                                  />
-                                </button>
-                              </div>
-
-                              {/* Güvenli Oturum Koruması */}
-                              <div className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl gap-3">
-                                <span className="text-xs font-bold text-[#0F172A]">
-                                  Güvenli Oturum Koruması
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setYurtSettings({ ...yurtSettings, guvenliOturum: yurtSettings.guvenliOturum === false ? true : false })}
-                                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${yurtSettings.guvenliOturum !== false ? "bg-[#0284C7]" : "bg-stone-300"
-                                    }`}
-                                >
-                                  <span
-                                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${yurtSettings.guvenliOturum !== false ? "translate-x-5" : "translate-x-0"
-                                      }`}
-                                  />
-                                </button>
-                              </div>
-                            </div>
-
                             {adminAuthStatus && (
                               <div
                                 className={`p-3 rounded-xl text-xs font-bold flex items-center gap-2 ${
