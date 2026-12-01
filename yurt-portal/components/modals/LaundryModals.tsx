@@ -76,8 +76,8 @@ export function AddLaundryModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="min-w-0">
               <label className="text-[#64748B] font-semibold block mb-1">Oda Numarası *</label>
               <input
                 type="text"
@@ -89,20 +89,20 @@ export function AddLaundryModal({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="text-[#64748B] font-semibold block mb-1">Tarih *</label>
               <input
                 type="date"
                 required
                 value={newLaundry.tarih}
                 onChange={(e) => setNewLaundry({ ...newLaundry, tarih: e.target.value })}
-                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all"
+                className="w-full min-w-0 max-w-full appearance-none bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="min-w-0">
               <label className="text-[#64748B] font-semibold block mb-1">Makine Seçimi *</label>
               <select
                 value={newLaundry.makineNo}
@@ -120,7 +120,7 @@ export function AddLaundryModal({
               </select>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="text-[#64748B] font-semibold block mb-1">Saat Dilimi *</label>
               <input
                 type="text"

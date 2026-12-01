@@ -1177,18 +1177,18 @@ export default function StudentPortalView({
 
             <form onSubmit={handleCreateLaundryReservation} className="space-y-3.5 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
+                <div className="min-w-0">
                   <label className="text-stone-600 dark:text-[#94A3B8] block mb-1 font-semibold">Tarih</label>
                   <input
                     type="date"
                     value={selectedLaundryDate}
                     onChange={(e) => setSelectedLaundryDate(e.target.value)}
                     min={getTodayDateKey()}
-                    className="w-full bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl p-2.5 text-stone-900 dark:text-[#F1F5F9] font-medium focus:outline-none focus:border-[#0284C7]"
+                    className="w-full min-w-0 max-w-full appearance-none bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl p-2.5 text-stone-900 dark:text-[#F1F5F9] font-medium focus:outline-none focus:border-[#0284C7]"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   {(() => {
                     const todayKey = getTodayDateKey();
                     const isSelectedDateToday = normalizeDateStr(selectedLaundryDate) === todayKey;
