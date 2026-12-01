@@ -323,10 +323,11 @@ export default function Home() {
     ogrenciler: false,
     yemekhane: false,
     camasirhane: false,
+    tema: false,
   });
 
   const toggleSettingsSection = (
-    sectionKey: "ogrenciler" | "bilgiler" | "guvenlik" | "kurallar" | "yemekhane" | "camasirhane" | "yurt"
+    sectionKey: "ogrenciler" | "bilgiler" | "guvenlik" | "kurallar" | "yemekhane" | "camasirhane" | "yurt" | "tema"
   ) => {
     setOpenSettingsSections((prev) => ({
       ...prev,
@@ -7745,20 +7746,38 @@ export default function Home() {
                       onStatusToast={showToast}
                     />
 
-                    {/* TEMA AYARLARI */}
-                    <div className="bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 bg-[#F1F5F9] text-[#0284C7]">
-                          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-                          </svg>
+                    {/* TEMA AYARLARI (AŞAĞIYA AÇILIR BUTON KART) */}
+                    <div className="bg-white border border-[#E2E8F0] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs transition-all">
+                      <button
+                        type="button"
+                        onClick={() => toggleSettingsSection("tema")}
+                        className="w-full p-4 sm:p-6 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[#F8FAFC]/60 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                          <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${openSettingsSections.tema ? "bg-[#0284C7] text-white" : "bg-[#F1F5F9] text-[#0284C7]"}`}>
+                            <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+                            </svg>
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-sm sm:text-base font-black text-[#0F172A] truncate">
+                              Görünüm &amp; Tema Ayarları
+                            </h3>
+                          </div>
                         </div>
-                        <h3 className="text-sm sm:text-base font-black text-[#0F172A]">
-                          Tema
-                        </h3>
-                      </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center bg-[#F8FAFC] border border-[#E2E8F0] transition-transform duration-300 ${openSettingsSections.tema ? "rotate-180 bg-[#F1F5F9]" : ""}`}>
+                            <svg className="w-4 h-4 text-[#0F172A]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                            </svg>
+                          </div>
+                        </div>
+                      </button>
+
+                      {openSettingsSections.tema && (
+                        <div className="border-t border-[#E2E8F0] p-5 sm:p-8 animate-accordion-down bg-white">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         {/* Aydınlık Mod Seçeneği */}
                         <button
                           type="button"
@@ -7868,6 +7887,8 @@ export default function Home() {
                           )}
                         </button>
                       </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Çıkış Yap Butonu */}

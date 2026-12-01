@@ -123,7 +123,7 @@ export default function StudentPortalView({
     tema: boolean;
   }>({
     guvenlik: false,
-    tema: true,
+    tema: false,
   });
 
   const toggleSettingsSection = (section: "guvenlik" | "tema") => {
