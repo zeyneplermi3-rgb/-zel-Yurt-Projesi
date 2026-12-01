@@ -619,6 +619,69 @@ export default function StudentPortalView({
     }
   };
 
+  const formatMenuLine = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed) return "";
+    return trimmed.charAt(0).toLocaleUpperCase("tr-TR") + trimmed.slice(1);
+  };
+
+  const renderMealCard = (
+    title: string,
+    time: string,
+    content: string,
+    emptyMessage: string,
+    readyLabel: string
+  ) => {
+    const items = content
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    return (
+      <div className="p-4 sm:p-5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-3 shadow-xs">
+        <div className="flex justify-between items-center gap-2">
+          <span className="text-xs sm:text-sm font-bold text-[#0284C7] flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F1F5F9] border border-[#E2E8F0]">
+            {title}
+          </span>
+          <span className="text-xs font-mono font-semibold text-[#64748B] bg-white px-2.5 py-1 rounded-lg border border-[#E2E8F0]">
+            {time}
+          </span>
+        </div>
+
+        {items.length > 0 ? (
+          <ul className="space-y-2 py-1 min-h-[52px]">
+            {items.map((item, idx) => (
+              <li
+                key={idx}
+                className="flex items-center gap-2.5 text-[15px] sm:text-base font-bold text-[#0F172A] tracking-tight leading-snug"
+              >
+                <span className="w-2 h-2 rounded-full bg-[#0284C7] dark:bg-[#38BDF8] shrink-0" />
+                <span>{formatMenuLine(item)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-[#64748B] italic min-h-[52px] flex items-center">
+            {emptyMessage}
+          </p>
+        )}
+
+        <div className="text-xs text-stone-500 pt-2.5 border-t border-[#E2E8F0] flex justify-between items-center">
+          <span className="text-stone-500 text-xs font-medium">Günün Servisi</span>
+          {items.length > 0 ? (
+            <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {readyLabel}
+            </span>
+          ) : (
+            <span className="text-stone-400 font-medium text-xs flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-stone-300" /> Menü Bekleniyor
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* ======================================================== */}
@@ -676,128 +739,37 @@ export default function StudentPortalView({
 
             {dailyMenu.gorunumModu === "birlikte" ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Sabah Kahvaltisi */}
-                <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-2.5 shadow-xs">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-[#0284C7] flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F1F5F9] border border-[#E2E8F0]">
-                      Sabah Kahvaltısı
-                    </span>
-                    <span className="text-xs font-semibold text-[#64748B] bg-white px-2.5 py-0.5 rounded-lg border border-[#E2E8F0]">
-                      {dailyMenu.kahvaltiSaat}
-                    </span>
-                  </div>
-                  <p className="text-xs text-stone-700 leading-relaxed font-medium whitespace-pre-line min-h-[44px]">
-                    {dailyMenu.kahvalti ? (
-                      dailyMenu.kahvalti
-                    ) : (
-                      <span className="text-stone-400 italic">Günün kahvaltı menüsü henüz girilmedi.</span>
-                    )}
-                  </p>
-                  <div className="text-[11px] text-stone-500 pt-2 border-t border-[#E2E8F0] flex justify-between items-center">
-                    <span className="text-stone-500 text-[11px]">Günün Servisi</span>
-                    {dailyMenu.kahvalti ? (
-                      <span className="text-emerald-600 font-bold text-[11px] flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Servis Hazır
-                      </span>
-                    ) : (
-                      <span className="text-stone-400 font-medium text-[11px] flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-stone-300" /> Menü Bekleniyor
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Aksam Yemegi */}
-                <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-2.5 shadow-xs">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-[#0284C7] flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F1F5F9] border border-[#E2E8F0]">
-                      Akşam Yemeği
-                    </span>
-                    <span className="text-xs font-semibold text-[#64748B] bg-white px-2.5 py-0.5 rounded-lg border border-[#E2E8F0]">
-                      {dailyMenu.aksamSaat}
-                    </span>
-                  </div>
-                  <p className="text-xs text-stone-700 leading-relaxed font-medium whitespace-pre-line min-h-[44px]">
-                    {dailyMenu.aksam ? (
-                      dailyMenu.aksam
-                    ) : (
-                      <span className="text-stone-400 italic">Günün akşam yemeği menüsü henüz girilmedi.</span>
-                    )}
-                  </p>
-                  <div className="text-[11px] text-stone-500 pt-2 border-t border-[#E2E8F0] flex justify-between items-center">
-                    <span className="text-stone-500 text-[11px]">Günün Servisi</span>
-                    {dailyMenu.aksam ? (
-                      <span className="text-emerald-600 font-bold text-[11px] flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Sıcak Servis
-                      </span>
-                    ) : (
-                      <span className="text-stone-400 font-medium text-[11px] flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-stone-300" /> Menü Bekleniyor
-                      </span>
-                    )}
-                  </div>
-                </div>
+                {renderMealCard(
+                  "Sabah Kahvaltısı",
+                  dailyMenu.kahvaltiSaat,
+                  dailyMenu.kahvalti,
+                  "Günün kahvaltı menüsü henüz girilmedi.",
+                  "Servis Hazır"
+                )}
+                {renderMealCard(
+                  "Akşam Yemeği",
+                  dailyMenu.aksamSaat,
+                  dailyMenu.aksam,
+                  "Günün akşam yemeği menüsü henüz girilmedi.",
+                  "Sıcak Servis"
+                )}
               </div>
             ) : dailyMenu.aktifOgun === "kahvalti" ? (
-              <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-2.5 shadow-xs">
-                <div className="flex justify-between items-center">
-                  <span className="text-xs font-bold text-[#0284C7] flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F1F5F9] border border-[#E2E8F0]">
-                    Sabah Kahvaltısı Servisi
-                  </span>
-                  <span className="text-xs font-semibold text-[#64748B] bg-white px-2.5 py-0.5 rounded-lg border border-[#E2E8F0]">
-                    {dailyMenu.kahvaltiSaat}
-                  </span>
-                </div>
-                <p className="text-xs text-stone-700 leading-relaxed font-medium whitespace-pre-line min-h-[44px]">
-                  {dailyMenu.kahvalti ? (
-                    dailyMenu.kahvalti
-                  ) : (
-                    <span className="text-stone-400 italic">Günün kahvaltı menüsü henüz girilmedi.</span>
-                  )}
-                </p>
-                <div className="text-[11px] text-stone-500 pt-2 border-t border-[#E2E8F0] flex justify-between items-center">
-                  <span className="text-stone-500 text-[11px]">Günün Servisi</span>
-                  {dailyMenu.kahvalti ? (
-                    <span className="text-emerald-600 font-bold text-[11px] flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Servis Hazır
-                    </span>
-                  ) : (
-                    <span className="text-stone-400 font-medium text-[11px] flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-stone-300" /> Menü Bekleniyor
-                    </span>
-                  )}
-                </div>
-              </div>
+              renderMealCard(
+                "Sabah Kahvaltısı Servisi",
+                dailyMenu.kahvaltiSaat,
+                dailyMenu.kahvalti,
+                "Günün kahvaltı menüsü henüz girilmedi.",
+                "Servis Hazır"
+              )
             ) : (
-              <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-2.5 shadow-xs">
-                <div className="flex justify-between items-center">
-                  <span className="text-xs font-bold text-[#0284C7] flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F1F5F9] border border-[#E2E8F0]">
-                    Akşam Yemeği Servisi
-                  </span>
-                  <span className="text-xs font-semibold text-[#64748B] bg-white px-2.5 py-0.5 rounded-lg border border-[#E2E8F0]">
-                    {dailyMenu.aksamSaat}
-                  </span>
-                </div>
-                <p className="text-xs text-stone-700 leading-relaxed font-medium whitespace-pre-line min-h-[44px]">
-                  {dailyMenu.aksam ? (
-                    dailyMenu.aksam
-                  ) : (
-                    <span className="text-stone-400 italic">Günün akşam yemeği menüsü henüz girilmedi.</span>
-                  )}
-                </p>
-                <div className="text-[11px] text-stone-500 pt-2 border-t border-[#E2E8F0] flex justify-between items-center">
-                  <span className="text-stone-500 text-[11px]">Günün Servisi</span>
-                  {dailyMenu.aksam ? (
-                    <span className="text-emerald-600 font-bold text-[11px] flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Sıcak Servis
-                    </span>
-                  ) : (
-                    <span className="text-stone-400 font-medium text-[11px] flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-stone-300" /> Menü Bekleniyor
-                    </span>
-                  )}
-                </div>
-              </div>
+              renderMealCard(
+                "Akşam Yemeği Servisi",
+                dailyMenu.aksamSaat,
+                dailyMenu.aksam,
+                "Günün akşam yemeği menüsü henüz girilmedi.",
+                "Sıcak Servis"
+              )
             )}
 
             {/* Yemek Katılım Bildirimi (Varım / Yokum & Kaydet) */}
