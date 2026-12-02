@@ -61,9 +61,12 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseUrl =
+      process.env.NEXT_PUBLIC_SUPABASE_URL || "https://pbqiumuzvzlhkbfvlybq.supabase.co";
     const supabaseKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      "sb_publishable_2TIKq45frzizMAzH9t44qw_IymfzwEA";
 
     if (!supabaseUrl || !supabaseKey) {
       return NextResponse.json(
