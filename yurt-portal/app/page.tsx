@@ -8725,8 +8725,8 @@ export default function Home() {
                 badge: maintenanceTickets.filter(
                   (m) =>
                     m.durum !== "Çözüldü" &&
-                    (m.bildiren?.toLowerCase().trim() === currentUser.name?.toLowerCase().trim() ||
-                      (currentUser.details && m.odaNo && currentUser.details.includes(m.odaNo)))
+                    Boolean(m.bildiren?.trim()) &&
+                    m.bildiren!.toLowerCase().trim() === currentUser.name?.toLowerCase().trim()
                 ).length,
                 icon: (
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

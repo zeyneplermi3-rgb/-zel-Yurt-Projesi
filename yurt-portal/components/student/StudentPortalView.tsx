@@ -323,7 +323,8 @@ export default function StudentPortalView({
   const currentAttendance = mealAttendance?.find(
     (a) =>
       a.date === todayDateStr &&
-      (a.studentKey.toLowerCase() === (currentStudent?.eposta || "").toLowerCase() ||
+      ((Boolean(currentStudent?.eposta) &&
+        a.studentKey.toLowerCase() === currentStudent!.eposta!.toLowerCase()) ||
         a.studentKey.toLowerCase() === currentUser.name.toLowerCase() ||
         a.studentName.toLowerCase() === currentUser.name.toLowerCase())
   );
@@ -386,20 +387,23 @@ export default function StudentPortalView({
     }
   }
 
-  // Öğrencinin kendi açtığı arıza kayıtları
-  const myTickets = maintenanceTickets.filter(
-    (t) =>
-      t.bildiren.trim().toLowerCase() === currentUser.name.trim().toLowerCase() ||
-      t.odaNo.trim().toLowerCase() === odaNo.trim().toLowerCase()
-  );
+  const normalizedStudentNames = [
+    currentUser.name?.trim().toLowerCase(),
+    currentStudent?.adSoyad?.trim().toLowerCase(),
+  ].filter(Boolean) as string[];
+
+  // Öğrencinin yalnızca kendi açtığı arıza kayıtları (aynı odadaki diğer öğrencilerden bağımsız)
+  const myTickets = maintenanceTickets.filter((t) => {
+    const reporter = (t.bildiren || "").trim().toLowerCase();
+    return Boolean(reporter) && normalizedStudentNames.includes(reporter);
+  });
   const myOpenTicketsCount = myTickets.filter((t) => t.durum !== "Çözüldü").length;
 
-  // Öğrencinin kendi çamaşırhane randevuları
-  const myLaundrySlots = laundrySlots.filter(
-    (s) =>
-      s.ogrenciAd.trim().toLowerCase() === currentUser.name.trim().toLowerCase() ||
-      s.odaNo.trim().toLowerCase() === odaNo.trim().toLowerCase()
-  );
+  // Öğrencinin yalnızca kendi çamaşırhane randevuları (aynı odadaki diğer öğrencilerden bağımsız)
+  const myLaundrySlots = laundrySlots.filter((s) => {
+    const owner = (s.ogrenciAd || "").trim().toLowerCase();
+    return Boolean(owner) && normalizedStudentNames.includes(owner);
+  });
 
   // Buton sekme tanımları (Kullanıcı isteği: ana sayfa, camasirhane, ariza, ayarlar)
   const studentTabItems = [
