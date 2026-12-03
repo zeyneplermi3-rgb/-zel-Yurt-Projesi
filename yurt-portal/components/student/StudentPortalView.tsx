@@ -1009,19 +1009,11 @@ export default function StudentPortalView({
                     key={anc.id}
                     className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1"
                   >
-                    <div className="flex justify-between items-center">
+                    <div className="flex justify-between items-center gap-2">
                       <span className="font-bold text-xs text-stone-800">{anc.baslik}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${anc.oncelik === "Acil"
-                            ? "bg-rose-500/20 text-rose-500"
-                            : "bg-[#F1F5F9] text-[#0284C7] border border-[#E2E8F0]"
-                          }`}
-                      >
-                        {anc.oncelik}
-                      </span>
+                      <span className="text-[10px] text-slate-500 shrink-0">{anc.tarih}</span>
                     </div>
                     <p className="text-[11px] text-stone-600 leading-relaxed">{anc.icerik}</p>
-                    <div className="text-[10px] text-slate-500">{anc.tarih}</div>
                   </div>
                 ))
               )}

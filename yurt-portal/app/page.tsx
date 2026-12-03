@@ -696,7 +696,6 @@ export default function Home() {
   const [newAnnouncement, setNewAnnouncement] = useState({
     baslik: "",
     icerik: "",
-    oncelik: "Normal" as "Normal" | "Önemli" | "Acil",
   });
 
   // Yemekhane Menüsü (Yönetici öğünler, saat tarifeleri ve kalori gösterimini seçebilir)
@@ -4512,7 +4511,7 @@ export default function Home() {
       id: "anc-" + Date.now(),
       baslik: newAnnouncement.baslik.trim(),
       icerik: newAnnouncement.icerik.trim(),
-      oncelik: newAnnouncement.oncelik,
+      oncelik: "Normal",
       tarih: new Date().toLocaleDateString("tr-TR"),
     };
 
@@ -4541,13 +4540,13 @@ export default function Home() {
     }
 
     setIsAddAnnouncementModalOpen(false);
-    setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
-    showToast(" Yeni duyuru panoya asıldı!");
+    setNewAnnouncement({ baslik: "", icerik: "" });
+    showToast("Yeni duyuru panoya asıldı!");
     sendPushNotification({
       yurtId: targetYurtId,
       targetRole: "ogrenci",
       category: "announcements",
-      title: created.oncelik === "Acil" ? `Acil Duyuru: ${created.baslik}` : `Yeni Duyuru: ${created.baslik}`,
+      title: `Yeni Duyuru: ${created.baslik}`,
       body: created.icerik.slice(0, 140),
       url: "/",
     });
@@ -5952,18 +5951,9 @@ export default function Home() {
                               key={a.id}
                               className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-2 hover:border-[#0284C7] transition-all"
                             >
-                              <div className="flex justify-between items-start">
-                                <span
-                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${a.oncelik === "Acil"
-                                      ? "bg-rose-50 text-rose-700 border-rose-200"
-                                      : a.oncelik === "Önemli"
-                                        ? "bg-[#F1F5F9] text-[#0284C7] border-[#E2E8F0]"
-                                        : "bg-white text-[#64748B] border-[#E2E8F0]"
-                                    }`}
-                                >
-                                  {a.oncelik}
-                                </span>
-                                <div className="flex items-center gap-2">
+                              <div className="flex justify-between items-start gap-2">
+                                <h4 className="text-sm font-bold text-[#0F172A]">{a.baslik}</h4>
+                                <div className="flex items-center gap-2 shrink-0">
                                   <span className="text-[11px] text-[#64748B]">{a.tarih}</span>
                                   <button
                                     type="button"
@@ -5974,7 +5964,6 @@ export default function Home() {
                                   </button>
                                 </div>
                               </div>
-                              <h4 className="text-sm font-bold text-[#0F172A]">{a.baslik}</h4>
                               <p className="text-xs text-[#64748B] leading-relaxed">{a.icerik}</p>
                             </div>
                           ))}
@@ -7247,18 +7236,9 @@ export default function Home() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {announcements.map((a) => (
                         <div key={a.id} className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-2 hover:border-[#0284C7] transition-all">
-                          <div className="flex justify-between items-start">
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${a.oncelik === "Acil"
-                                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                                  : a.oncelik === "Önemli"
-                                    ? "bg-[#F1F5F9] text-[#0284C7] border-[#E2E8F0]"
-                                    : "bg-white text-[#64748B] border-[#E2E8F0]"
-                                }`}
-                            >
-                              {a.oncelik}
-                            </span>
-                            <div className="flex items-center gap-2">
+                          <div className="flex justify-between items-start gap-2">
+                            <h4 className="text-sm font-bold text-[#0F172A]">{a.baslik}</h4>
+                            <div className="flex items-center gap-2 shrink-0">
                               <span className="text-[11px] text-[#64748B]">{a.tarih}</span>
                               <button
                                 onClick={() => handleDeleteAnnouncement(a.id)}
@@ -7268,7 +7248,6 @@ export default function Home() {
                               </button>
                             </div>
                           </div>
-                          <h4 className="text-sm font-bold text-[#0F172A]">{a.baslik}</h4>
                           <p className="text-xs text-[#64748B]">{a.icerik}</p>
                         </div>
                       ))}

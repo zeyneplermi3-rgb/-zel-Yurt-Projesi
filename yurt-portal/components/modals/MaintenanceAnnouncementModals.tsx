@@ -1,6 +1,6 @@
 "use client";
 
-import type { Announcement, MaintenanceTicket } from "../../types";
+import type { MaintenanceTicket } from "../../types";
 
 interface AddMaintenanceModalProps {
   isOpen: boolean;
@@ -128,13 +128,11 @@ interface AddAnnouncementModalProps {
   newAnnouncement: {
     baslik: string;
     icerik: string;
-    oncelik: "Normal" | "Önemli" | "Acil";
   };
   setNewAnnouncement: React.Dispatch<
     React.SetStateAction<{
       baslik: string;
       icerik: string;
-      oncelik: "Normal" | "Önemli" | "Acil";
     }>
   >;
   onClose: () => void;
@@ -178,21 +176,6 @@ export function AddAnnouncementModal({
               placeholder="Duyuru başlığı..."
               className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-[#0284C7]"
             />
-          </div>
-
-          <div>
-            <label className="text-stone-500 block mb-1">Öncelik Derecesi</label>
-            <select
-              value={newAnnouncement.oncelik}
-              onChange={(e) =>
-                setNewAnnouncement({ ...newAnnouncement, oncelik: e.target.value as Announcement["oncelik"] })
-              }
-              className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-[#0284C7]"
-            >
-              <option value="Normal">Normal</option>
-              <option value="Önemli">Önemli</option>
-              <option value="Acil">Acil</option>
-            </select>
           </div>
 
           <div>
