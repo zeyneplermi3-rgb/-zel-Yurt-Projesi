@@ -74,7 +74,10 @@ export async function requestNotificationPermissionAndGetToken(): Promise<PushRe
   }
 
   try {
-    const permission = await Notification.requestPermission();
+    const permission =
+      Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
     if (permission !== "granted") {
       return {
         ok: false,

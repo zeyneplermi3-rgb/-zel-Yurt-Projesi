@@ -24,11 +24,17 @@ if (firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.messagin
   const messaging = firebase.messaging();
 
   messaging.onBackgroundMessage((payload) => {
-    const title = payload?.notification?.title || payload?.data?.title || "Yurtify";
+    // FCM notification objesi mevcutsa tarayıcı/SDK bildirimi zaten gösterir; ikinci kez çizme
+    if (payload?.notification) {
+      return;
+    }
+
+    const title = payload?.data?.title || "Yurtify";
     const options = {
-      body: payload?.notification?.body || payload?.data?.body || "Yeni bir bildiriminiz var.",
+      body: payload?.data?.body || "Yeni bir bildiriminiz var.",
       icon: "/icon-192.png",
       badge: "/icon-192.png",
+      ...(payload?.data?.tag ? { tag: payload.data.tag } : {}),
       data: {
         url: payload?.data?.url || "/",
       },

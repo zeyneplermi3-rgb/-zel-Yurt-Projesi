@@ -8,6 +8,8 @@ import {
   deactivateCurrentPushToken,
   getNotificationPreferences,
   saveNotificationPreferences,
+  isPushOptedOut,
+  syncPushTokenIfPermitted,
   NotificationCategory,
   NotificationPreferences,
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -84,6 +86,7 @@ export default function NotificationPermissionCard({
     "checking" | "granted" | "default" | "denied" | "ios_pwa" | "unsupported"
   >("checking");
   const [hasSavedToken, setHasSavedToken] = useState(false);
+  const [optedOut, setOptedOut] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
@@ -92,9 +95,11 @@ export default function NotificationPermissionCard({
     if (typeof window === "undefined") return;
     let cancelled = false;
 
-    queueMicrotask(() => {
+    const syncState = () => {
       if (cancelled) return;
       setPrefs(getNotificationPreferences());
+      const isOut = isPushOptedOut();
+      setOptedOut(isOut);
 
       if (isIosNonStandalone()) {
         setPermissionState("ios_pwa");
@@ -109,12 +114,27 @@ export default function NotificationPermissionCard({
       const saved = Boolean(localStorage.getItem("yurtify_fcm_token"));
       setHasSavedToken(saved);
       setPermissionState(Notification.permission);
-    });
+
+      if (Notification.permission === "granted" && !isOut && !saved && userIdentifier) {
+        syncPushTokenIfPermitted({
+          yurtId,
+          userRole,
+          userIdentifier,
+          userName,
+        });
+      }
+    };
+
+    queueMicrotask(syncState);
+    window.addEventListener("yurtify-push-token-updated", syncState);
 
     return () => {
       cancelled = true;
+      window.removeEventListener("yurtify-push-token-updated", syncState);
     };
-  }, []);
+  }, [yurtId, userRole, userIdentifier, userName]);
+
+  const isNotificationsActive = permissionState === "granted" && !optedOut;
 
   const handleEnable = async () => {
     setIsLoading(true);
@@ -133,6 +153,7 @@ export default function NotificationPermissionCard({
     if (res.ok) {
       setPermissionState("granted");
       setHasSavedToken(true);
+      setOptedOut(false);
     } else if (typeof window !== "undefined" && "Notification" in window) {
       setPermissionState(Notification.permission);
     }
@@ -144,8 +165,9 @@ export default function NotificationPermissionCard({
 
   const handleDisable = async () => {
     setIsLoading(true);
-    await deactivateCurrentPushToken();
+    await deactivateCurrentPushToken({ explicitOptOut: true });
     setHasSavedToken(false);
+    setOptedOut(true);
     setIsLoading(false);
     const msg = "Bu cihaz için bildirimler kapatıldı.";
     setFeedback({ ok: true, text: msg });
@@ -196,7 +218,7 @@ export default function NotificationPermissionCard({
               <h3 className="text-sm sm:text-base font-black text-[#0F172A] dark:text-[#F1F5F9] truncate">
                 Anlık Bildirimler
               </h3>
-              {permissionState === "granted" && hasSavedToken && (
+              {isNotificationsActive && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
                   Aktif
                 </span>
@@ -235,7 +257,7 @@ export default function NotificationPermissionCard({
                 <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 py-2">
                   Desteklenmiyor
                 </span>
-              ) : permissionState === "granted" && hasSavedToken ? (
+              ) : isNotificationsActive ? (
                 <>
                   <button
                     type="button"
@@ -243,7 +265,7 @@ export default function NotificationPermissionCard({
                     onClick={handleEnable}
                     className="px-3.5 py-2 min-h-[44px] rounded-xl text-xs font-bold bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    Yenile
+                    {hasSavedToken ? "Yenile" : "Senkronize Et"}
                   </button>
                   <button
                     type="button"

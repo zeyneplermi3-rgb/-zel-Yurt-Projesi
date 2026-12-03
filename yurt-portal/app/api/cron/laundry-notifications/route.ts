@@ -88,6 +88,9 @@ async function runLaundryScheduleCheck(req: NextRequest) {
 
       const isPastDate = slotDate < istanbul.dateStr;
       const isToday = slotDate === istanbul.dateStr;
+      const isOvernightWrap =
+        isPastDate && endMinutes >= 24 * 60 && istanbul.minutes >= endMinutes - 24 * 60;
+      const isOverdueOvernight = isOvernightWrap && row.durum === "Yıkanıyor";
 
       if (isPastDate || (isToday && istanbul.minutes >= endMinutes)) {
         const { data: updatedRows, error: updateErr } = await supabase
@@ -99,7 +102,7 @@ async function runLaundryScheduleCheck(req: NextRequest) {
 
         if (!updateErr && updatedRows && updatedRows.length > 0) {
           finishedCount++;
-          if (isToday) {
+          if (isToday || isOverdueOvernight) {
             const pushRes = await dispatchPushNotification({
               yurtId: row.yurt_id || undefined,
               targetRole: "ogrenci",
@@ -108,6 +111,7 @@ async function runLaundryScheduleCheck(req: NextRequest) {
               title: "Çamaşırınız Tamamlandı",
               body: `${machineLabel} (${formattedRange}) yıkamayı tamamladı. Çamaşırlarınızı alabilirsiniz.`,
               url: "/",
+              tag: `laundry-finished-${row.id}`,
             });
             pushSentTotal += pushRes.sentCount || 0;
           }
@@ -137,6 +141,7 @@ async function runLaundryScheduleCheck(req: NextRequest) {
             title: "Çamaşırhane Sıranız Başladı",
             body: `${machineLabel} (${formattedRange}) kullanım sıranız başladı.`,
             url: "/",
+            tag: `laundry-started-${row.id}`,
           });
           pushSentTotal += pushRes.sentCount || 0;
         }
@@ -171,6 +176,7 @@ async function runLaundryScheduleCheck(req: NextRequest) {
             title: "Çamaşırhane Sıranıza Az Kaldı",
             body: `${machineLabel} (${formattedRange}) kullanım sıranız ${minutesUntilStart} dakika sonra başlayacaktır.`,
             url: "/",
+            tag: `laundry-reminder-${row.id}`,
           });
           pushSentTotal += pushRes.sentCount || 0;
         }

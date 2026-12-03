@@ -18,6 +18,7 @@ export interface SendNotificationBody {
   title: string;
   body: string;
   url?: string;
+  tag?: string;
   data?: Record<string, string>;
 }
 
@@ -148,9 +149,12 @@ export async function dispatchPushNotification(
   let failedCount = 0;
   const invalidTokens: string[] = [];
 
+  const notificationTag = (payload.tag || payload.data?.tag || "").trim();
+
   const extraData: Record<string, string> = {
     ...(payload.data || {}),
     ...(category ? { category } : {}),
+    ...(notificationTag ? { tag: notificationTag } : {}),
     title,
     body,
     url: payload.url || "/",
@@ -172,6 +176,7 @@ export async function dispatchPushNotification(
         notification: {
           icon: "/icon-192.png",
           badge: "/icon-192.png",
+          ...(notificationTag ? { tag: notificationTag } : {}),
         },
       },
     });

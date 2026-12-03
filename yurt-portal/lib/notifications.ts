@@ -1,11 +1,17 @@
 "use client";
 
 import { createClient } from "./supabaseClient";
-import { requestNotificationPermissionAndGetToken } from "./firebaseClient";
+import { isIosNonStandalone, requestNotificationPermissionAndGetToken } from "./firebaseClient";
 import { Role } from "../types";
 
 const FCM_TOKEN_STORAGE_KEY = "yurtify_fcm_token";
 const NOTIFICATION_PREFS_STORAGE_KEY = "yurtify_notification_prefs";
+const PUSH_OPTED_OUT_STORAGE_KEY = "yurtify_push_opted_out";
+
+export function isPushOptedOut(): boolean {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem(PUSH_OPTED_OUT_STORAGE_KEY) === "1";
+}
 
 export type NotificationCategory =
   | "menu"
@@ -139,6 +145,8 @@ export async function registerDevicePushToken(input: RegisterTokenInput): Promis
 
     if (typeof window !== "undefined") {
       localStorage.setItem(FCM_TOKEN_STORAGE_KEY, result.token);
+      localStorage.removeItem(PUSH_OPTED_OUT_STORAGE_KEY);
+      window.dispatchEvent(new Event("yurtify-push-token-updated"));
     }
 
     return {
@@ -152,10 +160,26 @@ export async function registerDevicePushToken(input: RegisterTokenInput): Promis
   }
 }
 
-export async function deactivateCurrentPushToken(): Promise<void> {
+export async function syncPushTokenIfPermitted(input: RegisterTokenInput): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (isIosNonStandalone()) return false;
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+  if (localStorage.getItem(PUSH_OPTED_OUT_STORAGE_KEY) === "1") return false;
+
+  const res = await registerDevicePushToken(input);
+  return res.ok;
+}
+
+export async function deactivateCurrentPushToken(options?: { explicitOptOut?: boolean }): Promise<void> {
   if (typeof window === "undefined") return;
+  if (options?.explicitOptOut) {
+    localStorage.setItem(PUSH_OPTED_OUT_STORAGE_KEY, "1");
+  }
   const savedToken = localStorage.getItem(FCM_TOKEN_STORAGE_KEY);
-  if (!savedToken) return;
+  if (!savedToken) {
+    window.dispatchEvent(new Event("yurtify-push-token-updated"));
+    return;
+  }
 
   try {
     const supabase = createClient();
@@ -167,6 +191,7 @@ export async function deactivateCurrentPushToken(): Promise<void> {
     // Çıkış işlemini engelleme
   } finally {
     localStorage.removeItem(FCM_TOKEN_STORAGE_KEY);
+    window.dispatchEvent(new Event("yurtify-push-token-updated"));
   }
 }
 
@@ -179,6 +204,7 @@ export async function sendPushNotification(params: {
   title: string;
   body: string;
   url?: string;
+  tag?: string;
   data?: Record<string, string>;
 }): Promise<void> {
   try {
