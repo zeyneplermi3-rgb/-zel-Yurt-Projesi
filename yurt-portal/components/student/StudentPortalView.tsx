@@ -1442,9 +1442,10 @@ export default function StudentPortalView({
                       onClick={() => {
                         if (onCancelLaundrySlot) {
                           onCancelLaundrySlot(cancelConfirmSlot.id);
+                        } else {
+                          showToast("Randevunuz iptal edildi.");
                         }
                         setCancelConfirmSlot(null);
-                        showToast("Randevunuz iptal edildi.");
                       }}
                       className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors cursor-pointer shadow-xs"
                     >
