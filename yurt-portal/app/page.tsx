@@ -760,6 +760,12 @@ export default function Home() {
 
   // Yemekhane Menüsü (Yönetici öğünler, saat tarifeleri ve kalori gösterimini seçebilir)
   const [dailyMenu, setDailyMenu] = useState<DailyMenuType>(defaultDailyMenu);
+  const [pastMenusRefreshKey, setPastMenusRefreshKey] = useState<number>(0);
+  const [menuSaveStatus, setMenuSaveStatus] = useState<{
+    type: "saving" | "success" | "error";
+    message: string;
+  } | null>(null);
+  const menuSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Günlük Yemek Katılım Bildirimi State'i (Öğrenci Varım / Yokum tercihleri)
   const [mealAttendance, setMealAttendance] = useState<MealAttendanceRecord[]>([]);
@@ -1333,12 +1339,13 @@ export default function Home() {
         setLaundrySlots([]);
       }
 
-      // 8. Günün Yemek Menüsünü SADECE BU YURDA ÖZEL ÇEK
+      // 8. Günün Yemek Menüsünü SADECE BU YURDA ÖZEL ÇEK (Arşiv satırlarını hariç tut)
       const todayKey = getTodayDateKey();
       const { data: menuData, error: menuError } = await supabase
         .from("yemekhane_menu")
         .select("*")
         .eq("yurt_id", curYurtId)
+        .not("id", "like", "%_arsiv_%")
         .order("created_at", { ascending: false })
         .limit(1);
 
@@ -3997,11 +4004,11 @@ export default function Home() {
   // ==========================================
   // YEMEKHANE & YURT AYARLARI FONKSİYONLARI
   // ==========================================
-  const syncMenuToDb = async (menuToSync: DailyMenuType) => {
+  const syncMenuToDb = async (menuToSync: DailyMenuType): Promise<{ ok: boolean; errorMessage?: string }> => {
     const todayKey = getTodayDateKey();
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     try {
-      await supabase.from("yemekhane_menu").upsert({
+      const { error } = await supabase.from("yemekhane_menu").upsert({
         id: `menu_${targetYurtId}_${todayKey}`,
         yurt_id: targetYurtId,
         tarih: todayKey,
@@ -4017,13 +4024,24 @@ export default function Home() {
         aksam_kalori: menuToSync.aksamKalori,
         saatler: menuToSync.saatler,
       });
+      if (error) {
+        console.warn("Menü Supabase eşitleme hatası:", error.message);
+        return { ok: false, errorMessage: error.message };
+      }
+      return { ok: true };
     } catch (err) {
       console.warn("Menü Supabase eşitleme hatası:", err);
+      return { ok: false, errorMessage: err instanceof Error ? err.message : "Bağlantı hatası" };
     }
   };
 
-  const handleSaveMenu = (e: React.FormEvent) => {
+  const handleSaveMenu = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (menuSaveTimerRef.current) {
+      clearTimeout(menuSaveTimerRef.current);
+      menuSaveTimerRef.current = null;
+    }
+
     const todayKey = getTodayDateKey();
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     const updated = {
@@ -4036,7 +4054,26 @@ export default function Home() {
       localStorage.setItem("yurtify_menu", JSON.stringify(updated));
     }
 
-    syncMenuToDb(updated);
+    setMenuSaveStatus({ type: "saving", message: "Menü kaydediliyor..." });
+    const dbRes = await syncMenuToDb(updated);
+    if (!dbRes.ok) {
+      setMenuSaveStatus({
+        type: "error",
+        message: `Menü kaydedilemedi: ${dbRes.errorMessage || "Bilinmeyen hata"}`,
+      });
+      return;
+    }
+
+    const now = new Date();
+    const timeLabel = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    setMenuSaveStatus({
+      type: "success",
+      message: `Günün yemek menüsü kaydedildi ve öğrencilere yayınlandı (${timeLabel}).`,
+    });
+    menuSaveTimerRef.current = setTimeout(() => {
+      setMenuSaveStatus(null);
+    }, 5000);
+
     showToast("Günün yemek menüsü güncellendi ve öğrencilere yayınlandı!");
     sendPushNotification({
       yurtId: targetYurtId,
@@ -4054,15 +4091,91 @@ export default function Home() {
     });
   };
 
-  const handleManualResetMenu = () => {
-    if (confirm("Bugünün yemek menüsü sıfırlansın mı? Sabah ve akşam menü içerikleri temizlenecektir.")) {
+  const handleManualResetMenu = async () => {
+    if (confirm("Bugünün yemek menüsü sıfırlansın mı? Mevcut menü geçmiş menüler panosuna arşivlenecek ve bugünkü katılım kayıtları temizlenecektir.")) {
+      if (menuSaveTimerRef.current) {
+        clearTimeout(menuSaveTimerRef.current);
+        menuSaveTimerRef.current = null;
+      }
+      const todayKey = getTodayDateKey();
+      const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+      const hasContentToArchive = Boolean(dailyMenu.kahvalti?.trim() || dailyMenu.aksam?.trim());
+
+      setMenuSaveStatus({ type: "saving", message: "Menü sıfırlanıyor..." });
+
+      // 1. Bugün yayınlanmış bir menü varsa sıfırlamadan önce geçmiş menüler panosu için arşivle
+      if (hasContentToArchive) {
+        try {
+          await supabase.from("yemekhane_menu").insert({
+            id: `menu_${targetYurtId}_${todayKey}_arsiv_${Date.now()}`,
+            yurt_id: targetYurtId,
+            tarih: todayKey,
+            gorunum_modu: dailyMenu.gorunumModu,
+            aktif_ogun: dailyMenu.aktifOgun,
+            kalori_goster: dailyMenu.kaloriGoster,
+            gun_tipi: dailyMenu.gunTipi,
+            kahvalti_menu: dailyMenu.kahvalti,
+            kahvalti_saat: dailyMenu.kahvaltiSaat,
+            kahvalti_kalori: dailyMenu.kahvaltiKalori,
+            aksam_menu: dailyMenu.aksam,
+            aksam_saat: dailyMenu.aksamSaat,
+            aksam_kalori: dailyMenu.aksamKalori,
+            saatler: {
+              ...dailyMenu.saatler,
+              archived: true,
+            },
+          });
+        } catch (err) {
+          console.warn("Menü arşivleme uyarısı:", err);
+        }
+      }
+
+      // 2. Bugünün aktif menüsünü sıfırla
       const reset = getResetDailyMenu(dailyMenu);
       setDailyMenu(reset);
       if (typeof window !== "undefined") {
         localStorage.setItem("yurtify_menu", JSON.stringify(reset));
+        localStorage.setItem(`yurtify_${targetYurtId}_menu`, JSON.stringify(reset));
       }
-      syncMenuToDb(reset);
-      showToast("Günün yemek menüsü sıfırlandı.");
+      const dbRes = await syncMenuToDb(reset);
+
+      // 3. Bugüne ait yemek katılım kayıtlarını da sıfırla
+      setMealAttendance((prev) => {
+        const remaining = prev.filter((a) => a.date !== todayKey);
+        if (typeof window !== "undefined") {
+          localStorage.setItem(`yurtify_${targetYurtId}_meal_attendance`, JSON.stringify(remaining));
+        }
+        return remaining;
+      });
+      try {
+        await supabase
+          .from("yemek_katilim")
+          .delete()
+          .eq("yurt_id", targetYurtId)
+          .eq("date", todayKey);
+      } catch (err) {
+        console.warn("Bugünkü katılım temizleme uyarısı:", err);
+      }
+
+      setPastMenusRefreshKey((prev) => prev + 1);
+
+      if (dbRes.ok) {
+        setMenuSaveStatus({
+          type: "success",
+          message: hasContentToArchive
+            ? "Bugünün menüsü ve katılımlar sıfırlandı; önceki menü geçmiş menüler panosuna eklendi."
+            : "Bugünün yemek menüsü ve katılım kayıtları sıfırlandı.",
+        });
+        menuSaveTimerRef.current = setTimeout(() => {
+          setMenuSaveStatus(null);
+        }, 5000);
+      } else {
+        setMenuSaveStatus({
+          type: "error",
+          message: `Menü sıfırlanamadı: ${dbRes.errorMessage || "Bilinmeyen hata"}`,
+        });
+      }
+      showToast("Günün yemek menüsü ve katılım kayıtları sıfırlandı.");
     }
   };
 
@@ -6458,18 +6571,48 @@ export default function Home() {
                         <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
                           <button
                             type="submit"
-                            className="w-full sm:flex-1 py-3 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold rounded-xl cursor-pointer shadow-xs transition-colors flex items-center justify-center gap-2 border border-[#0369A1]"
+                            disabled={menuSaveStatus?.type === "saving"}
+                            className={`w-full sm:flex-1 py-3 min-h-[44px] font-bold rounded-xl cursor-pointer shadow-xs transition-colors flex items-center justify-center gap-2 border disabled:opacity-70 ${
+                              menuSaveStatus?.type === "success"
+                                ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700"
+                                : "bg-[#0284C7] hover:bg-[#0369A1] text-white border-[#0369A1]"
+                            }`}
                           >
-                            Menüyü Kaydet ve Yayınla
+                            {menuSaveStatus?.type === "saving"
+                              ? "Kaydediliyor..."
+                              : menuSaveStatus?.type === "success"
+                                ? "Kaydedildi ve Yayınlandı"
+                                : "Menüyü Kaydet ve Yayınla"}
                           </button>
                           <button
                             type="button"
+                            disabled={menuSaveStatus?.type === "saving"}
                             onClick={handleManualResetMenu}
-                            className="w-full sm:w-auto px-4 py-3 bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 font-bold rounded-xl cursor-pointer transition-colors border border-[#E2E8F0] dark:border-[#334155] hover:border-rose-300 dark:hover:border-rose-800/40 text-center"
+                            className="w-full sm:w-auto px-4 py-3 min-h-[44px] bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 font-bold rounded-xl cursor-pointer transition-colors border border-[#E2E8F0] dark:border-[#334155] hover:border-rose-300 dark:hover:border-rose-800/40 text-center disabled:opacity-70"
                           >
                             Günün Menüsünü Sıfırla
                           </button>
                         </div>
+
+                        {menuSaveStatus && (
+                          <div
+                            role="status"
+                            className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                              menuSaveStatus.type === "success"
+                                ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60"
+                                : menuSaveStatus.type === "error"
+                                  ? "bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60"
+                                  : "bg-sky-50 dark:bg-sky-950/30 text-[#0284C7] dark:text-[#38BDF8] border-sky-200 dark:border-sky-800/60"
+                            }`}
+                          >
+                            {menuSaveStatus.type === "success" && (
+                              <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                              </svg>
+                            )}
+                            <span>{menuSaveStatus.message}</span>
+                          </div>
+                        )}
                       </form>
 
                       {/* Ayarlar Hızlı Geçiş Kutusu */}
@@ -6582,6 +6725,7 @@ export default function Home() {
                     {/* Geçmiş Yemek Menüleri Panosu */}
                     <PastMenusPanel
                       yurtId={currentUser?.selectedYurtId || yurtlar[0]?.id}
+                      refreshKey={pastMenusRefreshKey}
                       onStatusToast={showToast}
                     />
                   </div>
