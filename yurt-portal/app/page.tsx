@@ -5343,10 +5343,10 @@ export default function Home() {
     },
     {
       id: "camasirhane",
-      label: `Çamaşırhane (${liveLaundrySlots.filter(s => normalizeDateStr(s.tarih) === selectedLaundryDate && s.durum !== "Tamamlandı" && s.durum !== "İptal").length})`,
+      label: `Çamaşırhane (${liveLaundrySlots.filter((s) => s.durum === "Yıkanıyor" || s.durum === "Sırada").length})`,
       name: "Çamaşırhane",
       shortName: "Çamaşır",
-      badge: `${liveLaundrySlots.filter(s => normalizeDateStr(s.tarih) === selectedLaundryDate && s.durum !== "Tamamlandı" && s.durum !== "İptal").length} Aktif`,
+      badge: `${liveLaundrySlots.filter((s) => s.durum === "Yıkanıyor" || s.durum === "Sırada").length} Aktif`,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4h16v16H4V4zm8 12a4 4 0 100-8 4 4 0 000 8zm-5-9h.01M10 7h.01" />
@@ -5995,10 +5995,10 @@ export default function Home() {
                         <div className="mt-2 sm:mt-2.5">
                           <div className="flex items-baseline gap-1">
                             <span className="text-lg sm:text-2xl font-black text-[#0F172A]">
-                              {liveLaundrySlots.filter((s) => normalizeDateStr(s.tarih) === selectedLaundryDate && s.durum === "Yıkanıyor").length}
+                              {liveLaundrySlots.filter((s) => s.durum === "Yıkanıyor").length}
                             </span>
                             <span className="text-[11px] sm:text-xs text-[#64748B]">
-                              Çalışıyor • {liveLaundrySlots.filter((s) => normalizeDateStr(s.tarih) === selectedLaundryDate && s.durum === "Sırada").length} Sırada
+                              Çalışıyor • {liveLaundrySlots.filter((s) => s.durum === "Sırada").length} Sırada
                             </span>
                           </div>
                         </div>
@@ -6674,12 +6674,25 @@ export default function Home() {
                     setSelectedLaundryDate(nowStr);
                   };
 
+                  const matchesLaundryMachine = (slotMachine: string, m: LaundryMachine) => {
+                    const cleanId = cleanMachineName(m.id);
+                    const cleanName = cleanMachineName(m.name || m.id);
+                    const slotClean = cleanMachineName(slotMachine);
+                    return (
+                      slotClean === cleanName ||
+                      slotClean === cleanId ||
+                      slotMachine === m.id ||
+                      slotMachine === m.name
+                    );
+                  };
+
                   const daySlots = liveLaundrySlots.filter((s) => normalizeDateStr(s.tarih) === selectedLaundryDate);
                   const filteredSlots = daySlots.filter((s) => {
                     if (laundryMachineFilter === "all") return true;
-                    if (laundryMachineFilter === "yikama") return s.makineNo.includes("Makine") || laundryMachines.find(m => m.id === s.makineNo)?.tur === "yikama";
-                    if (laundryMachineFilter === "kurutma") return s.makineNo.includes("Kurutma") || laundryMachines.find(m => m.id === s.makineNo)?.tur === "kurutma";
-                    return s.makineNo === laundryMachineFilter;
+                    const matchedMach = laundryMachines.find((m) => matchesLaundryMachine(s.makineNo, m));
+                    if (laundryMachineFilter === "yikama") return matchedMach?.tur === "yikama" || s.makineNo.includes("Makine");
+                    if (laundryMachineFilter === "kurutma") return matchedMach?.tur === "kurutma" || s.makineNo.includes("Kurutma");
+                    return cleanMachineName(s.makineNo) === cleanMachineName(laundryMachineFilter) || s.makineNo === laundryMachineFilter;
                   });
 
                   const activeWashingCount = liveLaundrySlots.filter(s => normalizeDateStr(s.tarih) === selectedLaundryDate && s.durum === "Yıkanıyor").length;
@@ -6753,7 +6766,7 @@ export default function Home() {
                   const waitingQueueList = currentDisplayedQueue.filter((s) => s.durum === "Sırada");
 
                   const freeMachinesList = laundryMachines.filter(
-                    (m) => !liveLaundrySlots.some((s) => s.makineNo === m.id && s.durum === "Yıkanıyor")
+                    (m) => !liveLaundrySlots.some((s) => matchesLaundryMachine(s.makineNo, m) && s.durum === "Yıkanıyor")
                   );
 
                   return (
@@ -6842,14 +6855,14 @@ export default function Home() {
                                       <button
                                         type="button"
                                         onClick={() => handleUpdateLaundryStatus(slot.id, "Tamamlandı")}
-                                        className="flex-1 py-2 px-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-xs rounded-lg transition-colors cursor-pointer text-center min-h-[36px]"
+                                        className="flex-1 inline-flex items-center justify-center py-2 px-3 bg-[#0284C7] hover:bg-[#0369A1] border border-[#0369A1] text-white font-bold text-xs leading-none rounded-lg transition-all cursor-pointer active:scale-95 min-h-[36px]"
                                       >
                                         Yıkamayı Bitir
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => handleDeleteLaundry(slot.id)}
-                                        className="px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 font-bold text-xs rounded-lg transition-colors cursor-pointer shrink-0 min-h-[36px]"
+                                        className="inline-flex items-center justify-center px-3.5 py-2 bg-white hover:bg-rose-50 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 hover:border-rose-300 font-bold text-xs leading-none rounded-lg transition-all cursor-pointer active:scale-95 shrink-0 min-h-[36px]"
                                         title="Randevuyu Sil / İptal Et"
                                       >
                                         Sil
@@ -6937,7 +6950,7 @@ export default function Home() {
                               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                                 {freeMachinesList.map((m) => {
                                   const nextQueueSlot = liveLaundrySlots.find(
-                                    (s) => s.makineNo === m.id && s.durum === "Sırada"
+                                    (s) => matchesLaundryMachine(s.makineNo, m) && s.durum === "Sırada"
                                   );
 
                                   return (
@@ -7296,12 +7309,12 @@ export default function Home() {
                                                     <span className="font-bold text-[#64748B]">Saat Aralığı:</span> {booking.saatAraligi}
                                                   </div>
 
-                                                  <div className="flex items-center gap-1.5">
+                                                  <div className="flex items-center gap-2">
                                                     {booking.durum === "Sırada" && (
                                                       <button
                                                         type="button"
                                                         onClick={() => handleUpdateLaundryStatus(booking.id, "Yıkanıyor")}
-                                                        className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer transition-all active:scale-95 shadow-xs"
+                                                        className="inline-flex items-center justify-center px-3.5 py-2 min-h-[36px] rounded-lg bg-emerald-600 hover:bg-emerald-700 border border-emerald-700 text-white font-bold text-xs leading-none cursor-pointer transition-all active:scale-95 shadow-xs"
                                                       >
                                                         Başlat
                                                       </button>
@@ -7311,7 +7324,7 @@ export default function Home() {
                                                       <button
                                                         type="button"
                                                         onClick={() => handleUpdateLaundryStatus(booking.id, "Tamamlandı")}
-                                                        className="px-2.5 py-1 rounded-xl bg-[#0369A1] hover:bg-[#0284C7] text-white font-bold text-[11px] cursor-pointer transition-all active:scale-95 shadow-xs"
+                                                        className="inline-flex items-center justify-center px-3.5 py-2 min-h-[36px] rounded-lg bg-[#0284C7] hover:bg-[#0369A1] border border-[#0369A1] text-white font-bold text-xs leading-none cursor-pointer transition-all active:scale-95 shadow-xs"
                                                       >
                                                         Bitir
                                                       </button>
@@ -7320,7 +7333,7 @@ export default function Home() {
                                                     <button
                                                       type="button"
                                                       onClick={() => handleDeleteLaundry(booking.id)}
-                                                      className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-[11px] cursor-pointer transition-all min-h-[34px]"
+                                                      className="inline-flex items-center justify-center px-3.5 py-2 min-h-[36px] rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 hover:border-rose-300 font-bold text-xs leading-none cursor-pointer transition-all active:scale-95 shadow-2xs"
                                                       title="Sırayı Sil / İptal Et"
                                                     >
                                                       Sil
