@@ -88,6 +88,8 @@ interface DbYurtRow {
   gecici_sifre_son_kullanma?: string | null;
   camasirhane_gunluk_limit?: number | null;
   camasirhane_yurt_gunluk_limit?: number | null;
+  yemek_katilim_aktif?: boolean | null;
+  yemek_degerlendirme_aktif?: boolean | null;
 }
 
 interface DbStudentRow {
@@ -1086,20 +1088,34 @@ export default function Home() {
       const curYurtObj = currentYurtList.find((y) => y.id === curYurtId) || currentYurtList[0];
 
       if (curYurtObj) {
-        setYurtSettings((prev) => ({
-          ...prev,
-          ad: curYurtObj.ad || prev.ad,
-          yetkiliAd: curYurtObj.yetkiliAd || prev.yetkiliAd,
-          kapasite: curYurtObj.kapasite || prev.kapasite,
-          sehir: curYurtObj.sehir || prev.sehir,
-          ilce: curYurtObj.ilce || prev.ilce,
-          adres: curYurtObj.adres || prev.adres,
-          adminEposta: rawCurYurt.yetkili_eposta || prev.adminEposta,
-          adminKullaniciAdi: rawCurYurt.admin_kullanici_adi || rawCurYurt.yetkili_eposta || prev.adminKullaniciAdi,
-          adminSifre: rawCurYurt.admin_sifre || prev.adminSifre,
-          camasirhaneGunlukLimit: rawCurYurt.camasirhane_gunluk_limit ?? prev.camasirhaneGunlukLimit,
-          camasirhaneYurtGunlukLimit: rawCurYurt.camasirhane_yurt_gunluk_limit ?? prev.camasirhaneYurtGunlukLimit,
-        }));
+        setYurtSettings((prev) => {
+          const syncedSettings = {
+            ...prev,
+            ad: curYurtObj.ad || prev.ad,
+            yetkiliAd: curYurtObj.yetkiliAd || prev.yetkiliAd,
+            kapasite: curYurtObj.kapasite || prev.kapasite,
+            sehir: curYurtObj.sehir || prev.sehir,
+            ilce: curYurtObj.ilce || prev.ilce,
+            adres: curYurtObj.adres || prev.adres,
+            adminEposta: rawCurYurt.yetkili_eposta || prev.adminEposta,
+            adminKullaniciAdi: rawCurYurt.admin_kullanici_adi || rawCurYurt.yetkili_eposta || prev.adminKullaniciAdi,
+            adminSifre: rawCurYurt.admin_sifre || prev.adminSifre,
+            camasirhaneGunlukLimit: rawCurYurt.camasirhane_gunluk_limit ?? prev.camasirhaneGunlukLimit,
+            camasirhaneYurtGunlukLimit: rawCurYurt.camasirhane_yurt_gunluk_limit ?? prev.camasirhaneYurtGunlukLimit,
+            yemekKatilimAktif: rawCurYurt.yemek_katilim_aktif ?? true,
+            yemekDegerlendirmeAktif: rawCurYurt.yemek_degerlendirme_aktif ?? true,
+          };
+          if (typeof window !== "undefined") {
+            try {
+              const serialized = JSON.stringify(syncedSettings);
+              localStorage.setItem("yurtify_settings", serialized);
+              if (curYurtId) {
+                localStorage.setItem(`yurtify_${curYurtId}_settings`, serialized);
+              }
+            } catch { }
+          }
+          return syncedSettings;
+        });
         if (rawCurYurt.camasirhane_gunluk_limit !== undefined && rawCurYurt.camasirhane_gunluk_limit !== null) {
           setDailyLaundryLimit(Number(rawCurYurt.camasirhane_gunluk_limit));
         }
@@ -4263,20 +4279,46 @@ export default function Home() {
     showToast(`Yemek saati tarifesi seçildi: ${tipLabels[tip]}`);
   };
 
-  const handleToggleYemekSetting = (key: "yemekKatilimAktif" | "yemekDegerlendirmeAktif") => {
-    const nextVal = yurtSettings[key] === false ? true : false;
+  const handleToggleYemekSetting = async (key: "yemekKatilimAktif" | "yemekDegerlendirmeAktif") => {
+    const prevVal = yurtSettings[key] !== false;
+    const nextVal = !prevVal;
     const updated = {
       ...yurtSettings,
       [key]: nextVal,
     };
+    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
     setYurtSettings(updated);
     if (typeof window !== "undefined") {
       localStorage.setItem("yurtify_settings", JSON.stringify(updated));
-      const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
       if (targetYurtId) {
         localStorage.setItem(`yurtify_${targetYurtId}_settings`, JSON.stringify(updated));
       }
     }
+
+    const dbColumn = key === "yemekKatilimAktif" ? "yemek_katilim_aktif" : "yemek_degerlendirme_aktif";
+    if (targetYurtId) {
+      try {
+        const { error } = await supabase
+          .from("yurtlar")
+          .update({ [dbColumn]: nextVal })
+          .eq("id", targetYurtId);
+
+        if (error) {
+          console.warn("Yemek ayarı Supabase güncelleme hatası:", error.message);
+          const reverted = { ...updated, [key]: prevVal };
+          setYurtSettings(reverted);
+          if (typeof window !== "undefined") {
+            localStorage.setItem("yurtify_settings", JSON.stringify(reverted));
+            localStorage.setItem(`yurtify_${targetYurtId}_settings`, JSON.stringify(reverted));
+          }
+          showToast(`Ayar kaydedilemedi: ${error.message}`);
+          return;
+        }
+      } catch (err) {
+        console.warn("Yemek ayarı Supabase hatası:", err);
+      }
+    }
+
     const label = key === "yemekKatilimAktif" ? "Katılım bildirimi" : "Yemek değerlendirme sistemi";
     const statusLabel = nextVal ? "açıldı" : "kapatıldı";
     showToast(`${label} ${statusLabel}.`);
@@ -6540,23 +6582,7 @@ export default function Home() {
                     {/* Geçmiş Yemek Menüleri Panosu */}
                     <PastMenusPanel
                       yurtId={currentUser?.selectedYurtId || yurtlar[0]?.id}
-                      onApplyToToday={(pastMenu) => {
-                        const hasKahvalti = Boolean(pastMenu.kahvalti.trim());
-                        const hasAksam = Boolean(pastMenu.aksam.trim());
-                        setDailyMenu((prev) => ({
-                          ...prev,
-                          gorunumModu: hasKahvalti && hasAksam ? "birlikte" : "tek",
-                          aktifOgun: hasKahvalti && !hasAksam ? "kahvalti" : !hasKahvalti && hasAksam ? "aksam" : prev.aktifOgun,
-                          kahvalti: pastMenu.kahvalti,
-                          aksam: pastMenu.aksam,
-                        }));
-                        if (typeof window !== "undefined") {
-                          window.scrollTo({ top: 0, behavior: "smooth" });
-                        }
-                        showToast(
-                          `${formatTurkishDate(pastMenu.tarih)} menüsü bugünkü forma aktarıldı. Düzenleyip yayınlayabilirsiniz.`
-                        );
-                      }}
+                      onStatusToast={showToast}
                     />
                   </div>
                 )}
