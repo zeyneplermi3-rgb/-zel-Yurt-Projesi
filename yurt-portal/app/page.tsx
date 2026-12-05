@@ -552,7 +552,7 @@ export default function Home() {
   const [isAddRoomModalOpen, setIsAddRoomModalOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [newRoom, setNewRoom] = useState({
-    odaNo: "",
+    odaNo: "101",
     blok: "A Blok",
     kat: 1,
     kapasite: 3,
@@ -592,10 +592,10 @@ export default function Home() {
   const [isAddLaundryModalOpen, setIsAddLaundryModalOpen] = useState(false);
   const [newLaundry, setNewLaundry] = useState({
     ogrenciAd: "",
-    odaNo: "101",
+    odaNo: "",
     makineNo: "Makine 1 (A-1)",
     tarih: "",
-    saatAraligi: "09:00 - 10:30",
+    saatAraligi: "",
     program: "Renkli & Karışık" as "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma",
     durum: "Sırada" as "Yıkanıyor" | "Sırada" | "Tamamlandı",
     not: "",
@@ -3070,17 +3070,32 @@ export default function Home() {
       return;
     }
 
-    const isConflict = laundrySlots.some(
-      (s) =>
-        s.tarih === newLaundry.tarih &&
-        s.saatAraligi === newLaundry.saatAraligi &&
-        cleanMachineName(s.makineNo) === cleanMachineName(newLaundry.makineNo) &&
-        s.durum !== "İptal" &&
-        s.durum !== "Tamamlandı"
-    );
+    const startTimeOnly = newLaundry.saatAraligi.includes("-")
+      ? newLaundry.saatAraligi.split("-")[0].trim()
+      : newLaundry.saatAraligi.trim();
+
+    if (!/^([01]?\d|2[0-3])[:.]([0-5]\d)$/.test(startTimeOnly)) {
+      showToast("Lütfen geçerli bir başlangıç saati giriniz (Örn: 09:00).");
+      return;
+    }
+
+    const { formattedRange, startMinutes: newStart, endMinutes: newEnd } = parseSlotMinutes(startTimeOnly);
+
+    const isConflict = laundrySlots.some((s) => {
+      if (
+        normalizeDateStr(s.tarih) !== normalizeDateStr(newLaundry.tarih) ||
+        cleanMachineName(s.makineNo) !== cleanMachineName(newLaundry.makineNo) ||
+        s.durum === "İptal" ||
+        s.durum === "Tamamlandı"
+      ) {
+        return false;
+      }
+      const { startMinutes: existingStart, endMinutes: existingEnd } = parseSlotMinutes(s.saatAraligi);
+      return Math.max(newStart, existingStart) < Math.min(newEnd, existingEnd);
+    });
 
     if (isConflict) {
-      showToast("Hata: Bu makine seçilen saatte doludur. Sıra oluşturulamaz.");
+      showToast("Hata: Bu makine seçilen saat aralığında doludur. Sıra oluşturulamaz.");
       return;
     }
 
@@ -3111,7 +3126,6 @@ export default function Home() {
       }
     }
 
-    const { formattedRange } = parseSlotMinutes(newLaundry.saatAraligi);
     const dynamicStatus = getDynamicSlotStatus({
       tarih: newLaundry.tarih,
       saatAraligi: formattedRange,
@@ -3159,10 +3173,10 @@ export default function Home() {
     showToast(`${createdSlot.ogrenciAd} için çamaşırhane sırası oluşturuldu!`);
     setNewLaundry({
       ogrenciAd: "",
-      odaNo: "101",
+      odaNo: "",
       makineNo: "Makine 1 (A-1)",
       tarih: selectedLaundryDate,
-      saatAraligi: "09:00 - 10:30",
+      saatAraligi: "",
       program: "Renkli & Karışık",
       durum: "Sırada",
       not: "",
@@ -3227,50 +3241,54 @@ export default function Home() {
   };
 
   // Çamaşırhane Randevu İptali ve Yedek Bekleme Sırasındaki İlk Öğrenciyi Asil Randevuya Yükseltme
-  const cancelAndPromoteLaundrySlot = (slotId: string, customYurtId?: string) => {
+  const cancelAndPromoteLaundrySlot = async (slotId: string, customYurtId?: string) => {
     const initialYurtId = customYurtId || currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-    const currentSlots = readLaundrySlotsFromStorage(initialYurtId, laundrySlots, slotId);
+    const baseSlots = laundrySlots.some((s) => s.id === slotId)
+      ? laundrySlots
+      : readLaundrySlotsFromStorage(initialYurtId, laundrySlots, slotId);
 
-    const cancelledSlot = currentSlots.find((s) => s.id === slotId);
-    if (!cancelledSlot) return;
-
-    const remainingSlots = currentSlots.filter((s) => s.id !== slotId);
-    const resolvedYurtId = customYurtId || cancelledSlot.yurtId || currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+    const cancelledSlot = baseSlots.find((s) => s.id === slotId);
+    const remainingSlots = baseSlots.filter((s) => s.id !== slotId);
+    const resolvedYurtId = customYurtId || cancelledSlot?.yurtId || initialYurtId;
 
     // İptal edilen randevu asil randevu muydu?
-    const isCancelledAsil = !cancelledSlot.not || !cancelledSlot.not.includes("Yedek");
+    const isCancelledAsil = cancelledSlot ? (!cancelledSlot.not || !cancelledSlot.not.includes("Yedek")) : false;
 
     // Aynı makine, aynı tarih ve aynı saat dilimindeki diğer bekleme sırası randevularını bul
-    const sameSlotWaitlist = remainingSlots
-      .filter((s) =>
-        cleanMachineName(s.makineNo) === cleanMachineName(cancelledSlot.makineNo) &&
-        normalizeDateStr(s.tarih) === normalizeDateStr(cancelledSlot.tarih) &&
-        s.saatAraligi === cancelledSlot.saatAraligi &&
-        s.durum !== "İptal" &&
-        s.durum !== "Tamamlandı"
-      )
-      .sort((a, b) => {
-        const numA = parseInt(a.not?.match(/#(\d+)/)?.[1] || "999");
-        const numB = parseInt(b.not?.match(/#(\d+)/)?.[1] || "999");
-        return numA - numB;
-      });
+    const sameSlotWaitlist = cancelledSlot
+      ? remainingSlots
+          .filter((s) =>
+            cleanMachineName(s.makineNo) === cleanMachineName(cancelledSlot.makineNo) &&
+            normalizeDateStr(s.tarih) === normalizeDateStr(cancelledSlot.tarih) &&
+            s.saatAraligi === cancelledSlot.saatAraligi &&
+            s.durum !== "İptal" &&
+            s.durum !== "Tamamlandı"
+          )
+          .sort((a, b) => {
+            const numA = parseInt(a.not?.match(/#(\d+)/)?.[1] || "999");
+            const numB = parseInt(b.not?.match(/#(\d+)/)?.[1] || "999");
+            return numA - numB;
+          })
+      : [];
 
     let updatedSlots = remainingSlots;
+    let promotedSlot: LaundrySlot | null = null;
+    let promotedDynamicStatus: LaundrySlot["durum"] = "Sırada";
 
-    if (isCancelledAsil && sameSlotWaitlist.length > 0) {
+    if (cancelledSlot && isCancelledAsil && sameSlotWaitlist.length > 0) {
       // 1. Sıradaki bekleyen öğrenciyi asil randevuya yükselt!
-      const promotedSlot = sameSlotWaitlist[0];
-      const dynamicStatus = getDynamicSlotStatus({
+      promotedSlot = sameSlotWaitlist[0];
+      promotedDynamicStatus = getDynamicSlotStatus({
         tarih: promotedSlot.tarih,
         saatAraligi: promotedSlot.saatAraligi,
         durum: "Sırada",
       });
 
       updatedSlots = updatedSlots.map((s) => {
-        if (s.id === promotedSlot.id) {
+        if (s.id === promotedSlot!.id) {
           return {
             ...s,
-            durum: dynamicStatus,
+            durum: promotedDynamicStatus,
             not: "Asil Randevuya Yükseltildi (Yedekten Onaylandı)",
           };
         }
@@ -3289,29 +3307,54 @@ export default function Home() {
         }
         return s;
       });
+    }
 
+    // İstemci durumunu ve yerel depoyu hemen güncelle
+    setLaundrySlots(updatedSlots);
+    writeLaundrySlotsToStorage(resolvedYurtId, updatedSlots);
+
+    // Önce Supabase'den randevuyu sil (Realtime'ın silinen kaydı geri getirmemesi için bekle)
+    try {
+      const { error: deleteError } = await supabase
+        .from("camasirhane_randevular")
+        .delete()
+        .eq("id", slotId);
+
+      if (deleteError) {
+        console.warn("Çamaşır silme hatası:", deleteError.message);
+        showToast(`Randevu silinemedi: ${deleteError.message}`);
+        void fetchDbData(resolvedYurtId);
+        return;
+      }
+    } catch (err) {
+      console.warn("Çamaşır silme hatası:", err);
+      showToast("Randevu silinirken bağlantı hatası oluştu.");
+      void fetchDbData(resolvedYurtId);
+      return;
+    }
+
+    if (promotedSlot) {
       try {
-        supabase
+        const { error: promoteErr } = await supabase
           .from("camasirhane_randevular")
           .update({
-            durum: dynamicStatus,
+            durum: promotedDynamicStatus,
             not_bilgisi: "Asil Randevuya Yükseltildi (Yedekten Onaylandı)",
           })
-          .eq("id", promotedSlot.id)
-          .then(({ error }) => {
-            if (error) console.warn("Supabase asil yükseltme uyarısı:", error.message);
-          });
+          .eq("id", promotedSlot.id);
+        if (promoteErr) console.warn("Supabase asil yükseltme uyarısı:", promoteErr.message);
 
-        sameSlotWaitlist.slice(1).forEach((otherWait, idx) => {
-          const newNum = idx + 1;
-          supabase
-            .from("camasirhane_randevular")
-            .update({
-              not_bilgisi: `Yedek Sıra (#${newNum})`,
-            })
-            .eq("id", otherWait.id)
-            .then(() => {});
-        });
+        await Promise.all(
+          sameSlotWaitlist.slice(1).map((otherWait, idx) => {
+            const newNum = idx + 1;
+            return supabase
+              .from("camasirhane_randevular")
+              .update({
+                not_bilgisi: `Yedek Sıra (#${newNum})`,
+              })
+              .eq("id", otherWait.id);
+          })
+        );
       } catch (err) {
         console.warn("Supabase waitlist güncelleme hatası:", err);
       }
@@ -3328,32 +3371,22 @@ export default function Home() {
         tag: `laundry-promoted-${promotedSlot.id}`,
       });
     } else {
-      showToast("Çamaşır sırası silindi.");
+      showToast("Çamaşır randevusu silindi.");
     }
-
-    try {
-      supabase.from("camasirhane_randevular").delete().eq("id", slotId).then(({ error }) => {
-        if (error) console.warn("Çamaşır silme hatası:", error.message);
-      });
-    } catch (err) {
-      console.warn("Çamaşır silme hatası:", err);
-    }
-
-    setLaundrySlots(updatedSlots);
-    writeLaundrySlotsToStorage(resolvedYurtId, updatedSlots);
   };
 
   const handleDeleteLaundry = (id: string) => {
-    cancelAndPromoteLaundrySlot(id);
+    void cancelAndPromoteLaundrySlot(id);
   };
 
   const openQuickAddLaundry = (machine: string, timeSlot: string, date: string) => {
+    const startOnly = timeSlot.includes("-") ? timeSlot.split("-")[0].trim() : timeSlot.trim();
     setNewLaundry({
       ogrenciAd: "",
-      odaNo: "101",
-      makineNo: machine,
+      odaNo: "",
+      makineNo: cleanMachineName(machine),
       tarih: date,
-      saatAraligi: timeSlot,
+      saatAraligi: startOnly,
       program: machine.includes("Kurutma") ? "Kurutma & Havalandırma" : "Renkli & Karışık",
       durum: "Sırada",
       not: "",
@@ -6520,15 +6553,18 @@ export default function Home() {
                 {/* ======================================================== */}
                 {managerTab === "camasirhane" && (() => {
                   const timeSlots = [
-                    "08:00 - 09:30",
-                    "09:30 - 11:00",
-                    "11:00 - 12:30",
-                    "13:00 - 14:30",
-                    "14:30 - 16:00",
-                    "16:00 - 17:30",
-                    "17:30 - 19:00",
-                    "19:00 - 20:30",
-                    "20:30 - 22:00",
+                    "08:00 - 09:10",
+                    "09:10 - 10:20",
+                    "10:20 - 11:30",
+                    "11:30 - 12:40",
+                    "12:40 - 13:50",
+                    "13:50 - 15:00",
+                    "15:00 - 16:10",
+                    "16:10 - 17:20",
+                    "17:20 - 18:30",
+                    "18:30 - 19:40",
+                    "19:40 - 20:50",
+                    "20:50 - 22:00",
                   ];
 
                   // Türkçe Tarih Formatlayıcı
@@ -6741,7 +6777,12 @@ export default function Home() {
                             <button
                               type="button"
                               onClick={() => {
-                                setNewLaundry((p) => ({ ...p, tarih: selectedLaundryDate, makineNo: laundryMachines[0]?.id || "Makine 1 (A-1)" }));
+                                setNewLaundry((p) => ({
+                                  ...p,
+                                  tarih: selectedLaundryDate,
+                                  makineNo: cleanMachineName(laundryMachines[0]?.name || laundryMachines[0]?.id || "Makine 1"),
+                                  saatAraligi: "",
+                                }));
                                 setIsAddLaundryModalOpen(true);
                               }}
                               className="px-3.5 py-1 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer whitespace-nowrap active:scale-95 border border-[#0369A1] min-h-[36px]"
@@ -6797,13 +6838,23 @@ export default function Home() {
                                       </span>
                                     </div>
 
-                                    <button
-                                      type="button"
-                                      onClick={() => handleUpdateLaundryStatus(slot.id, "Tamamlandı")}
-                                      className="w-full py-1.5 px-2 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-xs rounded-lg transition-colors cursor-pointer text-center"
-                                    >
-                                      Yıkamayı Bitir
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleUpdateLaundryStatus(slot.id, "Tamamlandı")}
+                                        className="flex-1 py-2 px-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-xs rounded-lg transition-colors cursor-pointer text-center min-h-[36px]"
+                                      >
+                                        Yıkamayı Bitir
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteLaundry(slot.id)}
+                                        className="px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 font-bold text-xs rounded-lg transition-colors cursor-pointer shrink-0 min-h-[36px]"
+                                        title="Randevuyu Sil / İptal Et"
+                                      >
+                                        Sil
+                                      </button>
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -6839,20 +6890,24 @@ export default function Home() {
                                       <span className="w-5 h-5 rounded-md bg-[#0284C7] text-white text-[10px] font-black flex items-center justify-center shrink-0">
                                         #{idx + 1}
                                       </span>
-                                      <span className="font-bold text-xs text-[#0F172A] dark:text-[#F1F5F9] truncate">
-                                        {slot.ogrenciAd}
-                                      </span>
+                                      <div className="min-w-0">
+                                        <span className="font-bold text-xs text-[#0F172A] dark:text-[#F1F5F9] truncate block">
+                                          {slot.ogrenciAd}
+                                        </span>
+                                        <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate block">
+                                          {cleanMachineName(slot.makineNo)} • {slot.saatAraligi}
+                                        </span>
+                                      </div>
                                     </div>
 
                                     <button
                                       type="button"
                                       onClick={() => handleDeleteLaundry(slot.id)}
-                                      className="w-6 h-6 flex items-center justify-center text-[#64748B] dark:text-[#94A3B8] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors cursor-pointer text-xs font-bold shrink-0"
-                                      title="Sirayi Sil"
+                                      className="px-2.5 py-1.5 min-h-[36px] flex items-center justify-center text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800/60 rounded-lg transition-colors cursor-pointer text-[11px] font-bold shrink-0"
+                                      title="Sırayı Sil"
+                                      aria-label="Sırayı Sil"
                                     >
-                                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                      </svg>
+                                      Sil
                                     </button>
                                   </div>
                                 ))}
@@ -6910,7 +6965,12 @@ export default function Home() {
                                       <button
                                         type="button"
                                         onClick={() => {
-                                          setNewLaundry((p) => ({ ...p, tarih: selectedLaundryDate, makineNo: m.id }));
+                                          setNewLaundry((p) => ({
+                                            ...p,
+                                            tarih: selectedLaundryDate,
+                                            makineNo: cleanMachineName(m.name || m.id),
+                                            saatAraligi: "",
+                                          }));
                                           setIsAddLaundryModalOpen(true);
                                         }}
                                         className="px-2.5 py-1.5 bg-[#F1F5F9] dark:bg-[#0F172A] hover:bg-[#0284C7] hover:text-white dark:hover:bg-[#0284C7] dark:hover:text-white text-[#0284C7] dark:text-sky-300 font-bold text-xs rounded-lg border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer shrink-0"
@@ -7260,7 +7320,7 @@ export default function Home() {
                                                     <button
                                                       type="button"
                                                       onClick={() => handleDeleteLaundry(booking.id)}
-                                                      className="px-2 py-1 rounded-xl hover:bg-[#F1F5F9] text-[#64748B] font-bold text-[11px] cursor-pointer transition-all"
+                                                      className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-[11px] cursor-pointer transition-all min-h-[34px]"
                                                       title="Sırayı Sil / İptal Et"
                                                     >
                                                       Sil
@@ -7276,7 +7336,7 @@ export default function Home() {
                                             onClick={() => {
                                               const matchedTimeSlot =
                                                 timeSlots.find((ts) => ts.startsWith(hourStr.slice(0, 2))) ||
-                                                `${hourStr} - ${parseInt(hourStr.slice(0, 2), 10) + 1}:30`;
+                                                parseSlotMinutes(hourStr).formattedRange;
                                               openQuickAddLaundry(
                                                 laundryMachines[0]?.id || "Makine 1 (A-1)",
                                                 matchedTimeSlot,
@@ -8547,6 +8607,8 @@ export default function Home() {
               <AddLaundryModal
                 isOpen={isAddLaundryModalOpen}
                 laundryMachines={laundryMachines}
+                rooms={rooms}
+                students={students}
                 newLaundry={newLaundry}
                 setNewLaundry={setNewLaundry}
                 onClose={() => setIsAddLaundryModalOpen(false)}

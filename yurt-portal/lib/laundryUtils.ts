@@ -28,17 +28,22 @@ export function normalizeDateStr(dateStr?: string): string {
   return clean;
 }
 
+export const DEFAULT_LAUNDRY_DURATION_MINUTES = 70;
+
 /**
- * Saat bilgisini (örn: "18:28", "18.28", "18:28 - 19:58") başlangıç ve bitiş dakikalarına ayrıştırır.
- * Tek saat girilmişse varsayılan yıkama süresi 90 dakikadır.
+ * Saat bilgisini (örn: "18:28", "18.28", "18:28 - 19:38") başlangıç ve bitiş dakikalarına ayrıştırır.
+ * Tek saat girilmişse varsayılan yıkama süresi 70 dakikadır (1 saat 10 dakika).
  */
-export function parseSlotMinutes(saatAraligi?: string, defaultDurationMinutes: number = 90): {
+export function parseSlotMinutes(
+  saatAraligi?: string,
+  defaultDurationMinutes: number = DEFAULT_LAUNDRY_DURATION_MINUTES
+): {
   startMinutes: number;
   endMinutes: number;
   formattedRange: string;
 } {
   if (!saatAraligi || !saatAraligi.trim()) {
-    return { startMinutes: 0, endMinutes: defaultDurationMinutes, formattedRange: "09:00 - 10:30" };
+    return { startMinutes: 0, endMinutes: defaultDurationMinutes, formattedRange: "09:00 - 10:10" };
   }
 
   // "18:28", "18.28", "18:28 - 19:58" gibi tüm formatları yakala

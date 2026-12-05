@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { LaundryMachine } from "../../types";
-import { cleanMachineName } from "../../lib/laundryUtils";
+import { LaundryMachine, Room, Student } from "../../types";
+import { cleanMachineName, DEFAULT_LAUNDRY_DURATION_MINUTES, parseSlotMinutes } from "../../lib/laundryUtils";
 
 interface AddLaundryModalProps {
   isOpen: boolean;
   laundryMachines: LaundryMachine[];
+  rooms?: Room[];
+  students?: Student[];
   newLaundry: {
     ogrenciAd: string;
     odaNo: string;
@@ -36,12 +38,39 @@ interface AddLaundryModalProps {
 export function AddLaundryModal({
   isOpen,
   laundryMachines,
+  rooms = [],
+  students = [],
   newLaundry,
   setNewLaundry,
   onClose,
   onSubmit,
 }: AddLaundryModalProps) {
   if (!isOpen) return null;
+
+  const roomMap = new Map<string, string>();
+  rooms.forEach((r) => {
+    const num = (r.odaNo || "").trim();
+    if (!num) return;
+    roomMap.set(num, r.blok ? `${num} (${r.blok})` : num);
+  });
+  students.forEach((s) => {
+    const num = (s.odaNo || "").trim();
+    if (num && !roomMap.has(num)) {
+      roomMap.set(num, num);
+    }
+  });
+  if (newLaundry.odaNo.trim() && !roomMap.has(newLaundry.odaNo.trim())) {
+    roomMap.set(newLaundry.odaNo.trim(), newLaundry.odaNo.trim());
+  }
+  const roomOptions = Array.from(roomMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b, "tr", { numeric: true }))
+    .map(([value, label]) => ({ value, label }));
+
+  const startTimeValue = newLaundry.saatAraligi.includes("-")
+    ? newLaundry.saatAraligi.split("-")[0].trim()
+    : newLaundry.saatAraligi;
+  const isStartTimeValid = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/.test(startTimeValue.trim());
+  const computedTimeRange = isStartTimeValid ? parseSlotMinutes(startTimeValue.trim()).formattedRange : "";
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -69,24 +98,38 @@ export function AddLaundryModal({
             <input
               type="text"
               required
-              placeholder="Örn: Zeynep Lermi"
               value={newLaundry.ogrenciAd}
               onChange={(e) => setNewLaundry({ ...newLaundry, ogrenciAd: e.target.value })}
-              className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all"
+              className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all min-h-[44px]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="min-w-0">
               <label className="text-[#64748B] font-semibold block mb-1">Oda Numarası *</label>
-              <input
-                type="text"
-                required
-                placeholder="Örn: 305"
-                value={newLaundry.odaNo}
-                onChange={(e) => setNewLaundry({ ...newLaundry, odaNo: e.target.value })}
-                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all"
-              />
+              {roomOptions.length > 0 ? (
+                <select
+                  required
+                  value={newLaundry.odaNo}
+                  onChange={(e) => setNewLaundry({ ...newLaundry, odaNo: e.target.value })}
+                  className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all min-h-[44px]"
+                >
+                  <option value="">Oda seçiniz</option>
+                  {roomOptions.map((room) => (
+                    <option key={room.value} value={room.value}>
+                      {room.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  required
+                  value={newLaundry.odaNo}
+                  onChange={(e) => setNewLaundry({ ...newLaundry, odaNo: e.target.value })}
+                  className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all min-h-[44px]"
+                />
+              )}
             </div>
 
             <div className="min-w-0">
@@ -121,25 +164,24 @@ export function AddLaundryModal({
             </div>
 
             <div className="min-w-0">
-              <label className="text-[#64748B] font-semibold block mb-1">Saat Dilimi *</label>
+              <label className="text-[#64748B] font-semibold block mb-1">Başlangıç Saati *</label>
               <input
                 type="text"
                 required
-                placeholder="Örn: 09:00 - 10:30"
-                list="laundry-time-slots"
-                value={newLaundry.saatAraligi}
-                onChange={(e) => setNewLaundry({ ...newLaundry, saatAraligi: e.target.value })}
-                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all"
+                placeholder="Örn: 09:00"
+                maxLength={5}
+                value={startTimeValue}
+                onChange={(e) => {
+                  const val = e.target.value.replace(".", ":");
+                  setNewLaundry({ ...newLaundry, saatAraligi: val });
+                }}
+                className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all min-h-[44px]"
               />
-              <datalist id="laundry-time-slots">
-                <option value="09:00 - 10:30" />
-                <option value="10:30 - 12:00" />
-                <option value="13:00 - 14:30" />
-                <option value="15:00 - 16:30" />
-                <option value="17:00 - 18:30" />
-                <option value="19:00 - 20:30" />
-                <option value="20:30 - 22:00" />
-              </datalist>
+              {computedTimeRange && (
+                <p className="mt-1 text-[11px] font-semibold text-[#0284C7]">
+                  Aralık: {computedTimeRange} ({DEFAULT_LAUNDRY_DURATION_MINUTES} dk)
+                </p>
+              )}
             </div>
           </div>
 
