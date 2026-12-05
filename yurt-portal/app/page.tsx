@@ -56,6 +56,7 @@ import { trackGAEvent, trackGAPageView, recordUserActivity } from "../lib/analyt
 import GoogleAnalyticsLivePanel from "../components/GoogleAnalyticsLivePanel";
 import SuperAdminAnalyticsView from "../components/superadmin/SuperAdminAnalyticsView";
 import NotificationPermissionCard from "../components/NotificationPermissionCard";
+import PastMenusPanel from "../components/manager/PastMenusPanel";
 import { subscribeForegroundMessages } from "../lib/firebaseClient";
 import {
   deactivateCurrentPushToken,
@@ -6535,6 +6536,28 @@ export default function Home() {
                       })()}
                     </div>
                     )}
+
+                    {/* Geçmiş Yemek Menüleri Panosu */}
+                    <PastMenusPanel
+                      yurtId={currentUser?.selectedYurtId || yurtlar[0]?.id}
+                      onApplyToToday={(pastMenu) => {
+                        const hasKahvalti = Boolean(pastMenu.kahvalti.trim());
+                        const hasAksam = Boolean(pastMenu.aksam.trim());
+                        setDailyMenu((prev) => ({
+                          ...prev,
+                          gorunumModu: hasKahvalti && hasAksam ? "birlikte" : "tek",
+                          aktifOgun: hasKahvalti && !hasAksam ? "kahvalti" : !hasKahvalti && hasAksam ? "aksam" : prev.aktifOgun,
+                          kahvalti: pastMenu.kahvalti,
+                          aksam: pastMenu.aksam,
+                        }));
+                        if (typeof window !== "undefined") {
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }
+                        showToast(
+                          `${formatTurkishDate(pastMenu.tarih)} menüsü bugünkü forma aktarıldı. Düzenleyip yayınlayabilirsiniz.`
+                        );
+                      }}
+                    />
                   </div>
                 )}
 
