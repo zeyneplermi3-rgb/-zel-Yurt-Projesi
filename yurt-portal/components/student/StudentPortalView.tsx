@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { getTodayDateKey } from "../../lib/menuUtils";
-import { cleanMachineName, getDynamicSlotStatus, parseSlotMinutes, normalizeDateStr } from "../../lib/laundryUtils";
+import { cleanMachineName, getDynamicSlotStatus, parseSlotMinutes, normalizeDateStr, resolveMachineName } from "../../lib/laundryUtils";
 import NotificationPermissionCard from "../NotificationPermissionCard";
 import {
   Announcement,
@@ -219,7 +219,13 @@ export default function StudentPortalView({
   }, [selectedLaundryDate, laundrySlots, selectedMachine, laundryMachines]);
 
   useEffect(() => {
-    if (laundryMachines.length > 0 && (!selectedMachine || selectedMachine.includes("-1793"))) {
+    if (
+      laundryMachines.length > 0 &&
+      (!selectedMachine ||
+        selectedMachine.includes("-1793") ||
+        selectedMachine.startsWith("mach_") ||
+        !laundryMachines.some((m) => cleanMachineName(m.name || m.id) === selectedMachine))
+    ) {
       let cancelled = false;
       queueMicrotask(() => {
         if (!cancelled) {
@@ -529,7 +535,6 @@ export default function StudentPortalView({
         makineNo: cleanMachineName(selectedMachine),
         tarih: selectedLaundryDate,
         saatAraligi: formattedRange,
-        program: selectedMachine.includes("Kurutma") ? "Kurutma & Havalandırma" : "Renkli & Karışık",
         durum: "Sırada",
         not: `Yedek Sıra (#${queuePosition})`,
       };
@@ -556,7 +561,6 @@ export default function StudentPortalView({
       makineNo: cleanMachineName(selectedMachine),
       tarih: selectedLaundryDate,
       saatAraligi: formattedRange,
-      program: selectedMachine.includes("Kurutma") ? "Kurutma & Havalandırma" : "Renkli & Karışık",
       durum: dynamicStatus,
       not: "Asil Randevu",
     };
@@ -1328,7 +1332,7 @@ export default function StudentPortalView({
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-bold text-xs sm:text-sm text-[#0F172A] dark:text-[#F1F5F9]">
-                                {cleanMachineName(slot.makineNo)}
+                                {resolveMachineName(slot.makineNo, laundryMachines)}
                               </span>
 
                               {isWaitlist ? (
@@ -1416,7 +1420,7 @@ export default function StudentPortalView({
                         Randevuyu İptal Et
                       </h4>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {cleanMachineName(cancelConfirmSlot.makineNo)} • {cancelConfirmSlot.saatAraligi}
+                        {resolveMachineName(cancelConfirmSlot.makineNo, laundryMachines)} • {cancelConfirmSlot.saatAraligi}
                       </p>
                     </div>
                   </div>

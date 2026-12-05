@@ -30,6 +30,7 @@ import {
   parseSlotMinutes,
   normalizeDateStr,
   cleanMachineName,
+  resolveMachineName,
 } from "../lib/laundryUtils";
 import AddYurtModal from "../components/modals/AddYurtModal";
 import EditYurtModal from "../components/modals/EditYurtModal";
@@ -146,7 +147,6 @@ interface DbLaundryMachineRow {
   name?: string | null;
   tip: string;
   tur?: "yikama" | "kurutma" | null;
-  kapasite_kg?: number | null;
   yurt_id?: string;
 }
 
@@ -157,7 +157,6 @@ interface DbLaundrySlotRow {
   makine_no: string;
   tarih: string;
   saat_araligi: string;
-  program: LaundrySlot["program"];
   durum: LaundrySlot["durum"];
   not_bilgisi?: string | null;
   yurt_id?: string;
@@ -561,6 +560,7 @@ export default function Home() {
 
   // Çamaşırhane Sırası & Takvim State'leri
   const [laundrySlots, setLaundrySlots] = useState<LaundrySlot[]>([]);
+  const [laundryMachines, setLaundryMachines] = useState<LaundryMachine[]>([]);
   const [laundryNow, setLaundryNow] = useState<Date | undefined>(undefined);
 
   useEffect(() => {
@@ -576,11 +576,11 @@ export default function Home() {
       const dynamicStatus = slot.durum === "İptal" ? "İptal" : getDynamicSlotStatus(slot, laundryNow);
       return {
         ...slot,
-        makineNo: cleanMachineName(slot.makineNo),
+        makineNo: resolveMachineName(slot.makineNo, laundryMachines),
         durum: dynamicStatus,
       };
     });
-  }, [laundrySlots, laundryNow]);
+  }, [laundrySlots, laundryNow, laundryMachines]);
   const [selectedLaundryDate, setSelectedLaundryDate] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -593,10 +593,9 @@ export default function Home() {
   const [newLaundry, setNewLaundry] = useState({
     ogrenciAd: "",
     odaNo: "",
-    makineNo: "Makine 1 (A-1)",
+    makineNo: "Makine 1",
     tarih: "",
     saatAraligi: "",
-    program: "Renkli & Karışık" as "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma",
     durum: "Sırada" as "Yıkanıyor" | "Sırada" | "Tamamlandı",
     not: "",
   });
@@ -724,17 +723,12 @@ export default function Home() {
     }, 2500);
   };
   const [settingsLaundryScope, setSettingsLaundryScope] = useState<"kisi" | "yurt">("kisi");
-  const [laundryMachines, setLaundryMachines] = useState<LaundryMachine[]>([]);
   const [newCustomMachine, setNewCustomMachine] = useState<{
     name: string;
     tur: "yikama" | "kurutma";
-    kapasiteKg: string | number;
-    blok: string;
   }>({
     name: "",
     tur: "yikama",
-    kapasiteKg: "",
-    blok: "",
   });
 
   const [isAddMaintenanceModalOpen, setIsAddMaintenanceModalOpen] = useState(false);
@@ -1255,9 +1249,8 @@ export default function Home() {
         const mappedMach: LaundryMachine[] = (machData as DbLaundryMachineRow[]).map((m) => ({
           id: m.id,
           name: cleanMachineName(m.name || m.id),
-          tip: m.tip,
+          tip: m.tur === "kurutma" || (m.name || "").toLowerCase().includes("kurutma") ? "Kurutma" : "Yıkama",
           tur: (m.tur || "yikama") as "yikama" | "kurutma",
-          kapasiteKg: m.kapasite_kg || (m.tur === "kurutma" ? 10 : 9),
           yurtId: m.yurt_id,
         }));
         setLaundryMachines(mappedMach);
@@ -1298,7 +1291,6 @@ export default function Home() {
             makineNo: cleanMachineName(s.makine_no),
             tarih: s.tarih,
             saatAraligi: formattedRange,
-            program: s.program,
             durum: dynamicStatus,
             not: s.not_bilgisi || undefined,
             yurtId: s.yurt_id,
@@ -2877,29 +2869,23 @@ export default function Home() {
               {
                 id: `mach_${createdYurtId}_1`,
                 yurt_id: createdYurtId,
-                name: "Çamaşır Makinesi 1 (Zemin Kat)",
-                tip: "Standart 9 Kg",
+                name: "Makine 1",
+                tip: "Yıkama",
                 tur: "yikama",
-                kapasite_kg: 9,
-                blok: "A Blok",
               },
               {
                 id: `mach_${createdYurtId}_2`,
                 yurt_id: createdYurtId,
-                name: "Çamaşır Makinesi 2 (Zemin Kat)",
-                tip: "Standart 9 Kg",
+                name: "Makine 2",
+                tip: "Yıkama",
                 tur: "yikama",
-                kapasite_kg: 9,
-                blok: "A Blok",
               },
               {
                 id: `mach_${createdYurtId}_3`,
                 yurt_id: createdYurtId,
-                name: "Kurutma Makinesi 1 (Zemin Kat)",
-                tip: "Kurutma 10 Kg",
+                name: "Kurutma",
+                tip: "Kurutma",
                 tur: "kurutma",
-                kapasite_kg: 10,
-                blok: "A Blok",
               },
             ]);
           } catch { }
@@ -3136,10 +3122,9 @@ export default function Home() {
       id: `lnd-${Date.now()}`,
       ogrenciAd: newLaundry.ogrenciAd.trim(),
       odaNo: newLaundry.odaNo.trim(),
-      makineNo: cleanMachineName(newLaundry.makineNo),
+      makineNo: resolveMachineName(newLaundry.makineNo, laundryMachines),
       tarih: newLaundry.tarih,
       saatAraligi: formattedRange,
-      program: newLaundry.program,
       durum: dynamicStatus,
       not: newLaundry.not?.trim() || undefined,
     };
@@ -3159,7 +3144,6 @@ export default function Home() {
         makine_no: createdSlot.makineNo,
         tarih: createdSlot.tarih,
         saat_araligi: createdSlot.saatAraligi,
-        program: createdSlot.program,
         durum: createdSlot.durum,
         not_bilgisi: createdSlot.not || null,
       }).then(({ error }) => {
@@ -3174,10 +3158,9 @@ export default function Home() {
     setNewLaundry({
       ogrenciAd: "",
       odaNo: "",
-      makineNo: "Makine 1 (A-1)",
+      makineNo: "Makine 1",
       tarih: selectedLaundryDate,
       saatAraligi: "",
-      program: "Renkli & Karışık",
       durum: "Sırada",
       not: "",
     });
@@ -3384,10 +3367,9 @@ export default function Home() {
     setNewLaundry({
       ogrenciAd: "",
       odaNo: "",
-      makineNo: cleanMachineName(machine),
+      makineNo: resolveMachineName(machine, laundryMachines),
       tarih: date,
       saatAraligi: startOnly,
-      program: machine.includes("Kurutma") ? "Kurutma & Havalandırma" : "Renkli & Karışık",
       durum: "Sırada",
       not: "",
     });
@@ -3414,14 +3396,12 @@ export default function Home() {
       const updatedWashing = [...currentWashing];
       if (delta > 0) {
         const nextNum = updatedWashing.length + 1;
-        const block = nextNum <= 3 ? "A Blok" : nextNum <= 6 ? "B Blok" : "C Blok";
         const id = `mach_wash_${Date.now()}_${nextNum}`;
         const newMachine: LaundryMachine = {
           id,
-          name: `Makine ${nextNum} (${block})`,
-          tip: "Yıkama • 9 kg",
+          name: `Makine ${nextNum}`,
+          tip: "Yıkama",
           tur: "yikama",
-          kapasiteKg: 9,
         };
         updatedWashing.push(newMachine);
 
@@ -3432,8 +3412,6 @@ export default function Home() {
             name: newMachine.name,
             tip: newMachine.tip,
             tur: newMachine.tur,
-            kapasite_kg: newMachine.kapasiteKg,
-            blok: block,
           }).then(({ error }) => {
             if (error) console.warn("Makine ekleme Supabase hatası:", error.message);
           });
@@ -3474,10 +3452,9 @@ export default function Home() {
         const id = `mach_dry_${Date.now()}_${nextNum}`;
         const newMachine: LaundryMachine = {
           id,
-          name: `Kurutma ${nextNum} (Merkez)`,
-          tip: "Kurutma • 10 kg",
+          name: nextNum === 1 ? "Kurutma" : `Kurutma ${nextNum}`,
+          tip: "Kurutma",
           tur: "kurutma",
-          kapasiteKg: 10,
         };
         updatedDryers.push(newMachine);
 
@@ -3488,8 +3465,6 @@ export default function Home() {
             name: newMachine.name,
             tip: newMachine.tip,
             tur: newMachine.tur,
-            kapasite_kg: newMachine.kapasiteKg,
-            blok: "Merkez",
           }).then(({ error }) => {
             if (error) console.warn("Kurutma makinesi ekleme Supabase hatası:", error.message);
           });
@@ -3527,25 +3502,13 @@ export default function Home() {
     }
 
     const cleanName = newCustomMachine.name.trim();
-    const cleanBlok = newCustomMachine.blok.trim();
-    const displayName = cleanBlok ? `${cleanName} (${cleanBlok})` : cleanName;
-
-    const parsedKapasite = typeof newCustomMachine.kapasiteKg === "string"
-      ? parseFloat(newCustomMachine.kapasiteKg.trim())
-      : Number(newCustomMachine.kapasiteKg);
-    const hasKapasite = !isNaN(parsedKapasite) && parsedKapasite > 0;
-
     const typeLabel = newCustomMachine.tur === "kurutma" ? "Kurutma" : "Yıkama";
-    const tipText = hasKapasite
-      ? `${typeLabel} • ${parsedKapasite} kg`
-      : typeLabel;
 
     const createdMachine: LaundryMachine = {
       id: `mach_${Date.now()}`,
-      name: displayName,
-      tip: tipText,
+      name: cleanName,
+      tip: typeLabel,
       tur: newCustomMachine.tur,
-      kapasiteKg: hasKapasite ? parsedKapasite : (newCustomMachine.tur === "kurutma" ? 10 : 9),
     };
 
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
@@ -3562,8 +3525,6 @@ export default function Home() {
         name: createdMachine.name,
         tip: createdMachine.tip,
         tur: createdMachine.tur,
-        kapasite_kg: createdMachine.kapasiteKg,
-        blok: cleanBlok || null,
       }).then(({ error }) => {
         if (error) console.warn("Makine ekleme hatası:", error.message);
       });
@@ -3571,7 +3532,7 @@ export default function Home() {
       console.warn("Makine ekleme hatası:", err);
     }
 
-    setNewCustomMachine({ name: "", tur: "yikama", kapasiteKg: "", blok: "" });
+    setNewCustomMachine({ name: "", tur: "yikama" });
     showToast(`"${createdMachine.name}" çamaşırhaneye eklendi.`);
   };
 
@@ -6965,7 +6926,7 @@ export default function Home() {
                                             {m.name}
                                           </p>
                                           <p className="text-[10px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                                            {m.tur === "kurutma" || m.id.includes("Kurutma") ? "Kurutma" : "Yıkama"} • {m.tip}
+                                            {m.tur === "kurutma" || m.id.includes("Kurutma") ? "Kurutma Makinesi" : "Yıkama Makinesi"}
                                           </p>
                                           {nextQueueSlot && (
                                             <p className="text-[9px] font-semibold text-[#0284C7] dark:text-sky-400 truncate">
@@ -7351,7 +7312,7 @@ export default function Home() {
                                                 timeSlots.find((ts) => ts.startsWith(hourStr.slice(0, 2))) ||
                                                 parseSlotMinutes(hourStr).formattedRange;
                                               openQuickAddLaundry(
-                                                laundryMachines[0]?.id || "Makine 1 (A-1)",
+                                                cleanMachineName(laundryMachines[0]?.name || laundryMachines[0]?.id || "Makine 1"),
                                                 matchedTimeSlot,
                                                 selectedLaundryDate
                                               );
@@ -8348,57 +8309,31 @@ export default function Home() {
                                       <input
                                         type="text"
                                         required
-                                        placeholder="Örn: Makine 7"
+                                        placeholder="Örn: Makine 3"
                                         value={newCustomMachine.name}
                                         onChange={(e) => setNewCustomMachine({ ...newCustomMachine, name: e.target.value })}
-                                        className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7]"
+                                        className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7] min-h-[40px]"
                                       />
                                     </div>
 
-                                    <div>
-                                      <label className="text-[11px] text-[#64748B] block mb-1">Konum:</label>
-                                      <input
-                                        type="text"
-                                        placeholder="Örn: A Blok, Zemin Kat"
-                                        value={newCustomMachine.blok}
-                                        onChange={(e) => setNewCustomMachine({ ...newCustomMachine, blok: e.target.value })}
-                                        className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7]"
-                                      />
-                                    </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                     <div>
                                       <label className="text-[11px] text-[#64748B] block mb-1">Makine Türü:</label>
                                       <select
                                         value={newCustomMachine.tur}
                                         onChange={(e) => setNewCustomMachine({ ...newCustomMachine, tur: e.target.value as "yikama" | "kurutma" })}
-                                        className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7] font-medium"
+                                        className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7] font-medium min-h-[40px]"
                                       >
                                         <option value="yikama">Çamaşır Yıkama Makinesi</option>
                                         <option value="kurutma">Kurutma Makinesi</option>
                                       </select>
                                     </div>
-
-                                    <div>
-                                      <label className="text-[11px] text-[#64748B] block mb-1">Kapasite (kg) (İsteğe Bağlı):</label>
-                                      <input
-                                        type="number"
-                                        min="1"
-                                        max="50"
-                                        placeholder="Örn: 9"
-                                        value={newCustomMachine.kapasiteKg}
-                                        onChange={(e) => setNewCustomMachine({ ...newCustomMachine, kapasiteKg: e.target.value.replace(/^0+/, "") })}
-                                        className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7]"
-                                      />
-                                    </div>
                                   </div>
 
                                   <button
                                     type="submit"
-                                    className="w-full py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold rounded-xl cursor-pointer transition-colors text-xs border border-[#0369A1] shadow-xs"
+                                    className="w-full py-2.5 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold rounded-xl cursor-pointer transition-colors text-xs border border-[#0369A1] shadow-xs min-h-[44px]"
                                   >
-                                    + Yeni Makineyi Filoya Ekle
+                                    + Yeni Makineyi Ekle
                                   </button>
                                 </form>
                               </div>
@@ -8737,7 +8672,6 @@ export default function Home() {
                   makine_no: normalizedSlot.makineNo,
                   tarih: normalizedSlot.tarih,
                   saat_araligi: normalizedSlot.saatAraligi,
-                  program: normalizedSlot.program,
                   durum: normalizedSlot.durum,
                   not_bilgisi: normalizedSlot.not || null,
                 }).then(({ error }) => {

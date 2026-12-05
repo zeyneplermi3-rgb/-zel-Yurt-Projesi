@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { LaundryMachine, Room, Student } from "../../types";
-import { cleanMachineName, DEFAULT_LAUNDRY_DURATION_MINUTES, parseSlotMinutes } from "../../lib/laundryUtils";
+import { cleanMachineName, DEFAULT_LAUNDRY_DURATION_MINUTES, parseSlotMinutes, resolveMachineName } from "../../lib/laundryUtils";
 
 interface AddLaundryModalProps {
   isOpen: boolean;
@@ -15,7 +15,6 @@ interface AddLaundryModalProps {
     makineNo: string;
     tarih: string;
     saatAraligi: string;
-    program: "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma";
     durum: "Yıkanıyor" | "Sırada" | "Tamamlandı";
     not: string;
   };
@@ -26,7 +25,6 @@ interface AddLaundryModalProps {
       makineNo: string;
       tarih: string;
       saatAraligi: string;
-      program: "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma";
       durum: "Yıkanıyor" | "Sırada" | "Tamamlandı";
       not: string;
     }>
@@ -65,6 +63,17 @@ export function AddLaundryModal({
   const roomOptions = Array.from(roomMap.entries())
     .sort(([a], [b]) => a.localeCompare(b, "tr", { numeric: true }))
     .map(([value, label]) => ({ value, label }));
+
+  const selectedMachineValue = (() => {
+    const resolved = resolveMachineName(newLaundry.makineNo, laundryMachines);
+    if (
+      laundryMachines.length > 0 &&
+      !laundryMachines.some((m) => cleanMachineName(m.name || m.id) === resolved)
+    ) {
+      return cleanMachineName(laundryMachines[0].name || laundryMachines[0].id);
+    }
+    return resolved;
+  })();
 
   const startTimeValue = newLaundry.saatAraligi.includes("-")
     ? newLaundry.saatAraligi.split("-")[0].trim()
@@ -148,7 +157,7 @@ export function AddLaundryModal({
             <div className="min-w-0">
               <label className="text-[#64748B] font-semibold block mb-1">Makine Seçimi *</label>
               <select
-                value={newLaundry.makineNo}
+                value={selectedMachineValue}
                 onChange={(e) => setNewLaundry({ ...newLaundry, makineNo: e.target.value })}
                 className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all"
               >
@@ -225,15 +234,11 @@ interface ManageMachinesModalProps {
   newCustomMachine: {
     name: string;
     tur: "yikama" | "kurutma";
-    kapasiteKg: string | number;
-    blok: string;
   };
   setNewCustomMachine: React.Dispatch<
     React.SetStateAction<{
       name: string;
       tur: "yikama" | "kurutma";
-      kapasiteKg: string | number;
-      blok: string;
     }>
   >;
   onQuickSetCount: (type: "yikama" | "kurutma", delta: number) => void;
@@ -535,7 +540,9 @@ export function ManageMachinesModal({
                   </span>
                   <div>
                     <span className="font-bold text-[#0F172A] block">{cleanMachineName(m.name || m.id)}</span>
-                    <span className="text-[10px] text-[#64748B]">{m.tip}</span>
+                    <span className="text-[10px] text-[#64748B]">
+                      {m.tur === "kurutma" || m.id.includes("Kurutma") ? "Kurutma Makinesi" : "Yıkama Makinesi"}
+                    </span>
                   </div>
                 </div>
 
@@ -561,53 +568,27 @@ export function ManageMachinesModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label className="text-[10px] text-[#64748B] block mb-1">Makine Adı / Kodu:</label>
+              <label className="text-[10px] text-[#64748B] block mb-1">Makine Adı:</label>
               <input
                 type="text"
                 required
-                placeholder="Örn: Makine 5 veya Hızlı Yıkama-1"
+                placeholder="Örn: Makine 3"
                 value={newCustomMachine.name}
                 onChange={(e) => setNewCustomMachine({ ...newCustomMachine, name: e.target.value })}
-                className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7]"
+                className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7] min-h-[40px]"
               />
             </div>
 
-            <div>
-              <label className="text-[10px] text-[#64748B] block mb-1">Blok / Konum (İsteğe Bağlı):</label>
-              <input
-                type="text"
-                placeholder="Örn: A Blok, Zemin Kat"
-                value={newCustomMachine.blok}
-                onChange={(e) => setNewCustomMachine({ ...newCustomMachine, blok: e.target.value })}
-                className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label className="text-[10px] text-[#64748B] block mb-1">Makine Türü:</label>
               <select
                 value={newCustomMachine.tur}
                 onChange={(e) => setNewCustomMachine({ ...newCustomMachine, tur: e.target.value as "yikama" | "kurutma" })}
-                className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7] font-medium"
+                className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7] font-medium min-h-[40px]"
               >
                 <option value="yikama">Çamaşır Yıkama Makinesi</option>
                 <option value="kurutma">Kurutma Makinesi</option>
               </select>
-            </div>
-
-            <div>
-              <label className="text-[10px] text-[#64748B] block mb-1">Kapasite (kg):</label>
-              <input
-                type="number"
-                min="1"
-                max="50"
-                placeholder="Örn: 9"
-                value={newCustomMachine.kapasiteKg}
-                onChange={(e) => setNewCustomMachine({ ...newCustomMachine, kapasiteKg: e.target.value.replace(/^0+/, "") })}
-                className="w-full bg-white border border-[#E2E8F0] rounded-xl p-2 text-[#0F172A] focus:outline-none focus:border-[#0284C7]"
-              />
             </div>
           </div>
 

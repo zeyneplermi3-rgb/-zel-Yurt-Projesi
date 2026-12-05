@@ -1,4 +1,4 @@
-import { LaundrySlot } from "../types";
+import { LaundryMachine, LaundrySlot } from "../types";
 import { getTodayDateKey } from "./menuUtils";
 
 /**
@@ -8,6 +8,30 @@ import { getTodayDateKey } from "./menuUtils";
 export function cleanMachineName(name?: string): string {
   if (!name) return "Makine 1";
   return name.replace(/-\d{6,}.*$/, "").trim();
+}
+
+/**
+ * Makine ID'si (örn: "mach_1793352506447") veya ham adı verildiğinde
+ * makine listesinden gerçek görünen adını ("Kurutma", "Makine 1" vb.) çözer.
+ */
+export function resolveMachineName(
+  value?: string,
+  machines: Pick<LaundryMachine, "id" | "name">[] = []
+): string {
+  if (!value || !value.trim()) {
+    return cleanMachineName(machines[0]?.name || machines[0]?.id || "Makine 1");
+  }
+  const trimmed = value.trim();
+  const byId = machines.find((m) => m.id === trimmed || cleanMachineName(m.id) === trimmed);
+  if (byId) {
+    return cleanMachineName(byId.name || byId.id);
+  }
+  const cleaned = cleanMachineName(trimmed);
+  const byName = machines.find((m) => cleanMachineName(m.name || m.id) === cleaned);
+  if (byName) {
+    return cleanMachineName(byName.name || byName.id);
+  }
+  return cleaned;
 }
 
 /**

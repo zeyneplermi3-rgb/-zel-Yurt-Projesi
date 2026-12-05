@@ -89,7 +89,6 @@ export interface LaundrySlot {
   makineNo: string;
   tarih: string; // YYYY-MM-DD
   saatAraligi: string;
-  program: "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma";
   durum: "Yıkanıyor" | "Sırada" | "Tamamlandı" | "İptal";
   not?: string;
   yurtId?: string;
@@ -100,7 +99,6 @@ export interface LaundryMachine {
   name: string;
   tip: string;
   tur: "yikama" | "kurutma";
-  kapasiteKg?: number;
   yurtId?: string;
 }
 
