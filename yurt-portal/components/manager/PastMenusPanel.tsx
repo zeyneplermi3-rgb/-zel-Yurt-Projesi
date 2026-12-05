@@ -29,6 +29,13 @@ interface PastMenusPanelProps {
   yurtId?: string;
   refreshKey?: number;
   onStatusToast?: (message: string) => void;
+  onMenuChanged?: (payload: {
+    id: string;
+    tarih: string;
+    kahvalti: string;
+    aksam: string;
+    deleted?: boolean;
+  }) => void;
 }
 
 type MealFilter = "tumu" | "kahvalti" | "aksam";
@@ -74,6 +81,7 @@ export default function PastMenusPanel({
   yurtId,
   refreshKey = 0,
   onStatusToast,
+  onMenuChanged,
 }: PastMenusPanelProps) {
   const supabase = useMemo(() => createClient(), []);
   const [items, setItems] = useState<PastMenuItem[]>([]);
@@ -95,7 +103,6 @@ export default function PastMenusPanel({
       }
 
       try {
-        const todayKey = getTodayDateKey();
         const { data, error } = await supabase
           .from("yemekhane_menu")
           .select(
@@ -107,7 +114,7 @@ export default function PastMenusPanel({
           .limit(80);
 
         if (error) {
-          return { items: [], errorText: `Geçmiş menüler yüklenemedi: ${error.message}` };
+          return { items: [], errorText: `Menüler yüklenemedi: ${error.message}` };
         }
 
         const seenDates = new Set<string>();
@@ -118,7 +125,6 @@ export default function PastMenusPanel({
           const tarih = (row.tarih || "").trim();
           const isArchived = row.id.includes("_arsiv_") || row.saatler?.archived === true;
           if (!tarih) continue;
-          if (!isArchived && tarih >= todayKey) continue;
           if (isArchived) {
             if (seenIds.has(row.id)) continue;
           } else if (seenDates.has(tarih)) {
@@ -225,6 +231,14 @@ export default function PastMenusPanel({
         )
       );
       setEditingId(null);
+      if (onMenuChanged) {
+        onMenuChanged({
+          id: item.id,
+          tarih: item.tarih,
+          kahvalti: nextKahvalti,
+          aksam: nextAksam,
+        });
+      }
       if (onStatusToast) {
         onStatusToast(`${getDateParts(item.tarih).fullLabel} menüsü güncellendi.`);
       }
@@ -257,6 +271,15 @@ export default function PastMenusPanel({
       setItems((prev) => prev.filter((row) => row.id !== item.id));
       if (editingId === item.id) {
         handleCancelEdit();
+      }
+      if (onMenuChanged) {
+        onMenuChanged({
+          id: item.id,
+          tarih: item.tarih,
+          kahvalti: "",
+          aksam: "",
+          deleted: true,
+        });
       }
       if (onStatusToast) {
         onStatusToast(`${label} menüsü silindi.`);
@@ -448,8 +471,15 @@ export default function PastMenusPanel({
                       </div>
 
                       <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate">
-                          {dateInfo.fullLabel}
+                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                          <span className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate">
+                            {dateInfo.fullLabel}
+                          </span>
+                          {item.tarih === getTodayDateKey() && !item.id.includes("_arsiv_") && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                              Bugün
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8] mt-0.5">
                           {dateInfo.weekday}

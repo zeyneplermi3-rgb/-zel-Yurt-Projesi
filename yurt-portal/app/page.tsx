@@ -4066,6 +4066,7 @@ export default function Home() {
 
     const now = new Date();
     const timeLabel = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    setPastMenusRefreshKey((prev) => prev + 1);
     setMenuSaveStatus({
       type: "success",
       message: `Günün yemek menüsü kaydedildi ve öğrencilere yayınlandı (${timeLabel}).`,
@@ -6727,6 +6728,26 @@ export default function Home() {
                       yurtId={currentUser?.selectedYurtId || yurtlar[0]?.id}
                       refreshKey={pastMenusRefreshKey}
                       onStatusToast={showToast}
+                      onMenuChanged={({ id, tarih, kahvalti, aksam, deleted }) => {
+                        const todayKey = getTodayDateKey();
+                        if (tarih === todayKey && !id.includes("_arsiv_")) {
+                          const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
+                          const nextMenu = deleted
+                            ? getResetDailyMenu(dailyMenu)
+                            : {
+                                ...dailyMenu,
+                                kahvalti,
+                                aksam,
+                              };
+                          setDailyMenu(nextMenu);
+                          if (typeof window !== "undefined") {
+                            localStorage.setItem("yurtify_menu", JSON.stringify(nextMenu));
+                            if (targetYurtId) {
+                              localStorage.setItem(`yurtify_${targetYurtId}_menu`, JSON.stringify(nextMenu));
+                            }
+                          }
+                        }
+                      }}
                     />
                   </div>
                 )}
