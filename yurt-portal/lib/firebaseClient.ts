@@ -41,6 +41,77 @@ export type PushRegisterResult =
   | { ok: true; token: string; platform: "ios" | "android" | "web" }
   | { ok: false; reason: "unsupported" | "ios_pwa_required" | "missing_config" | "denied" | "error"; message: string };
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, timeoutMessage: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function waitForServiceWorkerActive(
+  registration: ServiceWorkerRegistration,
+  timeoutMs = 15000
+): Promise<ServiceWorkerRegistration> {
+  if (registration.active) {
+    return registration;
+  }
+
+  const pendingWorker = registration.installing || registration.waiting;
+  if (!pendingWorker) {
+    const readyReg = await withTimeout(
+      navigator.serviceWorker.ready,
+      timeoutMs,
+      "Service Worker aktifleştirilemedi (zaman aşımı)."
+    );
+    return readyReg;
+  }
+
+  return withTimeout(
+    new Promise<ServiceWorkerRegistration>((resolve, reject) => {
+      const checkState = () => {
+        if (registration.active) {
+          pendingWorker.removeEventListener("statechange", onStateChange);
+          resolve(registration);
+          return true;
+        }
+        if (pendingWorker.state === "activated") {
+          pendingWorker.removeEventListener("statechange", onStateChange);
+          resolve(registration);
+          return true;
+        }
+        if (pendingWorker.state === "redundant") {
+          pendingWorker.removeEventListener("statechange", onStateChange);
+          reject(new Error("Service Worker kurulumu tamamlanamadı (redundant)."));
+          return true;
+        }
+        return false;
+      };
+
+      const onStateChange = () => {
+        checkState();
+      };
+
+      if (!checkState()) {
+        pendingWorker.addEventListener("statechange", onStateChange);
+      }
+    }),
+    timeoutMs,
+    "Service Worker aktifleştirilemedi (zaman aşımı)."
+  );
+}
+
 export async function requestNotificationPermissionAndGetToken(): Promise<PushRegisterResult> {
   if (typeof window === "undefined") {
     return { ok: false, reason: "unsupported", message: "Tarayıcı ortamı bulunamadı." };
@@ -54,8 +125,7 @@ export async function requestNotificationPermissionAndGetToken(): Promise<PushRe
     };
   }
 
-  const supported = await isSupported().catch(() => false);
-  if (!supported || !("Notification" in window) || !("serviceWorker" in navigator)) {
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
     return {
       ok: false,
       reason: "unsupported",
@@ -74,24 +144,49 @@ export async function requestNotificationPermissionAndGetToken(): Promise<PushRe
   }
 
   try {
+    // Tıklama jestini (user gesture) kaybetmemek için izin isteğini async kontrollerden önce çağır
     const permission =
       Notification.permission === "granted"
         ? "granted"
-        : await Notification.requestPermission();
+        : await withTimeout(
+            Promise.resolve(Notification.requestPermission()),
+            20000,
+            "Bildirim izni penceresi yanıt vermedi. Tarayıcı ve uygulama bildirim ayarlarını kontrol edip tekrar deneyin."
+          );
+
     if (permission !== "granted") {
       return {
         ok: false,
         reason: "denied",
-        message: "Bildirim izni verilmedi. Tarayıcı ayarlarından izin verebilirsiniz.",
+        message: "Bildirim izni verilmedi. Tarayıcı veya telefon ayarlarından izin verebilirsiniz.",
       };
     }
 
-    const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+    const supported = await isSupported().catch(() => false);
+    if (!supported) {
+      return {
+        ok: false,
+        reason: "unsupported",
+        message: "Bu tarayıcı ortamında anlık bildirim servisi desteklenmiyor.",
+      };
+    }
+
+    const registration = await withTimeout(
+      navigator.serviceWorker.register("/firebase-messaging-sw.js", { scope: "/" }),
+      15000,
+      "Bildirim servisi (Service Worker) kaydedilemedi."
+    );
+    const activeRegistration = await waitForServiceWorkerActive(registration, 15000);
+
     const messaging = getMessaging(app);
-    const token = await getToken(messaging, {
-      vapidKey,
-      serviceWorkerRegistration: registration,
-    });
+    const token = await withTimeout(
+      getToken(messaging, {
+        vapidKey,
+        serviceWorkerRegistration: activeRegistration,
+      }),
+      15000,
+      "Bildirim cihaz anahtarı (FCM) alınamadı. VPN, özel DNS veya reklam engelleyici varsa kapatıp tekrar deneyin."
+    );
 
     if (!token) {
       return {

@@ -229,10 +229,10 @@ function writeLaundrySlotsToStorage(yurtId: string | undefined, slots: LaundrySl
 
 let lastLaundryScheduleSyncAt = 0;
 
-function triggerLaundryScheduleSync(onFallback?: () => void) {
+function triggerLaundryScheduleSync(onFallback?: () => void, force = false) {
   if (typeof window === "undefined") return;
   const now = Date.now();
-  if (now - lastLaundryScheduleSyncAt < 10000) return;
+  if (!force && now - lastLaundryScheduleSyncAt < 5000) return;
   lastLaundryScheduleSyncAt = now;
 
   fetch("/api/cron/laundry-notifications", { method: "POST" })
@@ -566,7 +566,7 @@ export default function Home() {
   useEffect(() => {
     const timer = setInterval(() => {
       setLaundryNow(new Date());
-    }, 15000);
+    }, 10000);
     return () => clearInterval(timer);
   }, []);
 
@@ -1270,17 +1270,27 @@ export default function Home() {
 
       if (!slotError && slotData) {
         let needsServerLaundrySync = false;
+        const todayDateStr = getTodayDateKey();
+        const nowObj = new Date();
+        const nowMin = nowObj.getHours() * 60 + nowObj.getMinutes();
         const mappedSlots: LaundrySlot[] = (slotData as DbLaundrySlotRow[]).map((s) => {
-          const { formattedRange } = parseSlotMinutes(s.saat_araligi);
+          const { startMinutes, formattedRange } = parseSlotMinutes(s.saat_araligi);
           const dynamicStatus = getDynamicSlotStatus({
             tarih: s.tarih,
             saatAraligi: formattedRange,
             durum: s.durum,
           });
+          const minutesUntilStart = startMinutes - nowMin;
+          const needsReminder =
+            s.durum === "Sırada" &&
+            normalizeDateStr(s.tarih) === todayDateStr &&
+            minutesUntilStart > 0 &&
+            minutesUntilStart <= 15 &&
+            !s.not_bilgisi?.includes("Hatırlatıldı");
           if (
-            (s.durum === "Sırada" || s.durum === "Yıkanıyor") &&
-            dynamicStatus !== s.durum &&
-            !s.not_bilgisi?.includes("Yedek")
+            !s.not_bilgisi?.includes("Yedek") &&
+            (((s.durum === "Sırada" || s.durum === "Yıkanıyor") && dynamicStatus !== s.durum) ||
+              needsReminder)
           ) {
             needsServerLaundrySync = true;
           }
@@ -2065,14 +2075,29 @@ export default function Home() {
       });
     };
 
-    // 30 saniyede bir periyodik kontrol (günün değişmesi ve saat ilerledikçe randevu durumlarının otomatik güncellenmesi)
+    // 10 saniyede bir periyodik kontrol (günün değişmesi, hatırlatma penceresi ve durum geçişlerinin gecikmeden yakalanması)
     const periodicCheck = setInterval(() => {
       checkAndResetIfNewDay();
       setLaundrySlots((prev) => {
         const { updatedSlots, hasChanges } = syncSlotsWithCurrentTime(prev);
-        if (hasChanges && typeof window !== "undefined") {
+        const todayDateStr = getTodayDateKey();
+        const nowObj = new Date();
+        const nowMin = nowObj.getHours() * 60 + nowObj.getMinutes();
+        const hasPendingReminder = updatedSlots.some((slot) => {
+          if (slot.durum !== "Sırada" || slot.not?.includes("Yedek") || slot.not?.includes("Hatırlatıldı")) {
+            return false;
+          }
+          if (normalizeDateStr(slot.tarih) !== todayDateStr) return false;
+          const { startMinutes } = parseSlotMinutes(slot.saatAraligi);
+          const diff = startMinutes - nowMin;
+          return diff > 0 && diff <= 15;
+        });
+
+        if ((hasChanges || hasPendingReminder) && typeof window !== "undefined") {
           const activeYurtId = selectedYurtIdRef.current || yurtlarRefIdRef.current;
-          writeLaundrySlotsToStorage(activeYurtId, updatedSlots);
+          if (hasChanges) {
+            writeLaundrySlotsToStorage(activeYurtId, updatedSlots);
+          }
 
           // Öncelikle sunucu cron API'sini tetikle (hem Supabase durumunu günceller hem tekil push atar);
           // erişilemezse istemci içi push fallback'ini çalıştır
@@ -2145,11 +2170,11 @@ export default function Home() {
             } catch { }
           });
 
-          return updatedSlots;
+          return hasChanges ? updatedSlots : prev;
         }
         return prev;
       });
-    }, 30000);
+    }, 10000);
 
     const syncAllFromStorage = () => {
       const targetId = selectedYurtIdRef.current || yurtlarRefIdRef.current || "af81f031-1988-401e-84af-42ac75b4d409";
@@ -3147,7 +3172,11 @@ export default function Home() {
         durum: createdSlot.durum,
         not_bilgisi: createdSlot.not || null,
       }).then(({ error }) => {
-        if (error) console.warn("Çamaşır randevusu Supabase kayıt uyarısı:", error.message);
+        if (error) {
+          console.warn("Çamaşır randevusu Supabase kayıt uyarısı:", error.message);
+        } else {
+          triggerLaundryScheduleSync(undefined, true);
+        }
       });
     } catch (err) {
       console.warn("Çamaşır randevusu Supabase hatası:", err);
@@ -8675,7 +8704,11 @@ export default function Home() {
                   durum: normalizedSlot.durum,
                   not_bilgisi: normalizedSlot.not || null,
                 }).then(({ error }) => {
-                  if (error) console.warn("Öğrenci randevu kayıt uyarısı:", error.message);
+                  if (error) {
+                    console.warn("Öğrenci randevu kayıt uyarısı:", error.message);
+                  } else {
+                    triggerLaundryScheduleSync(undefined, true);
+                  }
                 });
               } catch (err) {
                 console.warn("Öğrenci randevu kayıt hatası:", err);

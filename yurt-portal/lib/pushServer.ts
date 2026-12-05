@@ -169,7 +169,19 @@ export async function dispatchPushNotification(
         body,
       },
       data: extraData,
+      android: {
+        priority: "high",
+      },
+      apns: {
+        headers: {
+          "apns-priority": "10",
+        },
+      },
       webpush: {
+        headers: {
+          Urgency: "high",
+          TTL: "86400",
+        },
         fcmOptions: {
           link: payload.url || "/",
         },

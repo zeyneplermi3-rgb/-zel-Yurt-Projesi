@@ -124,15 +124,21 @@ export async function registerDevicePushToken(input: RegisterTokenInput): Promis
       updated_at: new Date().toISOString(),
     };
 
-    let { error } = await supabase
-      .from("push_tokens")
-      .upsert({ ...basePayload, preferences: prefs }, { onConflict: "fcm_token" });
+    const upsertWithTimeout = async (payload: Record<string, unknown>) => {
+      const timer = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Veritabanı kaydı zaman aşımına uğradı.")), 12000)
+      );
+      return Promise.race([
+        supabase.from("push_tokens").upsert(payload, { onConflict: "fcm_token" }),
+        timer,
+      ]);
+    };
+
+    let { error } = await upsertWithTimeout({ ...basePayload, preferences: prefs });
 
     // Eğer veritabanında preferences kolonu henüz eklenmediyse geriye dönük uyumlu kaydet
     if (error && error.message?.toLowerCase().includes("preferences")) {
-      const retry = await supabase
-        .from("push_tokens")
-        .upsert(basePayload, { onConflict: "fcm_token" });
+      const retry = await upsertWithTimeout(basePayload);
       error = retry.error;
     }
 

@@ -106,7 +106,7 @@ export default function NotificationPermissionCard({
         return;
       }
 
-      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+      if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
         setPermissionState("unsupported");
         return;
       }
@@ -140,26 +140,35 @@ export default function NotificationPermissionCard({
     setIsLoading(true);
     setFeedback(null);
 
-    const res = await registerDevicePushToken({
-      yurtId,
-      userRole,
-      userIdentifier,
-      userName,
-    });
+    try {
+      const res = await registerDevicePushToken({
+        yurtId,
+        userRole,
+        userIdentifier,
+        userName,
+      });
 
-    setIsLoading(false);
-    setFeedback({ ok: res.ok, text: res.message });
+      setFeedback({ ok: res.ok, text: res.message });
 
-    if (res.ok) {
-      setPermissionState("granted");
-      setHasSavedToken(true);
-      setOptedOut(false);
-    } else if (typeof window !== "undefined" && "Notification" in window) {
-      setPermissionState(Notification.permission);
-    }
+      if (res.ok) {
+        setPermissionState("granted");
+        setHasSavedToken(true);
+        setOptedOut(false);
+      } else if (typeof window !== "undefined" && "Notification" in window) {
+        setPermissionState(Notification.permission);
+      }
 
-    if (onStatusToast) {
-      onStatusToast(res.message);
+      if (onStatusToast) {
+        onStatusToast(res.message);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Beklenmeyen bir hata oluştu.";
+      setFeedback({ ok: false, text: msg });
+      if (onStatusToast) {
+        onStatusToast(msg);
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
