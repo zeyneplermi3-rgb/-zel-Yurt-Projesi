@@ -6241,22 +6241,22 @@ export default function Home() {
 
                         {/* Açılır Liste */}
                         {isAttendanceListOpen && (
-                          <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#334155] grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+                          <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#334155] grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {todayMealAttendance.length === 0 ? (
-                              <p className="text-xs text-[#64748B] dark:text-[#94A3B8] italic py-1 col-span-2">
+                              <p className="text-xs text-[#64748B] dark:text-[#94A3B8] italic py-1 col-span-1 sm:col-span-2">
                                 Henüz bildirim yapılmadı.
                               </p>
                             ) : (
                               todayMealAttendance.map((att) => (
                                 <div
                                   key={att.id}
-                                  className="p-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] flex items-center justify-between text-xs"
+                                  className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] flex items-center justify-between gap-2 text-xs min-w-0"
                                 >
-                                  <span className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                                  <span className="font-semibold text-[#0F172A] dark:text-[#F1F5F9] truncate">
                                     {att.studentName}
                                   </span>
                                   <span
-                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${att.status === "var"
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${att.status === "var"
                                         ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                                         : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
                                       }`}
