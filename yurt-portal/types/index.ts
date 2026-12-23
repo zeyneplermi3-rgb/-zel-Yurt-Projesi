@@ -89,6 +89,7 @@ export interface LaundrySlot {
   makineNo: string;
   tarih: string; // YYYY-MM-DD
   saatAraligi: string;
+  program: "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma";
   durum: "Yıkanıyor" | "Sırada" | "Tamamlandı" | "İptal";
   not?: string;
   yurtId?: string;
@@ -99,6 +100,7 @@ export interface LaundryMachine {
   name: string;
   tip: string;
   tur: "yikama" | "kurutma";
+  kapasiteKg?: number;
   yurtId?: string;
 }
 
@@ -120,4 +122,65 @@ export interface MealRatingRecord {
   date: string; // YYYY-MM-DD
   createdAt: string;
   yurtId?: string;
+}
+
+export type StockCategory =
+  | "Bakliyat & Tahıl"
+  | "Et & Tavuk"
+  | "Sebze & Meyve"
+  | "Süt & Kahvaltılık"
+  | "Yağ & Sos"
+  | "Diğer";
+
+export type StockUnit = "kg" | "lt" | "adet" | "paket";
+
+export interface KitchenStockItem {
+  id: string;
+  yurtId?: string;
+  malzemeAdi: string;
+  kategori: StockCategory;
+  miktar: number;
+  birim: StockUnit;
+  kritikEsik: number;
+  birimFiyat: number;
+  sonGuncelleme?: string;
+}
+
+export interface AiRecipeItem {
+  yemekAdi: string;
+  hazirlikSuresi: string;
+  malzemelerMetni: string;
+  adimlar: string[];
+}
+
+export interface AiStockUsageItem {
+  stokId?: string;
+  malzemeAdi: string;
+  gerekenMiktar: number;
+  birim: string;
+  mevcutStok: number;
+  birimFiyat: number;
+  toplamTutar: number;
+  yeterliMi: boolean;
+  eksikMiktar: number;
+  kritikAlarmaDusecekMi: boolean;
+}
+
+export interface AiMenuPlanResult {
+  engine: "gemini" | "smart-local";
+  ogun: "aksam" | "kahvalti";
+  mod: "normal" | "low_stock_rescue";
+  tahminiKatilim: number;
+  menuBaslik: string;
+  yemekler: string[];
+  secimNedeni: string;
+  tarifler: AiRecipeItem[];
+  kullanilacakStoklar: AiStockUsageItem[];
+  maliyetOzeti: {
+    toplamOgunGideri: number;
+    kisiBasiMaliyet: number;
+    stoktanKarsilananTutar: number;
+    ekAlimGerekenTutar: number;
+  };
+  stokUyarilari: string[];
 }
