@@ -100,6 +100,25 @@ export function AddStudentModal({
             />
           </div>
 
+          <div>
+            <div className="flex justify-between items-center gap-2 mb-1">
+              <label className="text-stone-600 dark:text-stone-300 font-semibold">E-posta</label>
+              <span className="text-[10px] text-stone-400">İsteğe bağlı • Giriş ve şifre sıfırlama</span>
+            </div>
+            <input
+              type="email"
+              value={newStudent.eposta || ""}
+              onChange={(e) =>
+                setNewStudent({
+                  ...newStudent,
+                  eposta: e.target.value.trim().toLowerCase(),
+                })
+              }
+              placeholder="Örn: ayse@ornek.com"
+              className="w-full bg-[#F8FAFC] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 py-2 text-xs sm:text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:border-[#0284C7] focus:ring-1 focus:ring-[#0284C7]/30 transition-colors font-medium min-h-[44px]"
+            />
+          </div>
+
 
 
           <div className="grid grid-cols-2 gap-3">
@@ -206,6 +225,25 @@ export function EditStudentModal({
                 })
               }
               placeholder="Örn: ayse.yilmaz"
+              className="w-full bg-[#F8FAFC] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 py-2 text-xs sm:text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:border-[#0284C7] focus:ring-1 focus:ring-[#0284C7]/30 transition-colors font-medium min-h-[44px]"
+            />
+          </div>
+
+          <div>
+            <div className="flex justify-between items-center gap-2 mb-1">
+              <label className="text-stone-600 dark:text-stone-300 font-semibold">E-posta</label>
+              <span className="text-[10px] text-stone-400">İsteğe bağlı • Giriş ve şifre sıfırlama</span>
+            </div>
+            <input
+              type="email"
+              value={editingStudent.eposta || ""}
+              onChange={(e) =>
+                setEditingStudent({
+                  ...editingStudent,
+                  eposta: e.target.value.trim().toLowerCase(),
+                })
+              }
+              placeholder="Örn: ayse@ornek.com"
               className="w-full bg-[#F8FAFC] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 py-2 text-xs sm:text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:border-[#0284C7] focus:ring-1 focus:ring-[#0284C7]/30 transition-colors font-medium min-h-[44px]"
             />
           </div>

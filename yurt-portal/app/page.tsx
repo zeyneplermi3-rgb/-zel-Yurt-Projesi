@@ -592,6 +592,7 @@ export default function Home() {
   const [laundryViewMonth, setLaundryViewMonth] = useState<number>(() => new Date().getMonth());
   const [laundryCalendarView, setLaundryCalendarView] = useState<"month" | "day">("month");
   const [laundryMachineFilter, setLaundryMachineFilter] = useState<string>("all");
+  const [laundryListStatusFilter, setLaundryListStatusFilter] = useState<"all" | "Yıkanıyor" | "Sırada" | "Tamamlandı" | "İptal">("all");
   const [isAddLaundryModalOpen, setIsAddLaundryModalOpen] = useState(false);
   const [newLaundry, setNewLaundry] = useState({
     ogrenciAd: "",
@@ -741,6 +742,7 @@ export default function Home() {
   const [newStudent, setNewStudent] = useState<NewStudentData>({
     adSoyad: "",
     kullaniciAdi: "",
+    eposta: "",
     odaNo: "101",
     yatakNo: "1",
   });
@@ -3635,7 +3637,16 @@ export default function Home() {
     }
 
     const rawName = newStudent.adSoyad.trim();
-    // Yönetim e-posta belirlemez; sadece isim ve kullanıcı adı belirler
+    const cleanEmail = (newStudent.eposta || "").trim().toLowerCase();
+    if (
+      cleanEmail &&
+      students.some((s) => (s.eposta || "").trim().toLowerCase() === cleanEmail)
+    ) {
+      showToast(`HATA: "${cleanEmail}" e-posta adresi başka bir öğrenciye zaten tanımlı!`);
+      return;
+    }
+
+    // Yönetim şifre belirleyemez; isim, kullanıcı adı ve isteğe bağlı e-posta belirleyebilir
     const cleanUsername = (
       (newStudent.kullaniciAdi || "").trim() ||
       rawName
@@ -3658,7 +3669,7 @@ export default function Home() {
       id: "std-" + Date.now(),
       adSoyad: rawName,
       kullaniciAdi: cleanUsername,
-      eposta: "",
+      eposta: cleanEmail,
       sifre: initialDefaultPassword,
       geciciSifreMi: true,
       odaNo: newStudent.odaNo,
@@ -3700,7 +3711,7 @@ export default function Home() {
         yurt_id: targetYurtId,
         ad_soyad: createdStudent.adSoyad,
         kullanici_adi: createdStudent.kullaniciAdi,
-        eposta: null,
+        eposta: cleanEmail || null,
         sifre: createdStudent.sifre,
         gecici_sifre_mi: true,
         oda_no: createdStudent.odaNo,
@@ -3731,6 +3742,7 @@ export default function Home() {
     setNewStudent({
       adSoyad: "",
       kullaniciAdi: "",
+      eposta: "",
       odaNo: "101",
       yatakNo: "1",
     });
@@ -3758,11 +3770,25 @@ export default function Home() {
       return;
     }
 
+    const cleanEmail = (editingStudent.eposta || "").trim().toLowerCase();
+    if (
+      cleanEmail &&
+      students.some(
+        (s) =>
+          s.id !== editingStudent.id &&
+          (s.eposta || "").trim().toLowerCase() === cleanEmail
+      )
+    ) {
+      showToast(`HATA: "${cleanEmail}" e-posta adresi başka bir öğrenciye zaten tanımlı!`);
+      return;
+    }
+
     const oldStudent = students.find((s) => s.id === editingStudent.id);
     // Yönetim öğrenci şifresini belirleyemez veya değiştiremez; mevcut şifre korunur
     const preservedPassword = oldStudent?.sifre || editingStudent.sifre || "ogrenci123";
     const sanitizedStudent: Student = {
       ...editingStudent,
+      eposta: cleanEmail,
       sifre: preservedPassword,
     };
 
@@ -3777,7 +3803,7 @@ export default function Home() {
       supabase.from("ogrenciler").update({
         ad_soyad: sanitizedStudent.adSoyad,
         kullanici_adi: sanitizedStudent.kullaniciAdi,
-        eposta: sanitizedStudent.eposta,
+        eposta: cleanEmail || null,
         sifre: preservedPassword,
         oda_no: sanitizedStudent.odaNo,
         yatak_no: sanitizedStudent.yatakNo,
@@ -6973,6 +6999,17 @@ export default function Home() {
                     (m) => !liveLaundrySlots.some((s) => matchesLaundryMachine(s.makineNo, m) && s.durum === "Yıkanıyor")
                   );
 
+                  const allSortedLaundrySlots = [...liveLaundrySlots].sort((a, b) => {
+                    const dateDiff = normalizeDateStr(b.tarih).localeCompare(normalizeDateStr(a.tarih));
+                    if (dateDiff !== 0) return dateDiff;
+                    return parseSlotMinutes(b.saatAraligi).startMinutes - parseSlotMinutes(a.saatAraligi).startMinutes;
+                  });
+
+                  const filteredLaundryHistoryList = allSortedLaundrySlots.filter((slot) => {
+                    if (laundryListStatusFilter === "all") return true;
+                    return slot.durum === laundryListStatusFilter;
+                  });
+
                   return (
                     <div className="space-y-4">
                       {/* ======================================================== */}
@@ -7577,6 +7614,137 @@ export default function Home() {
                           </div>
                         </div>
                       )}
+
+                      {/* ======================================================== */}
+                      {/* TÜM ATILAN ÇAMAŞIRLAR LİSTESİ (TAKVİMİN ALTINDA)         */}
+                      {/* ======================================================== */}
+                      <div className="bg-white dark:bg-[#1E293B] rounded-2xl sm:rounded-3xl border border-[#E2E8F0] dark:border-[#334155] p-4 sm:p-6 shadow-xs space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0] dark:border-[#334155]">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <h4 className="text-sm sm:text-base font-black text-[#0F172A] dark:text-[#F1F5F9] tracking-tight">
+                              Tüm Atılan Çamaşırlar
+                            </h4>
+                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#0F172A] text-[#0284C7] dark:text-sky-300 border border-[#E2E8F0] dark:border-[#334155]">
+                              {filteredLaundryHistoryList.length} Kayıt
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {(
+                              [
+                                { key: "all", label: "Tümü" },
+                                { key: "Yıkanıyor", label: "Yıkanıyor" },
+                                { key: "Sırada", label: "Sırada" },
+                                { key: "Tamamlandı", label: "Tamamlandı" },
+                                { key: "İptal", label: "İptal" },
+                              ] as const
+                            ).map((item) => {
+                              const active = laundryListStatusFilter === item.key;
+                              return (
+                                <button
+                                  key={item.key}
+                                  type="button"
+                                  onClick={() => setLaundryListStatusFilter(item.key)}
+                                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer min-h-[44px] sm:min-h-[36px] ${
+                                    active
+                                      ? "bg-[#0284C7] text-white border-[#0369A1]"
+                                      : "bg-[#F8FAFC] dark:bg-[#0F172A] text-[#64748B] dark:text-[#94A3B8] border-[#E2E8F0] dark:border-[#334155] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
+                                  }`}
+                                >
+                                  {item.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {filteredLaundryHistoryList.length === 0 ? (
+                          <div className="p-6 text-center text-xs text-[#64748B] dark:text-[#94A3B8] bg-[#F8FAFC] dark:bg-[#0F172A] rounded-2xl border border-dashed border-[#E2E8F0] dark:border-[#334155]">
+                            Seçilen filtreye uygun çamaşır kaydı bulunmuyor.
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {filteredLaundryHistoryList.map((slot) => (
+                              <div
+                                key={slot.id}
+                                className="p-3.5 sm:p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors hover:border-[#0284C7]/50"
+                              >
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-black text-xs sm:text-sm text-[#0F172A] dark:text-[#F1F5F9]">
+                                      {slot.ogrenciAd}
+                                    </span>
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#64748B] dark:text-[#94A3B8]">
+                                      Oda {slot.odaNo}
+                                    </span>
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0284C7] dark:text-sky-300">
+                                      {cleanMachineName(slot.makineNo)}
+                                    </span>
+                                    <span
+                                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                        slot.durum === "Yıkanıyor"
+                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                                          : slot.durum === "Sırada"
+                                            ? "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800"
+                                            : slot.durum === "İptal"
+                                              ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                                              : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                                      }`}
+                                    >
+                                      {slot.durum}
+                                    </span>
+                                  </div>
+
+                                  <div className="text-[11px] sm:text-xs text-[#64748B] dark:text-[#94A3B8] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                    <span>
+                                      Tarih: <strong className="text-[#0F172A] dark:text-[#F1F5F9]">{formatLaundryTurkishDate(normalizeDateStr(slot.tarih)) || slot.tarih}</strong>
+                                    </span>
+                                    <span>•</span>
+                                    <span>
+                                      Saat: <strong className="font-mono text-[#0F172A] dark:text-[#F1F5F9]">{slot.saatAraligi}</strong>
+                                    </span>
+                                    {slot.not && (
+                                      <>
+                                        <span>•</span>
+                                        <span className="truncate max-w-full">{slot.not}</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  {slot.durum === "Sırada" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateLaundryStatus(slot.id, "Yıkanıyor")}
+                                      className="inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] sm:min-h-[36px] rounded-xl bg-emerald-600 hover:bg-emerald-700 border border-emerald-700 text-white font-bold text-xs leading-none cursor-pointer transition-all active:scale-95 shadow-xs"
+                                    >
+                                      Başlat
+                                    </button>
+                                  )}
+                                  {slot.durum === "Yıkanıyor" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateLaundryStatus(slot.id, "Tamamlandı")}
+                                      className="inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] sm:min-h-[36px] rounded-xl bg-[#0284C7] hover:bg-[#0369A1] border border-[#0369A1] text-white font-bold text-xs leading-none cursor-pointer transition-all active:scale-95 shadow-xs"
+                                    >
+                                      Bitir
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteLaundry(slot.id)}
+                                    className="inline-flex items-center justify-center px-3.5 py-2 min-h-[44px] sm:min-h-[36px] rounded-xl bg-white hover:bg-rose-50 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 hover:border-rose-300 font-bold text-xs leading-none cursor-pointer transition-all active:scale-95 shadow-2xs"
+                                    title="Kaydı Sil / İptal Et"
+                                  >
+                                    Sil
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   );
                 })()}
