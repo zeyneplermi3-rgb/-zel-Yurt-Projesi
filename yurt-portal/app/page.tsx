@@ -544,14 +544,23 @@ export default function Home() {
   const [laundryMachineFilter, setLaundryMachineFilter] = useState<string>("all");
   const [laundryListStatusFilter, setLaundryListStatusFilter] = useState<"all" | "Yıkanıyor" | "Sırada" | "Tamamlandı" | "İptal">("all");
   const [isAddLaundryModalOpen, setIsAddLaundryModalOpen] = useState(false);
-  const [newLaundry, setNewLaundry] = useState({
+  const [newLaundry, setNewLaundry] = useState<{
+    ogrenciAd: string;
+    odaNo: string;
+    makineNo: string;
+    tarih: string;
+    saatAraligi: string;
+    program?: "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma";
+    durum: "Yıkanıyor" | "Sırada" | "Tamamlandı";
+    not: string;
+  }>({
     ogrenciAd: "",
     odaNo: "101",
     makineNo: "Makine 1 (A-1)",
     tarih: "",
     saatAraligi: "09:00 - 10:30",
-    program: "Renkli & Karışık" as "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma",
-    durum: "Sırada" as "Yıkanıyor" | "Sırada" | "Tamamlandı",
+    program: "Renkli & Karışık",
+    durum: "Sırada",
     not: "",
   });
 
@@ -682,8 +691,8 @@ export default function Home() {
   const [newCustomMachine, setNewCustomMachine] = useState<{
     name: string;
     tur: "yikama" | "kurutma";
-    kapasiteKg: string | number;
-    blok: string;
+    kapasiteKg?: string | number;
+    blok?: string;
   }>({
     name: "",
     tur: "yikama",
@@ -711,10 +720,14 @@ export default function Home() {
     bildiren: "Öğrenci",
   });
 
-  const [newAnnouncement, setNewAnnouncement] = useState({
+  const [newAnnouncement, setNewAnnouncement] = useState<{
+    baslik: string;
+    icerik: string;
+    oncelik?: "Normal" | "Önemli" | "Acil";
+  }>({
     baslik: "",
     icerik: "",
-    oncelik: "Normal" as "Normal" | "Önemli" | "Acil",
+    oncelik: "Normal",
   });
 
   // Yemekhane Menüsü (Yönetici öğünler, saat tarifeleri ve kalori gösterimini seçebilir)
@@ -3410,12 +3423,12 @@ export default function Home() {
     }
 
     const cleanName = newCustomMachine.name.trim();
-    const cleanBlok = newCustomMachine.blok.trim();
+    const cleanBlok = (newCustomMachine.blok || "").trim();
     const displayName = cleanBlok ? `${cleanName} (${cleanBlok})` : cleanName;
 
     const parsedKapasite = typeof newCustomMachine.kapasiteKg === "string"
       ? parseFloat(newCustomMachine.kapasiteKg.trim())
-      : Number(newCustomMachine.kapasiteKg);
+      : Number(newCustomMachine.kapasiteKg ?? 0);
     const hasKapasite = !isNaN(parsedKapasite) && parsedKapasite > 0;
 
     const typeLabel = newCustomMachine.tur === "kurutma" ? "Kurutma" : "Yıkama";
@@ -4759,7 +4772,7 @@ export default function Home() {
       id: "anc-" + Date.now(),
       baslik: newAnnouncement.baslik.trim(),
       icerik: newAnnouncement.icerik.trim(),
-      oncelik: newAnnouncement.oncelik,
+      oncelik: newAnnouncement.oncelik || "Normal",
       tarih: new Date().toLocaleDateString("tr-TR"),
     };
 
