@@ -136,3 +136,31 @@ ALTER TABLE public.push_tokens ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "push_tokens_tum" ON public.push_tokens;
 CREATE POLICY "push_tokens_tum" ON public.push_tokens FOR ALL USING (true) WITH CHECK (true);
+
+-- 8. MUTFAK STOK TAKİBİ (YAPAY ZEKA MENÜ VE MALİYET PLANLAYICI)
+CREATE TABLE IF NOT EXISTS public.mutfak_stok (
+    id TEXT PRIMARY KEY,
+    yurt_id UUID REFERENCES public.yurtlar(id) ON DELETE CASCADE,
+    malzeme_adi VARCHAR(150) NOT NULL,
+    kategori VARCHAR(60) NOT NULL DEFAULT 'Diğer',
+    miktar NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    birim VARCHAR(20) NOT NULL DEFAULT 'kg',
+    kritik_esik NUMERIC(10, 2) NOT NULL DEFAULT 2,
+    birim_fiyat NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    son_guncelleme TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_mutfak_stok_yurt
+    ON public.mutfak_stok (yurt_id);
+
+ALTER TABLE public.mutfak_stok ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "mutfak_stok_tum" ON public.mutfak_stok;
+CREATE POLICY "mutfak_stok_tum" ON public.mutfak_stok FOR ALL USING (true) WITH CHECK (true);
+
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.mutfak_stok;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
