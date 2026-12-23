@@ -5963,15 +5963,61 @@ export default function Home() {
           // Dinamik İstatistik Hesaplamaları
           const openTickets = maintenanceTickets.filter((t) => t.durum !== "Çözüldü").length;
 
-          // Filtrelenmiş Öğrenciler
-          const filteredStudents = students.filter((s) => {
-            const query = studentSearch.toLowerCase();
-            return (
-              s.adSoyad.toLowerCase().includes(query) ||
-              s.odaNo.toLowerCase().includes(query) ||
-              (s.eposta && s.eposta.toLowerCase().includes(query))
+          const getStudentFloor = (student: Student): number => {
+            const matchedRoom = rooms.find(
+              (r) => (r.odaNo || "").trim().toLowerCase() === (student.odaNo || "").trim().toLowerCase()
             );
-          });
+            if (matchedRoom && typeof matchedRoom.kat === "number" && !isNaN(matchedRoom.kat)) {
+              return matchedRoom.kat;
+            }
+            const numMatch = (student.odaNo || "").match(/\d+/);
+            if (numMatch) {
+              const num = parseInt(numMatch[0], 10);
+              if (!isNaN(num)) {
+                return num >= 100 ? Math.floor(num / 100) : 0;
+              }
+            }
+            return Number.MAX_SAFE_INTEGER;
+          };
+
+          const getFloorLabel = (floor: number): string => {
+            if (floor === Number.MAX_SAFE_INTEGER) return "Kat Belirtilmemiş";
+            if (floor === 0) return "Zemin Kat";
+            return `${floor}. Kat`;
+          };
+
+          // Filtrelenmiş ve Kata Göre Sıralanmış Öğrenciler (1. Kat -> 2. Kat -> 3. Kat...)
+          const filteredStudents = students
+            .filter((s) => {
+              const query = studentSearch.toLowerCase();
+              return (
+                s.adSoyad.toLowerCase().includes(query) ||
+                s.odaNo.toLowerCase().includes(query) ||
+                (s.eposta && s.eposta.toLowerCase().includes(query))
+              );
+            })
+            .sort((a, b) => {
+              const floorDiff = getStudentFloor(a) - getStudentFloor(b);
+              if (floorDiff !== 0) return floorDiff;
+              const roomDiff = (a.odaNo || "").localeCompare(b.odaNo || "", "tr", { numeric: true });
+              if (roomDiff !== 0) return roomDiff;
+              const bedDiff = (a.yatakNo || "").localeCompare(b.yatakNo || "", "tr", { numeric: true });
+              if (bedDiff !== 0) return bedDiff;
+              return (a.adSoyad || "").localeCompare(b.adSoyad || "", "tr");
+            });
+
+          const groupedStudentsByFloor = filteredStudents.reduce<
+            Array<{ floor: number; label: string; items: Student[] }>
+          >((groups, student) => {
+            const floor = getStudentFloor(student);
+            const lastGroup = groups[groups.length - 1];
+            if (lastGroup && lastGroup.floor === floor) {
+              lastGroup.items.push(student);
+            } else {
+              groups.push({ floor, label: getFloorLabel(floor), items: [student] });
+            }
+            return groups;
+          }, []);
 
           return (
             <div className="space-y-4 sm:space-y-6">
@@ -7937,54 +7983,67 @@ export default function Home() {
                           </div>
 
                           {/* Mobil Kart Görünümü */}
-                          <div className="sm:hidden space-y-3">
+                          <div className="sm:hidden space-y-4">
                             {filteredStudents.length === 0 ? (
                               <div className="p-6 text-center text-xs text-[#64748B] bg-[#F8FAFC] rounded-2xl border border-[#E2E8F0]">
                                 Kayıtlı öğrenci bulunamadı.
                               </div>
                             ) : (
-                              filteredStudents.map((std) => (
-                                <div
-                                  key={std.id}
-                                  className="bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 rounded-2xl space-y-2.5 shadow-xs"
-                                >
-                                  <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0">
-                                      <h4 className="font-bold text-[#0F172A] text-sm truncate">{std.adSoyad}</h4>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      <span className="px-2.5 py-1 rounded-lg bg-[#0284C7] text-white font-bold text-xs border border-[#0369A1]">
-                                        Oda {std.odaNo}
-                                      </span>
-                                      <span className="px-2 py-1 rounded-lg bg-white text-[#64748B] font-bold text-xs border border-[#E2E8F0]">
-                                        Kat {std.yatakNo}
-                                      </span>
-                                    </div>
+                              groupedStudentsByFloor.map((group) => (
+                                <div key={group.floor} className="space-y-2.5">
+                                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#F1F5F9] dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155]">
+                                    <span className="text-xs font-black text-[#0F172A] dark:text-[#F1F5F9] tracking-tight">
+                                      {group.label}
+                                    </span>
+                                    <span className="text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8]">
+                                      {group.items.length} Öğrenci
+                                    </span>
                                   </div>
 
-                                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedStudentForDetail(std)}
-                                      className="flex-1 py-1.5 px-2 bg-white hover:bg-[#F1F5F9] text-[#0F172A] font-bold rounded-lg text-xs border border-[#E2E8F0] transition-colors cursor-pointer text-center"
+                                  {group.items.map((std) => (
+                                    <div
+                                      key={std.id}
+                                      className="bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 rounded-2xl space-y-2.5 shadow-xs"
                                     >
-                                      Detay
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setEditingStudent(std)}
-                                      className="flex-1 py-1.5 px-2 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold rounded-lg text-xs transition-colors cursor-pointer text-center border border-[#0369A1]"
-                                    >
-                                      Düzenle
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteStudent(std.id, std.adSoyad)}
-                                      className="py-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-lg text-xs transition-colors cursor-pointer border border-rose-200"
-                                    >
-                                      Sil
-                                    </button>
-                                  </div>
+                                      <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                          <h4 className="font-bold text-[#0F172A] text-sm truncate">{std.adSoyad}</h4>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <span className="px-2.5 py-1 rounded-lg bg-[#0284C7] text-white font-bold text-xs border border-[#0369A1]">
+                                            Oda {std.odaNo}
+                                          </span>
+                                          <span className="px-2 py-1 rounded-lg bg-white text-[#64748B] font-bold text-xs border border-[#E2E8F0]">
+                                            Yatak {std.yatakNo}
+                                          </span>
+                                        </div>
+                                      </div>
+
+                                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+                                        <button
+                                          type="button"
+                                          onClick={() => setSelectedStudentForDetail(std)}
+                                          className="flex-1 min-h-[44px] py-1.5 px-2 bg-white hover:bg-[#F1F5F9] text-[#0F172A] font-bold rounded-lg text-xs border border-[#E2E8F0] transition-colors cursor-pointer text-center"
+                                        >
+                                          Detay
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setEditingStudent(std)}
+                                          className="flex-1 min-h-[44px] py-1.5 px-2 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold rounded-lg text-xs transition-colors cursor-pointer text-center border border-[#0369A1]"
+                                        >
+                                          Düzenle
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteStudent(std.id, std.adSoyad)}
+                                          className="min-h-[44px] py-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-lg text-xs transition-colors cursor-pointer border border-rose-200"
+                                        >
+                                          Sil
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ))}
                                 </div>
                               ))
                             )}
@@ -7996,7 +8055,7 @@ export default function Home() {
                               <thead className="bg-[#F8FAFC] text-[#64748B] uppercase tracking-wider text-[10px]">
                                 <tr>
                                   <th className="p-3 rounded-l-xl">Öğrenci</th>
-                                  <th className="p-3">Oda / Kat</th>
+                                  <th className="p-3">Oda / Yatak</th>
                                   <th className="p-3">E-Posta</th>
                                   <th className="p-3 rounded-r-xl text-right">İşlemler</th>
                                 </tr>
@@ -8009,50 +8068,64 @@ export default function Home() {
                                     </td>
                                   </tr>
                                 ) : (
-                                  filteredStudents.map((std) => (
-                                    <tr key={std.id} className="hover:bg-[#F8FAFC] transition-colors">
-                                      <td className="p-3">
-                                        <div className="font-bold text-[#0F172A] text-sm">{std.adSoyad}</div>
-                                      </td>
-                                      <td className="p-3">
-                                        <div className="inline-flex items-center gap-1.5">
-                                          <span className="px-2.5 py-1 rounded-lg bg-[#0284C7] text-white font-bold border border-[#0369A1]">
-                                            Oda {std.odaNo}
+                                  groupedStudentsByFloor.flatMap((group) => [
+                                    <tr key={`floor-${group.floor}`} className="bg-[#F1F5F9]">
+                                      <td colSpan={4} className="px-3 py-2">
+                                        <div className="flex items-center justify-between">
+                                          <span className="text-xs font-black text-[#0F172A] tracking-tight">
+                                            {group.label}
                                           </span>
-                                          <span className="px-2 py-1 rounded-lg bg-[#F8FAFC] text-[#64748B] font-bold border border-[#E2E8F0]">
-                                            Kat {std.yatakNo}
+                                          <span className="text-[11px] font-bold text-[#0284C7]">
+                                            {group.items.length} Öğrenci
                                           </span>
                                         </div>
                                       </td>
-                                      <td className="p-3">
-                                        <div className="text-[#0F172A] font-medium">{std.eposta}</div>
-                                      </td>
-                                      <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
-                                        <button
-                                          type="button"
-                                          onClick={() => setEditingStudent(std)}
-                                          className="px-2.5 py-1 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold rounded-lg text-[11px] cursor-pointer transition-colors border border-[#0369A1]"
-                                          title="Tüm bilgilerini ve oda/yatağını düzenle"
-                                        >
-                                          Düzenle
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setSelectedStudentForDetail(std)}
-                                          className="px-2.5 py-1 bg-[#F8FAFC] hover:bg-[#E2E8F0] text-[#0F172A] font-medium rounded-lg text-[11px] cursor-pointer border border-[#E2E8F0] transition-colors"
-                                        >
-                                          Kart
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeleteStudent(std.id, std.adSoyad)}
-                                          className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-lg text-[11px] cursor-pointer transition-colors border border-rose-200"
-                                        >
-                                          Sil
-                                        </button>
-                                      </td>
-                                    </tr>
-                                  ))
+                                    </tr>,
+                                    ...group.items.map((std) => (
+                                      <tr key={std.id} className="hover:bg-[#F8FAFC] transition-colors">
+                                        <td className="p-3">
+                                          <div className="font-bold text-[#0F172A] text-sm">{std.adSoyad}</div>
+                                        </td>
+                                        <td className="p-3">
+                                          <div className="inline-flex items-center gap-1.5">
+                                            <span className="px-2.5 py-1 rounded-lg bg-[#0284C7] text-white font-bold border border-[#0369A1]">
+                                              Oda {std.odaNo}
+                                            </span>
+                                            <span className="px-2 py-1 rounded-lg bg-[#F8FAFC] text-[#64748B] font-bold border border-[#E2E8F0]">
+                                              Yatak {std.yatakNo}
+                                            </span>
+                                          </div>
+                                        </td>
+                                        <td className="p-3">
+                                          <div className="text-[#0F172A] font-medium">{std.eposta}</div>
+                                        </td>
+                                        <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
+                                          <button
+                                            type="button"
+                                            onClick={() => setEditingStudent(std)}
+                                            className="px-2.5 py-1 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold rounded-lg text-[11px] cursor-pointer transition-colors border border-[#0369A1]"
+                                            title="Tüm bilgilerini ve oda/yatağını düzenle"
+                                          >
+                                            Düzenle
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setSelectedStudentForDetail(std)}
+                                            className="px-2.5 py-1 bg-[#F8FAFC] hover:bg-[#E2E8F0] text-[#0F172A] font-medium rounded-lg text-[11px] cursor-pointer border border-[#E2E8F0] transition-colors"
+                                          >
+                                            Kart
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteStudent(std.id, std.adSoyad)}
+                                            className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-lg text-[11px] cursor-pointer transition-colors border border-rose-200"
+                                          >
+                                            Sil
+                                          </button>
+                                        </td>
+                                      </tr>
+                                    )),
+                                  ])
                                 )}
                               </tbody>
                             </table>
