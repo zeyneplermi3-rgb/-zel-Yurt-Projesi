@@ -732,6 +732,7 @@ export default function Home() {
 
   // Yemekhane Menüsü (Yönetici öğünler, saat tarifeleri ve kalori gösterimini seçebilir)
   const [dailyMenu, setDailyMenu] = useState<DailyMenuType>(defaultDailyMenu);
+  const [isCalculatingCalories, setIsCalculatingCalories] = useState(false);
 
   // Günlük Yemek Katılım Bildirimi State'i (Öğrenci Varım / Yokum tercihleri)
   const [mealAttendance, setMealAttendance] = useState<MealAttendanceRecord[]>([]);
@@ -3932,12 +3933,104 @@ export default function Home() {
     }
   };
 
-  const handleSaveMenu = (e: React.FormEvent) => {
+  const requestMenuCalories = async (
+    kahvaltiText: string,
+    aksamText: string
+  ): Promise<{ kahvaltiKalori: string; aksamKalori: string } | null> => {
+    try {
+      const res = await fetch("/api/ai/menu-calories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kahvalti: kahvaltiText,
+          aksam: aksamText,
+        }),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        ok?: boolean;
+        kahvalti?: { label?: string };
+        aksam?: { label?: string };
+      };
+      if (!data.ok) return null;
+      return {
+        kahvaltiKalori: data.kahvalti?.label || "",
+        aksamKalori: data.aksam?.label || "",
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const handleCalculateSingleMealCalorie = async (mealType: "kahvalti" | "aksam") => {
+    const text = mealType === "kahvalti" ? dailyMenu.kahvalti : dailyMenu.aksam;
+    if (!text.trim()) {
+      showToast("Kalori hesaplamak için önce yemek içeriğini yazınız.");
+      return;
+    }
+    setIsCalculatingCalories(true);
+    try {
+      const result = await requestMenuCalories(
+        mealType === "kahvalti" ? text : "",
+        mealType === "aksam" ? text : ""
+      );
+      if (!result) {
+        showToast("Kalori şu anda hesaplanamadı.");
+        return;
+      }
+      const computedLabel =
+        mealType === "kahvalti" ? result.kahvaltiKalori : result.aksamKalori;
+      setDailyMenu((prev) => ({
+        ...prev,
+        ...(mealType === "kahvalti"
+          ? { kahvaltiKalori: computedLabel }
+          : { aksamKalori: computedLabel }),
+      }));
+      if (computedLabel) {
+        showToast(
+          `${mealType === "kahvalti" ? "Kahvaltı" : "Akşam yemeği"} tahmini kalorisi: ${computedLabel}`
+        );
+      }
+    } finally {
+      setIsCalculatingCalories(false);
+    }
+  };
+
+  const handleSaveMenu = async (e: React.FormEvent) => {
     e.preventDefault();
     const todayKey = getTodayDateKey();
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+
+    let nextKahvaltiKalori = dailyMenu.kahvalti.trim() ? dailyMenu.kahvaltiKalori : "";
+    let nextAksamKalori = dailyMenu.aksam.trim() ? dailyMenu.aksamKalori : "";
+
+    const needsKahvaltiCalc = Boolean(dailyMenu.kahvalti.trim() && !nextKahvaltiKalori.trim());
+    const needsAksamCalc = Boolean(dailyMenu.aksam.trim() && !nextAksamKalori.trim());
+
+    if (needsKahvaltiCalc || needsAksamCalc) {
+      setIsCalculatingCalories(true);
+      try {
+        const calc = await requestMenuCalories(
+          needsKahvaltiCalc ? dailyMenu.kahvalti : "",
+          needsAksamCalc ? dailyMenu.aksam : ""
+        );
+        if (calc) {
+          if (needsKahvaltiCalc && calc.kahvaltiKalori) {
+            nextKahvaltiKalori = calc.kahvaltiKalori;
+          }
+          if (needsAksamCalc && calc.aksamKalori) {
+            nextAksamKalori = calc.aksamKalori;
+          }
+        }
+      } finally {
+        setIsCalculatingCalories(false);
+      }
+    }
+
     const updated = {
       ...dailyMenu,
+      kahvaltiKalori: nextKahvaltiKalori,
+      aksamKalori: nextAksamKalori,
       tarih: todayKey,
     };
     setDailyMenu(updated);
@@ -4305,13 +4398,30 @@ export default function Home() {
     } catch { }
   };
 
-  const handleApplyAiMenuToForm = (mealType: "aksam" | "kahvalti", dishesText: string) => {
+  const handleApplyAiMenuToForm = async (mealType: "aksam" | "kahvalti", dishesText: string) => {
     setDailyMenu((prev) => ({
       ...prev,
       gorunumModu: prev.gorunumModu === "birlikte" ? "birlikte" : "tek",
       aktifOgun: mealType,
-      ...(mealType === "kahvalti" ? { kahvalti: dishesText } : { aksam: dishesText }),
+      ...(mealType === "kahvalti"
+        ? { kahvalti: dishesText, kahvaltiKalori: "" }
+        : { aksam: dishesText, aksamKalori: "" }),
     }));
+    const calc = await requestMenuCalories(
+      mealType === "kahvalti" ? dishesText : "",
+      mealType === "aksam" ? dishesText : ""
+    );
+    if (calc) {
+      setDailyMenu((prev) => ({
+        ...prev,
+        ...(mealType === "kahvalti" && calc.kahvaltiKalori
+          ? { kahvaltiKalori: calc.kahvaltiKalori }
+          : {}),
+        ...(mealType === "aksam" && calc.aksamKalori
+          ? { aksamKalori: calc.aksamKalori }
+          : {}),
+      }));
+    }
   };
 
   const handleSelectMealMode = (mode: "kahvalti" | "aksam" | "birlikte") => {
@@ -6506,11 +6616,41 @@ export default function Home() {
                                 <textarea
                                   rows={3}
                                   value={dailyMenu.kahvalti}
-                                  onChange={(e) => setDailyMenu({ ...dailyMenu, kahvalti: e.target.value })}
+                                  onChange={(e) =>
+                                    setDailyMenu({
+                                      ...dailyMenu,
+                                      kahvalti: e.target.value,
+                                      kahvaltiKalori: "",
+                                    })
+                                  }
                                   placeholder="Kahvaltı içeriğini girin (Enter ile alt alta listeleyebilirsiniz)..."
                                   style={{ minHeight: "92px", height: "92px" }}
                                   className="w-full bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 py-2.5 text-xs sm:text-sm text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/20 leading-relaxed resize-none shadow-2xs transition-colors"
                                 />
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                  <div className="flex items-center gap-2 flex-1 min-w-[160px]">
+                                    <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] shrink-0">
+                                      Kalori:
+                                    </span>
+                                    <input
+                                      type="text"
+                                      value={dailyMenu.kahvaltiKalori}
+                                      onChange={(e) =>
+                                        setDailyMenu({ ...dailyMenu, kahvaltiKalori: e.target.value })
+                                      }
+                                      placeholder="Otomatik hesaplanır (örn: 620 kcal)"
+                                      className="w-full bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-lg px-2.5 py-1.5 text-xs text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0284C7] min-h-[36px]"
+                                    />
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={isCalculatingCalories}
+                                    onClick={() => handleCalculateSingleMealCalorie("kahvalti")}
+                                    className="px-3 py-1.5 min-h-[36px] rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 text-[#0284C7] dark:text-[#38BDF8] border border-sky-200 dark:border-sky-800/50 font-bold text-[11px] cursor-pointer transition-colors disabled:opacity-50 shrink-0"
+                                  >
+                                    {isCalculatingCalories ? "Hesaplanıyor..." : "AI Kalori Hesapla"}
+                                  </button>
+                                </div>
                               </div>
                             )}
 
@@ -6531,11 +6671,41 @@ export default function Home() {
                                 <textarea
                                   rows={3}
                                   value={dailyMenu.aksam}
-                                  onChange={(e) => setDailyMenu({ ...dailyMenu, aksam: e.target.value })}
+                                  onChange={(e) =>
+                                    setDailyMenu({
+                                      ...dailyMenu,
+                                      aksam: e.target.value,
+                                      aksamKalori: "",
+                                    })
+                                  }
                                   placeholder="Akşam menüsü içeriğini girin (Enter ile alt alta listeleyebilirsiniz)..."
                                   style={{ minHeight: "92px", height: "92px" }}
                                   className="w-full bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 py-2.5 text-xs sm:text-sm text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/20 leading-relaxed resize-none shadow-2xs transition-colors"
                                 />
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                  <div className="flex items-center gap-2 flex-1 min-w-[160px]">
+                                    <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] shrink-0">
+                                      Kalori:
+                                    </span>
+                                    <input
+                                      type="text"
+                                      value={dailyMenu.aksamKalori}
+                                      onChange={(e) =>
+                                        setDailyMenu({ ...dailyMenu, aksamKalori: e.target.value })
+                                      }
+                                      placeholder="Otomatik hesaplanır (örn: 880 kcal)"
+                                      className="w-full bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-lg px-2.5 py-1.5 text-xs text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0284C7] min-h-[36px]"
+                                    />
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={isCalculatingCalories}
+                                    onClick={() => handleCalculateSingleMealCalorie("aksam")}
+                                    className="px-3 py-1.5 min-h-[36px] rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 text-[#0284C7] dark:text-[#38BDF8] border border-sky-200 dark:border-sky-800/50 font-bold text-[11px] cursor-pointer transition-colors disabled:opacity-50 shrink-0"
+                                  >
+                                    {isCalculatingCalories ? "Hesaplanıyor..." : "AI Kalori Hesapla"}
+                                  </button>
+                                </div>
                               </div>
                             )}
                           </div>
@@ -6545,9 +6715,10 @@ export default function Home() {
                         <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
                           <button
                             type="submit"
-                            className="w-full sm:flex-1 py-3 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold rounded-xl cursor-pointer shadow-xs transition-colors flex items-center justify-center gap-2 border border-[#0369A1]"
+                            disabled={isCalculatingCalories}
+                            className="w-full sm:flex-1 py-3 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold rounded-xl cursor-pointer shadow-xs transition-colors flex items-center justify-center gap-2 border border-[#0369A1] disabled:opacity-60 min-h-[44px]"
                           >
-                            Menüyü Kaydet ve Yayınla
+                            {isCalculatingCalories ? "Kalori Hesaplanıyor ve Kaydediliyor..." : "Menüyü Kaydet ve Yayınla"}
                           </button>
                           <button
                             type="button"
