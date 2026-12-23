@@ -1268,6 +1268,44 @@ export default function Home() {
           localStorage.setItem(`yurtify_${curYurtId}_menu`, JSON.stringify(mappedMenu));
         }
 
+        // Mevcut menüde yemek girilmiş ancak kalori henüz hesaplanmamışsa otomatik hesapla
+        if (
+          isToday &&
+          ((mappedMenu.kahvalti.trim() && !mappedMenu.kahvaltiKalori.trim()) ||
+            (mappedMenu.aksam.trim() && !mappedMenu.aksamKalori.trim()))
+        ) {
+          const missingK = mappedMenu.kahvalti.trim() && !mappedMenu.kahvaltiKalori.trim() ? mappedMenu.kahvalti : "";
+          const missingA = mappedMenu.aksam.trim() && !mappedMenu.aksamKalori.trim() ? mappedMenu.aksam : "";
+          requestMenuCalories(missingK, missingA).then((calc) => {
+            if (!calc) return;
+            const enrichedMenu: DailyMenuType = {
+              ...mappedMenu,
+              kahvaltiKalori: mappedMenu.kahvaltiKalori || calc.kahvaltiKalori || "",
+              aksamKalori: mappedMenu.aksamKalori || calc.aksamKalori || "",
+            };
+            if (
+              enrichedMenu.kahvaltiKalori !== mappedMenu.kahvaltiKalori ||
+              enrichedMenu.aksamKalori !== mappedMenu.aksamKalori
+            ) {
+              setDailyMenu(enrichedMenu);
+              if (typeof window !== "undefined") {
+                localStorage.setItem(`yurtify_${curYurtId}_menu`, JSON.stringify(enrichedMenu));
+                localStorage.setItem("yurtify_menu", JSON.stringify(enrichedMenu));
+              }
+              supabase
+                .from("yemekhane_menu")
+                .update({
+                  kahvalti_kalori: enrichedMenu.kahvaltiKalori,
+                  aksam_kalori: enrichedMenu.aksamKalori,
+                })
+                .eq("id", mRow.id)
+                .then(({ error }) => {
+                  if (error) console.warn("Menü kalori güncelleme uyarısı:", error.message);
+                });
+            }
+          });
+        }
+
         // Günün yemek değerlendirmelerini saatler.ratings içinden veya yerel hafızadan yükle
         let loadedRatings: MealRatingRecord[] = [];
         if (mRow.saatler && Array.isArray(mRow.saatler.ratings)) {
