@@ -2,12 +2,12 @@
 -- YURTIFY - SUPABASE RLS SIKILASTIRMA MIGRASYONU (A01-03 REMEDIATION)
 -- ==============================================================================
 -- ONEMLI ON KOSUL:
--- Bu SQL betigini calistirmadan ONCE asagidaki iki adimin tamamlanmis olmasi
--- gerekir; aksi halde tarayicidaki dogrudan Anon Key sorgulari durur:
---   1. Vercel ve .env.local ortamina SUPABASE_SERVICE_ROLE_KEY eklenmelidir.
---   2. Istemci tarafindaki (app/page.tsx) tum dogrudan `supabase.from(...)`
---      cagrilari sunucu API rotalari uzerinden (httpOnly oturum dogrulamasi +
---      service_role anahtari ile) yapilacak sekilde tasinmalidir.
+-- Istemci tarafindaki tum veritabanı sorgulari Next.js sunucu API rotalarina
+-- (/api/portal/data, /api/portal/mutate, /api/notifications/token) tasinmistir.
+-- Bu SQL betigini Supabase SQL Editor'de calistirmadan ONCE asagidaki tek adimin
+-- tamamlanmis olmasi gerekir; aksi halde sunucu rotalari anon anahtara duser:
+--   1. Vercel Environment Variables ve .env.local ortamina
+--      SUPABASE_SERVICE_ROLE_KEY eklenmelidir (Supabase Settings > API).
 --
 -- Asagidaki komutlar `anon` (genel tarayici) rolunun tablolara dogrudan
 -- okuma/yazma yetkisini kaldirir; yalnizca `service_role` (sunucu) tam erisime
