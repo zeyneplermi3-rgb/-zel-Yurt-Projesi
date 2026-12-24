@@ -49,10 +49,13 @@ interface StudentPortalViewProps {
     gunTipi: string;
     gorunumModu: "tek" | "birlikte";
     aktifOgun: "kahvalti" | "aksam";
+    kaloriGoster?: boolean;
     kahvalti: string;
     kahvaltiSaat: string;
+    kahvaltiKalori?: string;
     aksam: string;
     aksamSaat: string;
+    aksamKalori?: string;
     tarih?: string;
   };
   announcements: Announcement[];
@@ -638,12 +641,15 @@ export default function StudentPortalView({
     time: string,
     content: string,
     emptyMessage: string,
-    readyLabel: string
+    readyLabel: string,
+    calories?: string
   ) => {
     const items = content
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean);
+    const showCalorieBadge =
+      dailyMenu.kaloriGoster !== false && items.length > 0 && Boolean(calories?.trim());
 
     return (
       <div className="p-4 sm:p-5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-3 shadow-xs">
@@ -674,8 +680,15 @@ export default function StudentPortalView({
           </p>
         )}
 
-        <div className="text-xs text-stone-500 pt-2.5 border-t border-[#E2E8F0] flex justify-between items-center">
-          <span className="text-stone-500 text-xs font-medium">Günün Servisi</span>
+        <div className="text-xs text-stone-500 pt-2.5 border-t border-[#E2E8F0] flex flex-wrap justify-between items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-stone-500 text-xs font-medium">Günün Servisi</span>
+            {showCalorieBadge && (
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50">
+                Tahmini: ~{calories?.trim()}
+              </span>
+            )}
+          </div>
           {items.length > 0 ? (
             <span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> {readyLabel}
@@ -752,14 +765,16 @@ export default function StudentPortalView({
                   dailyMenu.kahvaltiSaat,
                   dailyMenu.kahvalti,
                   "Günün kahvaltı menüsü henüz girilmedi.",
-                  "Servis Hazır"
+                  "Servis Hazır",
+                  dailyMenu.kahvaltiKalori
                 )}
                 {renderMealCard(
                   "Akşam Yemeği",
                   dailyMenu.aksamSaat,
                   dailyMenu.aksam,
                   "Günün akşam yemeği menüsü henüz girilmedi.",
-                  "Sıcak Servis"
+                  "Sıcak Servis",
+                  dailyMenu.aksamKalori
                 )}
               </div>
             ) : dailyMenu.aktifOgun === "kahvalti" ? (
@@ -768,7 +783,8 @@ export default function StudentPortalView({
                 dailyMenu.kahvaltiSaat,
                 dailyMenu.kahvalti,
                 "Günün kahvaltı menüsü henüz girilmedi.",
-                "Servis Hazır"
+                "Servis Hazır",
+                dailyMenu.kahvaltiKalori
               )
             ) : (
               renderMealCard(
@@ -776,7 +792,8 @@ export default function StudentPortalView({
                 dailyMenu.aksamSaat,
                 dailyMenu.aksam,
                 "Günün akşam yemeği menüsü henüz girilmedi.",
-                "Sıcak Servis"
+                "Sıcak Servis",
+                dailyMenu.aksamKalori
               )
             )}
 
@@ -1067,8 +1084,13 @@ export default function StudentPortalView({
               });
             };
 
-            const washMachines = machinesList.filter((m) => m.tur !== "kurutma");
-            const dryMachines = machinesList.filter((m) => m.tur === "kurutma");
+            const isDryerMachine = (m: (typeof machinesList)[0]) =>
+              m.tur === "kurutma" ||
+              (m.tip || "").toLowerCase().includes("kurutma") ||
+              (m.id || "").includes("Kurutma");
+
+            const washMachines = machinesList.filter((m) => !isDryerMachine(m));
+            const dryMachines = machinesList.filter(isDryerMachine);
 
             const washTotal = washMachines.length;
             const washBusy = washMachines.filter(isMachineBusy).length;
@@ -1081,7 +1103,11 @@ export default function StudentPortalView({
             const dryPercent = dryTotal > 0 ? Math.round((dryBusy / dryTotal) * 100) : 0;
 
             return (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+              <div
+                className={`grid gap-3.5 sm:gap-4 ${
+                  dryTotal > 0 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
+                }`}
+              >
                 {/* Yıkama Doluluk Durumu */}
                 <div className="bg-white dark:bg-[#1E293B] p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#334155] shadow-xs space-y-3">
                   <div className="flex items-center justify-between">
@@ -1111,34 +1137,36 @@ export default function StudentPortalView({
                   </div>
                 </div>
 
-                {/* Kurutma Doluluk Durumu */}
-                <div className="bg-white dark:bg-[#1E293B] p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#334155] shadow-xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm sm:text-base font-bold text-stone-900 dark:text-[#F1F5F9]">
-                      Kurutma Doluluk Durumu
-                    </h4>
-                    <span className="text-sm sm:text-base font-bold text-amber-500 dark:text-amber-400">
-                      %{dryPercent} Dolu
-                    </span>
-                  </div>
+                {/* Kurutma Doluluk Durumu (Yalnızca sistemde kurutma makinesi varsa görünür) */}
+                {dryTotal > 0 && (
+                  <div className="bg-white dark:bg-[#1E293B] p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] dark:border-[#334155] shadow-xs space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm sm:text-base font-bold text-stone-900 dark:text-[#F1F5F9]">
+                        Kurutma Doluluk Durumu
+                      </h4>
+                      <span className="text-sm sm:text-base font-bold text-amber-500 dark:text-amber-400">
+                        %{dryPercent} Dolu
+                      </span>
+                    </div>
 
-                  {/* İlerleme Çubuğu (Gradient Bar) */}
-                  <div className="w-full h-2.5 bg-stone-100 dark:bg-[#0F172A] rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500"
-                      style={{ width: `${dryPercent}%` }}
-                    />
-                  </div>
+                    {/* İlerleme Çubuğu (Gradient Bar) */}
+                    <div className="w-full h-2.5 bg-stone-100 dark:bg-[#0F172A] rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-500 bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500"
+                        style={{ width: `${dryPercent}%` }}
+                      />
+                    </div>
 
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-stone-500 dark:text-stone-400 font-medium">
-                      {dryBusy} Makine Çalışıyor
-                    </span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                      {dryFree} Makine Müsait (Boş)
-                    </span>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-stone-500 dark:text-stone-400 font-medium">
+                        {dryBusy} Makine Çalışıyor
+                      </span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                        {dryFree} Makine Müsait (Boş)
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             );
           })()}
