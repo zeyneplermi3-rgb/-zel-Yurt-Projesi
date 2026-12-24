@@ -24,7 +24,7 @@
   .slide {
     width: 1280px;
     height: 720px;
-    padding: 40px 54px 36px 54px;
+    padding: 38px 54px 32px 54px;
     background: #FFFFFF;
     position: relative;
     overflow: hidden;
@@ -47,8 +47,8 @@
     justify-content: space-between;
     align-items: center;
     border-bottom: 2px solid #E2E8F0;
-    padding-bottom: 12px;
-    margin-bottom: 18px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
   }
   .slide-cover .topbar {
     border-bottom-color: rgba(255,255,255,0.2);
@@ -57,8 +57,7 @@
     display: inline-block;
     font-size: 12px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.04em;
     color: #0284C7;
     background: #E0F2FE;
     padding: 5px 12px;
@@ -84,7 +83,7 @@
     margin-bottom: 14px;
   }
   h2 {
-    font-size: 28px;
+    font-size: 27px;
     font-weight: 800;
     color: #0F172A;
     margin-bottom: 14px;
@@ -111,13 +110,19 @@
   .grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 22px;
+    gap: 20px;
     align-items: stretch;
   }
   .grid-3 {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
-    gap: 18px;
+    gap: 16px;
+    align-items: stretch;
+  }
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
     align-items: stretch;
   }
   .card {
@@ -138,11 +143,214 @@
     border-radius: 16px;
     padding: 18px 20px;
   }
+  .card-ok {
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    border-radius: 16px;
+    padding: 18px 20px;
+  }
+  .lead-box {
+    background: #0F172A;
+    color: #FFFFFF;
+    border-radius: 16px;
+    padding: 18px 24px;
+    margin-bottom: 18px;
+    font-size: 17px;
+    line-height: 1.5;
+  }
+  .lead-box strong {
+    color: #38BDF8;
+  }
+  .solve-card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-top: 4px solid #0284C7;
+    border-radius: 16px;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .solve-prob {
+    font-size: 13.5px;
+    color: #64748B;
+    margin-bottom: 10px;
+    line-height: 1.45;
+  }
+  .solve-ans {
+    font-size: 14.5px;
+    color: #0F172A;
+    font-weight: 600;
+    line-height: 1.45;
+    padding-top: 10px;
+    border-top: 1px dashed #CBD5E1;
+  }
+  .survey-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  .survey-card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .survey-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0F172A;
+    min-height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 4px;
+  }
+  .survey-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .survey-badge {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #6B21A8;
+    background: #F3E8FF;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  .legend-bar {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .timeline-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .step-pill {
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
+    border-left: 5px solid #0284C7;
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .step-date {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #0284C7;
+    margin-bottom: 4px;
+  }
+  .step-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0F172A;
+    margin-bottom: 4px;
+  }
+  .step-desc {
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.38;
+  }
+  .tech-card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tech-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .tech-name {
+    font-size: 16px;
+    font-weight: 800;
+    color: #0F172A;
+  }
+  .tech-role {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #0369A1;
+    background: #E0F2FE;
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .tech-why {
+    font-size: 14px;
+    color: #334155;
+    line-height: 1.48;
+  }
+  .evo-row {
+    display: grid;
+    grid-template-columns: 140px 1fr 44px 1fr;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .evo-ver {
+    background: #0F172A;
+    color: #FFFFFF;
+    border-radius: 12px;
+    padding: 14px 10px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .evo-before {
+    background: #FFF1F2;
+    border: 1px solid #FECDD3;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    color: #881337;
+    line-height: 1.4;
+  }
+  .evo-arrow {
+    text-align: center;
+    font-size: 20px;
+    font-weight: 800;
+    color: #0284C7;
+  }
+  .evo-after {
+    background: #F0FDF4;
+    border: 1px solid #BBF7D0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    color: #14532D;
+    line-height: 1.4;
+  }
   ul {
     list-style: none;
   }
   li {
-    font-size: 15.5px;
+    font-size: 15px;
     line-height: 1.48;
     color: #1E293B;
     margin-bottom: 9px;
@@ -153,7 +361,7 @@
     content: "";
     position: absolute;
     left: 0;
-    top: 9px;
+    top: 8px;
     width: 6px;
     height: 6px;
     border-radius: 50%;
@@ -162,59 +370,8 @@
   .card-warn li::before {
     background: #E11D48;
   }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 14px;
-    background: #FFFFFF;
-    border-radius: 12px;
-    overflow: hidden;
-    border: 1px solid #E2E8F0;
-  }
-  th {
-    background: #0F172A;
-    color: #FFFFFF;
-    text-align: left;
-    padding: 10px 14px;
-    font-weight: 700;
-    font-size: 13.5px;
-  }
-  td {
-    padding: 9px 14px;
-    border-bottom: 1px solid #E2E8F0;
-    color: #1E293B;
-    vertical-align: top;
-    line-height: 1.4;
-  }
-  tr:last-child td {
-    border-bottom: none;
-  }
-  tr:nth-child(even) td {
-    background: #F8FAFC;
-  }
-  .stat-row {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    margin-top: 16px;
-  }
-  .stat-box {
-    background: #F0F9FF;
-    border: 1px solid #BAE6FD;
-    border-radius: 14px;
-    padding: 14px 16px;
-    text-align: center;
-  }
-  .stat-num {
-    font-size: 28px;
-    font-weight: 800;
-    color: #0284C7;
-  }
-  .stat-label {
-    font-size: 12.5px;
-    color: #334155;
-    margin-top: 4px;
-    font-weight: 600;
+  .card-ok li::before {
+    background: #16A34A;
   }
   .shot-grid {
     display: grid;
@@ -273,7 +430,7 @@
   .formula-box {
     background: #0F172A;
     color: #FFFFFF;
-    padding: 16px 22px;
+    padding: 15px 22px;
     border-radius: 14px;
     font-size: 17px;
     font-weight: 700;
@@ -291,7 +448,7 @@
     color: #64748B;
     border-top: 1px solid #E2E8F0;
     padding-top: 10px;
-    margin-top: 14px;
+    margin-top: 12px;
   }
   .slide-cover .footer {
     border-top-color: rgba(255,255,255,0.2);
@@ -331,7 +488,6 @@
     font-weight: 700;
   }
   .badge-ok { background: #DCFCE7; color: #166534; }
-  .badge-blue { background: #E0F2FE; color: #0369A1; }
 </style>
 </head>
 <body>
@@ -340,13 +496,13 @@
 <section class="slide slide-cover">
   <div class="topbar">
     <span class="tag">SENG211 Software Project Management • AYBU</span>
-    <span class="speaker">Sunum Süresi: 20 Dakika • 12 Slayt</span>
+    <span class="speaker">Sunum Süresi: 20 Dakika • 13 Slayt</span>
   </div>
   <div class="content">
     <h1>Yurtify<br/>Yurt Yönetim &amp; Öğrenci Bilgi Sistemi</h1>
     <p class="subtitle">
-      Özel kız öğrenci yurtları için çamaşırhane sıra takibi, yemekhane menü/katılım yönetimi,
-      oda arıza takibi ve anlık bildirimleri tek merkezde toplayan mobil öncelikli web platformu.
+      Özel kız öğrenci yurtları için çamaşırhane sıra takibi, yemekhane menü ve katılım yönetimi,
+      oda arıza takibi ve anlık bildirimleri tek çatı altında toplayan mobil öncelikli web platformu.
     </p>
     <div class="cover-meta">
       <div class="cover-card">
@@ -365,194 +521,252 @@
   </div>
   <div class="footer">
     <span>Yurtify DMS • 24.12.2026</span>
-    <span>Slayt 1 / 12</span>
+    <span>Slayt 1 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 2: PROBLEM VE HIKAYEMIZ -->
+<!-- SLAYT 2: YURTIFY NEDIR VE NELERI COZDU -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">1. Problem ve Projenin Doğuşu</span>
+    <span class="tag">1. Yurtify Nedir?</span>
     <span class="speaker">Konuşmacı: Zeynep Lermi</span>
   </div>
-  <h2>Fikir Nasıl Ortaya Çıktı ve Hangi Sorunu Çözdük?</h2>
+  <h2>Yurtify Nedir ve Yurtlardaki Hangi Sorunları Çözdü?</h2>
   <div class="content">
-    <div class="grid-2">
-      <div class="card">
-        <h3>Saha Araştırması ve Kıvılcım Anı</h3>
-        <ul>
-          <li>İlk 12 günde klinik, kurs ve hukuk bürolarıyla görüştük; bütçe ayrılmadığı için fikirler elendi.</li>
-          <li>Tuğrul Bey'in <strong>2D'den 3D'ye görüntü dönüştürme</strong> önerisi yüksek risk/kapsam nedeniyle reddedildi.</li>
-          <li>Yurdumuzda çarşaf değişim defterinde yarım saat imza beklerken ve Anna'nın yurtta yaşadığı sorunlarla birleşince <strong>Yurtify</strong> doğdu.</li>
-          <li>Aybüke Karahan (Karahan Kız Yurdu) ile görüşülerek gerçek ihtiyaç doğrulandı.</li>
-        </ul>
-      </div>
-      <div class="card-accent">
-        <h3>Çözülen Günlük Yurt Problemleri</h3>
-        <ul>
-          <li><strong>Yemekhane:</strong> Menülerin WhatsApp'ta kaybolması, katılım sayısının bilinmemesi.</li>
-          <li><strong>Çamaşırhane:</strong> Kağıt defter sırası, çifte rezervasyon ve makine önünde boşuna bekleme.</li>
-          <li><strong>Arıza Takibi:</strong> Sözlü taleplerin unutulması ve öğrencinin durumu görememesi.</li>
-          <li><strong>Duyurular:</strong> Kesinti ve kural duyurularının öğrencilere zamanında ulaşmaması.</li>
-        </ul>
-      </div>
+    <div class="lead-box">
+      <strong>Yurtify</strong>, özel öğrenci yurtlarında yöneticiler ile öğrencileri tek platformda buluşturan,
+      kağıt listeleri ve dağınık mesajlaşma gruplarını ortadan kaldıran <strong>akıllı yurt otomasyon sistemidir</strong>.
     </div>
-    <div class="stat-row">
-      <div class="stat-box">
-        <div class="stat-num">%68.4</div>
-        <div class="stat-label">Makineleri dolu görmekten şikayetçi</div>
+    <div class="grid-4">
+      <div class="solve-card">
+        <div>
+          <h3>1. Çamaşırhane Kuyruğu</h3>
+          <p class="solve-prob"><strong>Önce:</strong> Kağıt defterle sıra yazılıyor, çifte randevu ve makine başında bekleme oluyordu.</p>
+        </div>
+        <p class="solve-ans"><strong>Çözüm:</strong> Canlı makine doluluğu, çakışma önleme, otomatik yedek sırası ve bitiş bildirimi.</p>
       </div>
-      <div class="stat-box">
-        <div class="stat-num">%92.1</div>
-        <div class="stat-label">Uzaktan makine doluluğu görmek istiyor</div>
+      <div class="solve-card">
+        <div>
+          <h3>2. Yemekhane &amp; Stok</h3>
+          <p class="solve-prob"><strong>Önce:</strong> Menü WhatsApp'ta kayboluyor, kaç öğrencinin yemek yiyeceği bilinmiyordu.</p>
+        </div>
+        <p class="solve-ans"><strong>Çözüm:</strong> Günlük menü + kalori, "Varım/Yokum" sayacı ve gerçek stokla AI maliyet planı.</p>
       </div>
-      <div class="stat-box">
-        <div class="stat-num">%89.5</div>
-        <div class="stat-label">Çamaşır bitince bildirim istiyor</div>
+      <div class="solve-card">
+        <div>
+          <h3>3. Oda Arıza Takibi</h3>
+          <p class="solve-prob"><strong>Önce:</strong> Sözlü bildirilen oda arızaları unutuluyor, öğrenci süreci takip edemiyordu.</p>
+        </div>
+        <p class="solve-ans"><strong>Çözüm:</strong> Odaya özel gizli arıza kaydı, canlı aşama rozetleri ve çözüm memnuniyet onayı.</p>
       </div>
-      <div class="stat-box">
-        <div class="stat-num">%84.2</div>
-        <div class="stat-label">Uygulamanın çok faydalı olacağını belirtti</div>
+      <div class="solve-card">
+        <div>
+          <h3>4. İletişim &amp; Duyuru</h3>
+          <p class="solve-prob"><strong>Önce:</strong> Su/elektrik kesintisi ve kural duyuruları sohbet spamı arasında kaçıyordu.</p>
+        </div>
+        <p class="solve-ans"><strong>Çözüm:</strong> Öncelikli duyuru panosu (Ekle/Düzenle/Sil) ve site kapalıyken bile gelen push bildirim.</p>
       </div>
     </div>
   </div>
   <div class="footer">
-    <span>Kaynak: 6 Öğrenci + 2 Personel Mülakatı ve Yurt Sakinleri Anketi</span>
-    <span>Slayt 2 / 12</span>
+    <span>Özel Ankara Karahan Kız Öğrenci Yurdunda aktif olarak kullanılmaktadır</span>
+    <span>Slayt 2 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 3: IS DAGILIMI VE TAKVIM -->
+<!-- SLAYT 3: ANKET GRAFIKLERI (BIREBIR) -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">2. İş Dağılımı ve Takvim</span>
+    <span class="tag">2. Yurt Sakinleri Anketi</span>
     <span class="speaker">Konuşmacı: Anna Demkiv</span>
   </div>
-  <h2>Ekip Görev Dağılımımız ve Proje Takvimi</h2>
+  <h2>Anket Bulgularımız (Birebir Anket Grafikleri)</h2>
   <div class="content">
-    <div class="grid-2" style="margin-bottom: 18px;">
+    <div class="survey-grid">
+      
+        <div class="survey-card">
+          <div class="survey-title">Soru 3: Makineleri Dolu Görmek Rahatsız Ediyor</div>
+          <div class="survey-body">
+            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 82.30 9.48 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 82.30 9.48 A 63.36 63.36 0 0 1 102.17 16.29 Z" fill="#DC3912" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 102.17 16.29 A 63.36 63.36 0 0 1 129.99 97.53 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 129.99 97.53 A 63.36 63.36 0 0 1 72.00 135.36 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 72.00 135.36 A 63.36 63.36 0 0 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.5" /><text x="109.2" y="63.3" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">23.7%</text><text x="93.5" y="108.9" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">18.4%</text><text x="32.7" y="76.0" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">50%</text></svg>
+            <div class="survey-badge">%68.4 Katılıyor</div>
+          </div>
+        </div>
+        
+        <div class="survey-card">
+          <div class="survey-title">Soru 4: Gitmeden Müsaitliği Görmek Kolaylaştırır</div>
+          <div class="survey-body">
+            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 82.30 9.48 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 82.30 9.48 A 63.36 63.36 0 0 1 102.17 16.29 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 102.17 16.29 A 63.36 63.36 0 0 1 129.99 46.47 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 129.99 46.47 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.5" /><text x="100.9" y="49.4" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">10.5%</text><text x="50.5" y="108.9" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">81.6%</text></svg>
+            <div class="survey-badge">%92.1 Katılıyor</div>
+          </div>
+        </div>
+        
+        <div class="survey-card">
+          <div class="survey-title">Soru 5: Çamaşır Bitince Bildirim Almak İsterim</div>
+          <div class="survey-body">
+            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 82.30 9.48 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 82.30 9.48 A 63.36 63.36 0 0 1 110.83 21.94 Z" fill="#DC3912" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 110.83 21.94 A 63.36 63.36 0 0 1 135.15 77.17 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 135.15 77.17 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.5" /><text x="108.0" y="60.2" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">15.8%</text><text x="43.1" y="102.6" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">73.7%</text></svg>
+            <div class="survey-badge">%89.5 Katılıyor</div>
+          </div>
+        </div>
+        
+        <div class="survey-card">
+          <div class="survey-title">Soru 7: Su/Elektrik Kesintisi & Arıza Bildirimi</div>
+          <div class="survey-body">
+            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 102.15 16.27 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 102.15 16.27 A 63.36 63.36 0 0 1 118.69 29.17 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 118.69 29.17 A 63.36 63.36 0 0 1 124.92 106.84 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 124.92 106.84 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.5" /><text x="111.2" y="72.9" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">21.1%</text><text x="37.4" y="94.6" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">65.8%</text></svg>
+            <div class="survey-badge">%86.9 Katılıyor</div>
+          </div>
+        </div>
+        
+        <div class="survey-card">
+          <div class="survey-title">Soru 8: Günlük Menü Yayınlanınca Bildirim</div>
+          <div class="survey-body">
+            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 92.69 12.11 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 92.69 12.11 A 63.36 63.36 0 0 1 102.15 16.27 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 102.15 16.27 A 63.36 63.36 0 0 1 133.40 87.65 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 133.40 87.65 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.5" /><text x="108.0" y="60.2" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">21.1%</text><text x="41.0" y="100.1" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">71.1%</text></svg>
+            <div class="survey-badge">%92.2 Katılıyor</div>
+          </div>
+        </div>
+        
+        <div class="survey-card">
+          <div class="survey-title">Soru 10: Bu Web Uygulaması Faydalı Olur mu?</div>
+          <div class="survey-body">
+            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 82.30 9.48 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 82.30 9.48 A 63.36 63.36 0 0 1 102.17 16.29 Z" fill="#DC3912" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 102.17 16.29 A 63.36 63.36 0 0 1 125.07 37.38 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 125.07 37.38 A 63.36 63.36 0 0 1 135.15 66.83 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.5" /><path d="M 72.00 72.00 L 135.15 66.83 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.5" /><text x="45.4" y="104.9" fill="#FFFFFF" font-size="11" font-weight="700" text-anchor="middle">76.3%</text></svg>
+            <div class="survey-badge">%84.2 Faydalı Buluyor</div>
+          </div>
+        </div>
+        
+    </div>
+    <div class="legend-bar">
+      <div class="legend-item"><span class="dot" style="background:#3366CC;"></span>1: Kesinlikle Katılmıyorum</div>
+      <div class="legend-item"><span class="dot" style="background:#DC3912;"></span>2: Katılmıyorum</div>
+      <div class="legend-item"><span class="dot" style="background:#FF9900;"></span>3: Kararsızım</div>
+      <div class="legend-item"><span class="dot" style="background:#109618;"></span>4: Katılıyorum</div>
+      <div class="legend-item"><span class="dot" style="background:#990099;"></span>5: Kesinlikle Katılıyorum</div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Kaynak: Yurtify Yurt Sakinleri Anketi (Karahan Yurdu ve diğer özel yurt öğrencileri)</span>
+    <span>Slayt 3 / 13</span>
+  </div>
+</section>
+
+<!-- SLAYT 4: IS DAGILIMI VE PROJE TAKVIMI (TABLOSUZ SADE SUNUM) -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">3. İş Dağılımı ve Takvim</span>
+    <span class="speaker">Konuşmacı: Anna Demkiv</span>
+  </div>
+  <h2>Ekip Görev Dağılımımız ve Süreç Çizelgemiz</h2>
+  <div class="content">
+    <div class="grid-2">
       <div class="card-accent">
         <h3>Zeynep Lermi (Proje Yöneticisi)</h3>
         <ul>
-          <li>Proje yönetimi, zaman takibi ve sponsor koordinasyonu</li>
-          <li>Günlük Yemek Menüsü, Kalori &amp; AI Stok/Maliyet Planlayıcı</li>
+          <li>Proje planı, zaman kontrolü ve müşteri (Aybüke Karahan) koordinasyonu</li>
+          <li>Günlük Yemek Menüsü, Kalori &amp; Yapay Zeka Stok/Maliyet Planlayıcı</li>
           <li>Arıza Bildirim &amp; Takip modülü</li>
-          <li>Ayarlar modülü, sunucu API katmanı ve Vercel yayın yönetimi</li>
+          <li>Ayarlar modülü, sunucu API katmanı ve Vercel canlı yayın yönetimi</li>
         </ul>
       </div>
       <div class="card">
         <h3>Anna Demkiv (Geliştirici &amp; Analist)</h3>
         <ul>
           <li>Rol tabanlı Giriş ekranı (Öğrenci, Yurt Müdürü, Beni Hatırla)</li>
-          <li>Çamaşırhane sıra/randevu ve yedek bekleme sırası modülü</li>
-          <li>Güvenlik testleri &amp; kontrolleri (OWASP A01 doğrulama)</li>
+          <li>Çamaşırhane sıra/randevu ve otomatik yedek sırası modülü</li>
+          <li>Güvenlik kontrolleri ve OWASP A01 doğrulama testleri</li>
           <li>Geçmiş Menüler paneli, öğrenci anketleri ve arayüz analizi</li>
         </ul>
       </div>
     </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Dönem</th>
-          <th>Yapılan İşler ve Kilometre Taşları</th>
-          <th>Çıktı</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><strong>30.09 – 26.10.2026</strong></td>
-          <td>Ekip seçimi, saha görüşmeleri, 6+2 mülakat, anket analizi ve Dark/Light mobil prototip</td>
-          <td>Prototip &amp; Analiz</td>
-        </tr>
-        <tr>
-          <td><strong>27.10 – 17.11.2026</strong></td>
-          <td>Resmi Charter imzası (10.11.2026), Supabase çoklu-yurt veritabanı ve çekirdek modüller</td>
-          <td>MVP Geliştirme</td>
-        </tr>
-        <tr>
-          <td><strong>18.11 – 30.11.2026</strong></td>
-          <td>6 öğrenci + 1 yönetici ile prototip testi, Firebase FCM bildirimler ve hata düzeltme</td>
-          <td>Sistem Testi &amp; UAT</td>
-        </tr>
-        <tr>
-          <td><strong>01.12 – 24.12.2026</strong></td>
-          <td>www.yurtify.com.tr yayını, AI mutfak planlayıcı, OWASP A01 güvenlik kapaması ve son düzeltmeler</td>
-          <td>Canlı Teslim (v3.0)</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="timeline-bar">
+      <div class="step-pill">
+        <div class="step-date">1. Aşama • 30.09 – 26.10</div>
+        <div class="step-title">Analiz &amp; Tasarım</div>
+        <div class="step-desc">6+2 mülakat, anket analizi, Koyu/Açık mobil prototip tasarımı.</div>
+      </div>
+      <div class="step-pill">
+        <div class="step-date">2. Aşama • 27.10 – 17.11</div>
+        <div class="step-title">Altyapı &amp; Geliştirme</div>
+        <div class="step-desc">Resmi Charter (10.11), Supabase veritabanı ve tüm modüller.</div>
+      </div>
+      <div class="step-pill">
+        <div class="step-date">3. Aşama • 18.11 – 30.11</div>
+        <div class="step-title">Prototip Testi &amp; FCM</div>
+        <div class="step-desc">6 öğrenci + 1 yönetici testi, push bildirimler ve hata giderme.</div>
+      </div>
+      <div class="step-pill">
+        <div class="step-date">4. Aşama • 01.12 – 24.12</div>
+        <div class="step-title">Canlı Yayın &amp; Güvenlik</div>
+        <div class="step-desc">www.yurtify.com.tr yayını, AI planlayıcı ve OWASP A01 kapaması.</div>
+      </div>
+    </div>
   </div>
   <div class="footer">
-    <span>Toplam Mühendislik Eforu: 240 Adam-Saat • Nakit Maliyet: 0 TL</span>
-    <span>Slayt 3 / 12</span>
+    <span>Her ekip üyesi sunumda kendi sorumluluk alanını bölünmeden anlatacaktır</span>
+    <span>Slayt 4 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 4: TEKNOLOJILER VE NEDEN TERCIH ETTIK -->
+<!-- SLAYT 5: TEKNOLOJILER VE NEDEN TERCIH ETTIK (TABLOSUZ KARTLAR) -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">3. Teknoloji Yığını</span>
+    <span class="tag">4. Kullandığımız Teknolojiler</span>
     <span class="speaker">Konuşmacı: Zeynep Lermi</span>
   </div>
-  <h2>Hangi Teknolojileri Kullandık ve Neden Tercih Ettik?</h2>
+  <h2>Hangi Araçları Kullandık ve Neden Bunları Seçtik?</h2>
   <div class="content">
-    <table>
-      <thead>
-        <tr>
-          <th style="width: 22%;">Teknoloji / Dil</th>
-          <th style="width: 23%;">Kullanıldığı Alan</th>
-          <th style="width: 55%;">Neden Bunu Tercih Ettik?</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><strong>Next.js 16 &amp; React 19</strong></td>
-          <td>Web Arayüzü &amp; API Rotaları</td>
-          <td>Hem frontend hem backend API'lerini tek projede hızlıca yazabilmek ve kolay Vercel yayını için.</td>
-        </tr>
-        <tr>
-          <td><strong>TypeScript 5</strong></td>
-          <td>Tüm Proje Kod Tabanı</td>
-          <td>Tip güvenliği ile öğrenci/yurt/randevu hatalarını daha derleme aşamasında yakalamak için.</td>
-        </tr>
-        <tr>
-          <td><strong>Tailwind CSS 4</strong></td>
-          <td>Mobil Öncelikli Tasarım</td>
-          <td>Karanlık/Aydınlık mod desteği ve 320px telefon ekranlarına hızlı uyum sağlamak için.</td>
-        </tr>
-        <tr>
-          <td><strong>Supabase (PostgreSQL)</strong></td>
-          <td>Veritabanı &amp; RLS Güvenliği</td>
-          <td>Ücretsiz katmanı 20-40 kişilik yurt için fazlasıyla yeterli; tablo ilişkileri ve RLS ile veri izolasyonu güçlü.</td>
-        </tr>
-        <tr>
-          <td><strong>Firebase FCM + GitHub Cron</strong></td>
-          <td>Anlık Bildirimler</td>
-          <td>Site kapalıyken bile telefona ücretsiz push bildirimi ve 5 dakikalık otomatik sıra kontrolü için.</td>
-        </tr>
-        <tr>
-          <td><strong>Gemini AI / Akıllı Motor</strong></td>
-          <td>Mutfak Stok &amp; Kalori</td>
-          <td>Gerçek stoktan menü/tarif üretmek, maliyeti otomatik hesaplamak ve kalori tahmini için.</td>
-        </tr>
-        <tr>
-          <td><strong>Google Analytics 4 &amp; Vercel</strong></td>
-          <td>İzleme ve Canlı Yayın</td>
-          <td>0 TL maliyetle aktif kullanım kanıtı sunmak ve GitHub üzerinden otomatik yayınlamak için.</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="grid-3">
+      <div class="tech-card">
+        <div class="tech-head">
+          <span class="tech-name">Next.js 16 &amp; React 19</span>
+          <span class="tech-role">Web &amp; API</span>
+        </div>
+        <p class="tech-why">Hem arayüzü hem sunucu API'lerini tek projede hızlı geliştirip tek tıkla yayınlayabilmek için seçtik.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-head">
+          <span class="tech-name">TypeScript &amp; Tailwind CSS</span>
+          <span class="tech-role">Kalite &amp; Mobil</span>
+        </div>
+        <p class="tech-why">Hataları daha yazarken yakalamak ve her telefon ekranına (320px+) kusursuz uyum sağlamak için seçtik.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-head">
+          <span class="tech-name">Supabase (PostgreSQL)</span>
+          <span class="tech-role">Veritabanı</span>
+        </div>
+        <p class="tech-why">Ücretsiz katmanı 20-40 kişilik yurt için fazlasıyla yeterli; çoklu-yurt izolasyonu ve RLS güvenliği güçlü.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-head">
+          <span class="tech-name">Firebase FCM &amp; Cron</span>
+          <span class="tech-role">Anlık Bildirim</span>
+        </div>
+        <p class="tech-why">Uygulama kapalıyken bile ücretsiz telefon bildirimi ve 5 dakikalık otomatik sıra hatırlatması için seçtik.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-head">
+          <span class="tech-name">Gemini AI / Mutfak Motoru</span>
+          <span class="tech-role">Akıllı Planlama</span>
+        </div>
+        <p class="tech-why">Mutfaktaki gerçek stoktan tarif çıkarmak, kişi başı maliyet ve yemek kalorisi hesaplamak için kullandık.</p>
+      </div>
+      <div class="tech-card">
+        <div class="tech-head">
+          <span class="tech-name">Vercel, GitHub &amp; GA4</span>
+          <span class="tech-role">Yayın &amp; Ölçüm</span>
+        </div>
+        <p class="tech-why">0 TL bütçe ile canlı yayın (www.yurtify.com.tr), ekip sürüm takibi ve gerçek kullanım istatistiği için seçtik.</p>
+      </div>
+    </div>
   </div>
   <div class="footer">
-    <span>Tüm servisler ücretsiz katman (Free Tier) ile 0 TL bütçe kuralına uygun seçildi</span>
-    <span>Slayt 4 / 12</span>
+    <span>Tüm altyapı ücretsiz katmanlar üzerinde 0 TL maliyetle kurulmuştur</span>
+    <span>Slayt 5 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 5: NASIL CALISIYOR 1 (GIRIS VE ANA SAYFA) -->
+<!-- SLAYT 6: NASIL CALISIYOR 1 (GIRIS VE ANA SAYFA) -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">4. Uygulamamız Nasıl Çalışıyor? (1/3)</span>
+    <span class="tag">5. Uygulamamız Nasıl Çalışıyor? (1/3)</span>
     <span class="speaker">Konuşmacı: Anna Demkiv</span>
   </div>
   <h2>Rol Tabanlı Giriş ve Öğrenci Ana Ekranı</h2>
@@ -572,24 +786,24 @@
         <h3>Kullanım Akışı</h3>
         <ul>
           <li><strong>Rol Ayrımı:</strong> Yalnızca Öğrenci ve Yurt Müdürü görünür; Süper Admin gizlidir (<code>?role=superadmin</code>).</li>
-          <li><strong>Hesap Kontrolü:</strong> Herkese açık kayıt yoktur; öğrencileri yönetici ekler, şifreler sunucuda doğrulanır ve <code>HttpOnly</code> çerez verilir.</li>
+          <li><strong>Hesap Kontrolü:</strong> Herkese açık kayıt yoktur; hesapları yönetici açar, şifreler sunucuda <code>HttpOnly</code> çerezle doğrulanır.</li>
           <li><strong>Beni Hatırla:</strong> 30 günlük oturum ve role göre kullanıcı adı hatırlama.</li>
-          <li><strong>Günlük Menü &amp; Katılım:</strong> Öğrenci günün kahvaltı/akşam menüsünü, tahmini kaloriyi görür ve <strong>"Varım / Yokum"</strong> işaretler.</li>
-          <li><strong>Duyurular &amp; Puanlama:</strong> Yurt duyuruları ve 1–5 yıldız yemek değerlendirmesi ana ekranda yer alır.</li>
+          <li><strong>Günlük Menü &amp; Katılım:</strong> Öğrenci günün kahvaltı/akşam menüsünü, kaloriyi görür ve <strong>"Varım / Yokum"</strong> işaretler.</li>
+          <li><strong>Duyurular &amp; Puanlama:</strong> Yurt duyuruları ve 1–5 yıldız yemek puanlama ana ekrandadır.</li>
         </ul>
       </div>
     </div>
   </div>
   <div class="footer">
     <span>Karanlık ve Aydınlık mod desteği her iki portalda da aktiftir</span>
-    <span>Slayt 5 / 12</span>
+    <span>Slayt 6 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 6: NASIL CALISIYOR 2 (CAMASIRHANE VE ARIZA) -->
+<!-- SLAYT 7: NASIL CALISIYOR 2 (CAMASIRHANE VE ARIZA) -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">4. Uygulamamız Nasıl Çalışıyor? (2/3)</span>
+    <span class="tag">5. Uygulamamız Nasıl Çalışıyor? (2/3)</span>
     <span class="speaker">Konuşmacı: Anna Demkiv</span>
   </div>
   <h2>Çamaşırhane Sıra Sistemi ve Oda Arıza Takibi</h2>
@@ -608,7 +822,7 @@
       <div class="card">
         <h3>Çamaşırhane &amp; Arıza Akışı</h3>
         <ul>
-          <li><strong>Anlık Doluluk:</strong> Öğrenci hangi makinenin çalıştığını veya müsait olduğunu görür.</li>
+          <li><strong>Anlık Doluluk:</strong> Öğrenci hangi makinenin çalıştığını veya müsait olduğunu gitmeden görür.</li>
           <li><strong>Çakışma Engeli &amp; Yedek Sıra:</strong> Dolu saate basıldığında sistem çifte kayıt açmaz, <strong>Yedek Sıra (#1, #2)</strong> verir.</li>
           <li><strong>İptal ve Otomatik Yükseltme:</strong> Asil öğrenci "İptal Et" dediğinde yedekteki #1 otomatik asil olur ve telefona bildirim gider.</li>
           <li><strong>Oda Gizliliğinde Arıza:</strong> Öğrenci kategorili talep açar; durumu (<code>Açık -&gt; İnceleniyor -&gt; Çözüldü</code>) canlı takip eder.</li>
@@ -617,15 +831,15 @@
     </div>
   </div>
   <div class="footer">
-    <span>Arka planda çalışan cron işi sıra başlamadan 15 dk önce ve bitince push bildirimi gönderir</span>
-    <span>Slayt 6 / 12</span>
+    <span>Arka plan cron işi sıra başlamadan 15 dk önce ve bitince push bildirimi gönderir</span>
+    <span>Slayt 7 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 7: NASIL CALISIYOR 3 (YONETICI PANELI VE AI MUTFAK) -->
+<!-- SLAYT 8: NASIL CALISIYOR 3 (YONETICI PANELI VE AI MUTFAK) -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">4. Uygulamamız Nasıl Çalışıyor? (3/3)</span>
+    <span class="tag">5. Uygulamamız Nasıl Çalışıyor? (3/3)</span>
     <span class="speaker">Konuşmacı: Zeynep Lermi</span>
   </div>
   <h2>Yurt Müdürü Paneli ve Yapay Zeka Mutfak Planlayıcı</h2>
@@ -640,75 +854,68 @@
         <ul>
           <li><strong>Öğrenci &amp; Oda Yönetimi:</strong> Oda yatak kapasitesi, öğrenci ekleme/düzenleme ve çamaşır günlük kişi/yurt limiti belirleme.</li>
           <li><strong>Duyuru Yönetimi:</strong> Öncelik (<code>Normal / Önemli / Acil</code>) seçerek duyuru ekleme, <strong>düzenleme</strong> ve silme.</li>
-          <li><strong>Yapay Zeka Mutfak Planlayıcı:</strong> Yemekhaneye "Varım" diyen öğrenci sayısına ve veritabanındaki <strong>gerçek mutfak stoğuna</strong> göre menü, tarif ve kişi başı maliyet hesaplar.</li>
-          <li><strong>Stok Alarmı &amp; Stoktan Düşme:</strong> "Pişirildi" butonuna basılınca stok otomatik düşer, kritik eşikte uyarı verir; stok boşsa sahte fiyat üretmez.</li>
+          <li><strong>Yapay Zeka Mutfak Planlayıcı:</strong> Yemekhaneye "Varım" diyen öğrenci sayısına ve <strong>gerçek mutfak stoğuna</strong> göre menü, tarif ve kişi başı maliyet hesaplar.</li>
+          <li><strong>Stok Alarmı &amp; Stoktan Düşme:</strong> "Pişirildi" butonuna basılınca stok otomatik düşer, kritik eşikte uyarır; stok boşsa sahte fiyat üretmez.</li>
         </ul>
       </div>
     </div>
   </div>
   <div class="footer">
     <span>Tüm yapay zeka önerileri açılır-kapanır (Kapat/Aç) panellerle mobil uyumlu sunulur</span>
-    <span>Slayt 7 / 12</span>
+    <span>Slayt 8 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 8: SURUM EVRIMI & GUVENLIK -->
+<!-- SLAYT 9: SURUM EVRIMI (TABLOSUZ ONCE -> SONRA KARTLARI) -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">5. Sürüm Evrimi ve Güvenlik</span>
+    <span class="tag">6. Sürüm Evrimi ve Güvenlik</span>
     <span class="speaker">Konuşmacı: Zeynep Lermi</span>
   </div>
-  <h2>Önceki Sıkıntılarımız vs. Güncel Sürüm (v1.0 -&gt; v3.0)</h2>
+  <h2>Güncellemelerden Önceki Sıkıntılarımız vs. Sonraki Hali</h2>
   <div class="content">
-    <table>
-      <thead>
-        <tr>
-          <th style="width: 14%;">Sürüm</th>
-          <th style="width: 40%;">Önceki Sıkıntı (Problem)</th>
-          <th style="width: 46%;">Sonraki Hali (Yapılan İyileştirme)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><strong>v1.0 -&gt; v1.5</strong></td>
-          <td>Veriler tarayıcı hafızasındaydı; telefon ekranında çift menü ve küçük yazı sorunu vardı.</td>
-          <td>Supabase PostgreSQL çoklu-yurt veritabanına geçildi; mobil alt menü ve kontrast düzeltildi.</td>
-        </tr>
-        <tr>
-          <td><strong>v2.0</strong></td>
-          <td>Site kapalıyken öğrenci çamaşır bitişini veya acil duyuruyu göremiyordu.</td>
-          <td>Firebase FCM + Service Worker + 5 dakikalık cron ile anlık arka plan bildirimi eklendi.</td>
-        </tr>
-        <tr>
-          <td><strong>v2.5</strong></td>
-          <td>Stok boşken (<code>0 kg</code>) yapay zeka planlayıcı tahmini sahte TL tutarı gösteriyordu.</td>
-          <td>Sabit sahte veriler temizlendi; boş stokta HTTP 400 uyarısı ve eksik ürüne 0 TL kuralı getirildi.</td>
-        </tr>
-        <tr>
-          <td><strong>v3.0 (Güvenlik)</strong></td>
-          <td>OWASP A01 testinde açık API'ler, sabit şifreler ve anonim veritabanı erişimi tespit edildi.</td>
-          <td><code>HttpOnly</code> HMAC oturum, <code>/api/portal/*</code> sunucu katmanı ve Supabase RLS kilidi ile <strong>6/6 bulgu</strong> kapatıldı (<code>HTTP 401</code>). Duyuru düzenleme ve Beni Hatırla düzeltildi.</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="evo-row">
+      <div class="evo-ver">v1.0 -&gt; v1.5<br/><small style="font-weight:500;color:#94A3B8;">Altyapı &amp; UI</small></div>
+      <div class="evo-before"><strong>Önce:</strong> Veriler tarayıcı hafızasındaydı; mobilde çift menü ve küçük yazı sorunu vardı.</div>
+      <div class="evo-arrow">-&gt;</div>
+      <div class="evo-after"><strong>Sonra:</strong> Supabase çoklu-yurt veritabanına geçildi; mobil alt menü ve kontrast düzeltildi.</div>
+    </div>
+    <div class="evo-row">
+      <div class="evo-ver">v2.0<br/><small style="font-weight:500;color:#94A3B8;">Bildirimler</small></div>
+      <div class="evo-before"><strong>Önce:</strong> Site kapalıyken öğrenci çamaşır bitişini veya acil kesinti duyurusunu göremiyordu.</div>
+      <div class="evo-arrow">-&gt;</div>
+      <div class="evo-after"><strong>Sonra:</strong> Firebase FCM + Service Worker + 5 dk cron ile anlık arka plan bildirimi kuruldu.</div>
+    </div>
+    <div class="evo-row">
+      <div class="evo-ver">v2.5<br/><small style="font-weight:500;color:#94A3B8;">Yapay Zeka</small></div>
+      <div class="evo-before"><strong>Önce:</strong> Stok boşken (<code>0 kg</code>) AI planlayıcı tahmini sahte TL maliyeti gösteriyordu.</div>
+      <div class="evo-arrow">-&gt;</div>
+      <div class="evo-after"><strong>Sonra:</strong> Sabit sahte veriler silindi; boş stokta HTTP 400 uyarısı ve eksik ürüne 0 TL kuralı getirildi.</div>
+    </div>
+    <div class="evo-row" style="margin-bottom:0;">
+      <div class="evo-ver">v3.0<br/><small style="font-weight:500;color:#94A3B8;">Güvenlik</small></div>
+      <div class="evo-before"><strong>Önce:</strong> OWASP A01 testinde açık API, istemcide şifre ve anonim DB erişimi görüldü.</div>
+      <div class="evo-arrow">-&gt;</div>
+      <div class="evo-after"><strong>Sonra:</strong> <code>HttpOnly</code> çerez, <code>/api/portal/*</code> ve Supabase RLS kilidi ile <strong>6/6 bulgu</strong> kapatıldı (<code>HTTP 401</code>). Duyuru düzenleme ve Beni Hatırla eklendi.</div>
+    </div>
   </div>
   <div class="footer">
     <span>Canlı https://www.yurtify.com.tr üzerinde tüm güvenlik kontrolleri doğrulandı</span>
-    <span>Slayt 8 / 12</span>
+    <span>Slayt 9 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 9: GERI BILDIRIMLER VE HAYIR DEDIKLERIMIZ -->
+<!-- SLAYT 10: DEMO SONRASI DEGISIKLIKLER VE HAYIR DEDIKLERIMIZ -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">6. Müşteri Geri Bildirimi &amp; Kapsam</span>
+    <span class="tag">7. Müşteri Geri Bildirimi &amp; Kapsam</span>
     <span class="speaker">Konuşmacı: Zeynep Lermi</span>
   </div>
   <h2>Demo Sonrası Değişiklikler ve "Hayır" Dediklerimiz</h2>
   <div class="content">
     <div class="grid-2">
       <div class="card">
-        <h3>Demo Sonrası Müşterinin Değiştirdikleri (Neden?)</h3>
+        <h3>Demo Sonrası Değiştirdiklerimiz (Neden?)</h3>
         <ul>
           <li><strong>Herkese Açık Kayıt &amp; Süper Admin Gizlendi:</strong> Yurt güvenliği ve öğrencilerin kafasının karışmaması için.</li>
           <li><strong>Yazı Boyutu &amp; Koyu/Açık Mod:</strong> Prototip testinde küçük yazılar okunmayı zorlaştırdığı için büyütüldü.</li>
@@ -720,25 +927,25 @@
         <h3>Projemizde "HAYIR" Dediklerimiz (Kapsam Dışı)</h3>
         <ul>
           <li><strong>Online Aidat / Sanal POS Ödeme Sistemi:</strong> 4 haftalık takvimde kapsam kayması (Scope Creep) riski, 0 TL bütçe kısıtı ve BDDK / PCI-DSS mali mevzuat engelleri nedeniyle <strong>reddedildi</strong>.</li>
-          <li><strong>2D'den 3D'ye Dönüştürme Yazılımı:</strong> 2 kişilik lisans ekibi için aşırı teknik risk nedeniyle ilk görüşmede elendi.</li>
+          <li><strong>2D'den 3D'ye Dönüştürme Yazılımı:</strong> 2 kişilik lisans ekibi için aşırı teknik risk nedeniyle elendi.</li>
           <li><strong>Etüt Odası Sensörü &amp; Anonim Şikayet Kutusu:</strong> Ankette sorulsa da temel MVP'yi geciktirmemek için Faz 2'ye ertelendi.</li>
         </ul>
       </div>
     </div>
   </div>
   <div class="footer">
-    <span>Requirement Validation: 6+2 mülakat, anket ve 6+1 prototip testi ile sağlandı</span>
-    <span>Slayt 9 / 12</span>
+    <span>Requirement Validation: 6+2 mülakat, anket ve 6+1 prototip testi ile doğrulandı</span>
+    <span>Slayt 10 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 10: EPIC / USER STORY / SUREC OZETI -->
+<!-- SLAYT 11: PROJE YONETIMI OZETI -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">7. Mühendislik Süreci Özeti</span>
+    <span class="tag">8. Mühendislik Yönetimi Özeti</span>
     <span class="speaker">Konuşmacı: Anna Demkiv</span>
   </div>
-  <h2>User Story Yapısı, Kritik Yol ve Maliyet Yöntemimiz</h2>
+  <h2>User Story, Maliyet Modellemesi ve Kök Neden Analizi</h2>
   <div class="content">
     <div class="formula-box">
       User Story Formülü: <span>Bir [ROL] olarak</span>, <span>[AMAÇ]</span> için <span>[FONKSİYON]</span> istiyorum.
@@ -749,7 +956,7 @@
         <ul>
           <li><strong>Epic - Çamaşırhane:</strong> Bir <strong>Öğrenci</strong> olarak, makine önünde beklememek için <strong>saat rezervasyonu ve yedek sırası</strong> istiyorum.</li>
           <li><strong>Epic - Yemekhane:</strong> Bir <strong>Yurt Müdürü</strong> olarak, israfı önlemek için <strong>stokla uyumlu AI menü ve maliyet hesaplayıcı</strong> istiyorum.</li>
-          <li><strong>Sözlük (Glossary):</strong> Müşteri ile aynı dili konuşmak için tüm terimler SRS dokümanında tanımlandı.</li>
+          <li><strong>Sözlük (Glossary):</strong> Müşteri ile aynı dili konuşmak için tüm terimler SRS dökümanında tanımlandı.</li>
         </ul>
       </div>
       <div class="card-accent">
@@ -757,21 +964,21 @@
         <ul>
           <li><strong>Maliyet Yöntemi:</strong> <strong>Bottom-Up WBS</strong> (240 adam-saat) + <strong>Basic COCOMO</strong> çapraz kontrolü. Nakit bütçe: <strong>0 TL</strong>.</li>
           <li><strong>Kritik Yol (CPM):</strong> Analiz -&gt; DB/Auth -&gt; Çekirdek Modüller -&gt; Test/FCM -&gt; Canlı Yayın (<strong>0 gün bolluk</strong>).</li>
-          <li><strong>Balık Kılçığı (Fishbone):</strong> Yemek ve çamaşır kuyruğunun kök nedenleri (İnsan, Metot, Sistem, Ölçüm, Malzeme, Çevre) dijitalleştirilerek çözüldü.</li>
+          <li><strong>Balık Kılçığı (Fishbone):</strong> Yemek ve çamaşır sırası kök nedenleri (İnsan, Metot, Sistem, Ölçüm, Malzeme, Çevre) dijitalleştirilerek çözüldü.</li>
         </ul>
       </div>
     </div>
   </div>
   <div class="footer">
     <span>Detaylı WBS, CPM, Risk Tablosu, UML ve QA Raporu İngilizce dokümanlardadır</span>
-    <span>Slayt 10 / 12</span>
+    <span>Slayt 11 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 11: GOOGLE ANALYTICS PLACEHOLDER -->
+<!-- SLAYT 12: GOOGLE ANALYTICS PLACEHOLDER -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">8. Canlı Kullanım Kanıtı (Google Analytics 4)</span>
+    <span class="tag">9. Canlı Kullanım Kanıtı (Google Analytics 4)</span>
     <span class="speaker">Konuşmacı: Zeynep Lermi</span>
   </div>
   <h2>Aktif Kullanım İzleme: Google Analytics 4 (GA4)</h2>
@@ -780,10 +987,10 @@
       <div class="placeholder-title">[ GÖRSEL ALANI: Google Analytics 4 Canlı İstatistik Ekranı Buraya Eklenecek ]</div>
       <div class="placeholder-sub">
         Sunum öncesinde <code>G-97S16X4ECZ</code> ölçüm kimliğine ait Google Analytics gerçek zamanlı kullanıcı,
-        oturum ve olay (<code>login_success</code>, <code>laundry_reservation_created</code>) ekran görüntüsü bu alana yerleştirilecektir.
+        oturum ve olay (<code>login_success</code>, <code>laundry_reservation_created</code>) ekran görüntüsü bu alana eklenecektir.
       </div>
     </div>
-    <div class="grid-3" style="margin-top: 18px;">
+    <div class="grid-3" style="margin-top: 16px;">
       <div class="card">
         <h3>Ne Ölçüyoruz?</h3>
         <p style="font-size: 14px; color: #334155;">Günlük aktif öğrenci/yönetici girişleri ve modül kullanım yoğunluğu.</p>
@@ -800,20 +1007,20 @@
   </div>
   <div class="footer">
     <span>Yalnızca Süper Admin paneli ve GA4 üzerinden izlenmektedir</span>
-    <span>Slayt 11 / 12</span>
+    <span>Slayt 12 / 13</span>
   </div>
 </section>
 
-<!-- SLAYT 12: BASARI KRITERLERI VE TESEKKUR BELGESI -->
+<!-- SLAYT 13: BASARI KRITERLERI VE TESEKKUR BELGESI -->
 <section class="slide">
   <div class="topbar">
-    <span class="tag">9. Başarı Kriterleri ve Kapanış</span>
+    <span class="tag">10. Başarı Kriterleri ve Kapanış</span>
     <span class="speaker">Konuşmacı: Zeynep Lermi &amp; Anna Demkiv</span>
   </div>
   <h2>Başarı Kriterlerine Ulaşmamız ve Teşekkür Belgesi</h2>
   <div class="content">
     <div class="grid-2">
-      <div class="card">
+      <div class="card-ok">
         <h3>Başarı Kriterlerimiz (Hepsi Sağlandı)</h3>
         <ul>
           <li><span class="badge badge-ok">BAŞARILI</span> <strong>%0 Çifte Rezervasyon:</strong> Çamaşırhanede çakışma kontrolü ve yedek sırası aktif.</li>
@@ -834,7 +1041,7 @@
   </div>
   <div class="footer">
     <span>Teşekkürler • Sorularınız? • www.yurtify.com.tr</span>
-    <span>Slayt 12 / 12</span>
+    <span>Slayt 13 / 13</span>
   </div>
 </section>
 
