@@ -1387,17 +1387,8 @@ export default function Home() {
           sonGuncelleme: st.son_guncelleme || undefined,
         }));
         setKitchenStock(mappedStock);
-        if (typeof window !== "undefined") {
-          localStorage.setItem(`yurtify_${curYurtId}_kitchen_stock`, JSON.stringify(mappedStock));
-        }
-      } else if (typeof window !== "undefined") {
-        try {
-          const savedStock = localStorage.getItem(`yurtify_${curYurtId}_kitchen_stock`);
-          if (savedStock) {
-            const parsed = JSON.parse(savedStock);
-            if (Array.isArray(parsed)) setKitchenStock(parsed);
-          }
-        } catch { }
+      } else {
+        setKitchenStock([]);
       }
     } catch (err) {
       console.warn("Veritabanı bağlantı notu:", err);
@@ -4277,11 +4268,8 @@ export default function Home() {
   };
 
   // Mutfak Stok Yönetimi (Yapay Zeka Menü & Maliyet Planlayıcı)
-  const persistKitchenStock = (nextItems: KitchenStockItem[], targetYurtId: string) => {
+  const persistKitchenStock = (nextItems: KitchenStockItem[]) => {
     setKitchenStock(nextItems);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(`yurtify_${targetYurtId}_kitchen_stock`, JSON.stringify(nextItems));
-    }
   };
 
   const handleAddKitchenStock = async (
@@ -4298,7 +4286,7 @@ export default function Home() {
     const nextList = [...kitchenStock, newItem].sort((a, b) =>
       a.malzemeAdi.localeCompare(b.malzemeAdi, "tr-TR")
     );
-    persistKitchenStock(nextList, targetYurtId);
+    persistKitchenStock(nextList);
 
     try {
       await supabase.from("mutfak_stok").upsert({
@@ -4316,13 +4304,11 @@ export default function Home() {
   };
 
   const handleUpdateKitchenStockQuantity = async (id: string, nextQuantity: number) => {
-    const targetYurtId =
-      currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     const nowIso = new Date().toISOString();
     const nextList = kitchenStock.map((s) =>
       s.id === id ? { ...s, miktar: nextQuantity, sonGuncelleme: nowIso } : s
     );
-    persistKitchenStock(nextList, targetYurtId);
+    persistKitchenStock(nextList);
 
     const updatedItem = nextList.find((s) => s.id === id);
     if (updatedItem && updatedItem.miktar <= updatedItem.kritikEsik) {
@@ -4340,10 +4326,8 @@ export default function Home() {
   };
 
   const handleDeleteKitchenStock = async (id: string) => {
-    const targetYurtId =
-      currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     const nextList = kitchenStock.filter((s) => s.id !== id);
-    persistKitchenStock(nextList, targetYurtId);
+    persistKitchenStock(nextList);
     showToast("Malzeme stoktan kaldırıldı.");
 
     try {
@@ -4373,7 +4357,7 @@ export default function Home() {
       return { ...item, miktar: nextMiktar, sonGuncelleme: nowIso };
     });
 
-    persistKitchenStock(nextList, targetYurtId);
+    persistKitchenStock(nextList);
 
     for (const item of nextList) {
       if (usageMap.has(item.id)) {
@@ -4399,41 +4383,6 @@ export default function Home() {
         url: "/",
       });
     }
-  };
-
-  const handleSeedSampleKitchenStock = async () => {
-    const targetYurtId =
-      currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-    const nowIso = new Date().toISOString();
-    const starterItems: KitchenStockItem[] = [
-      { id: createEntityId("stk", true), yurtId: targetYurtId, malzemeAdi: "Kırmızı Mercimek", kategori: "Bakliyat & Tahıl", miktar: 12, birim: "kg", kritikEsik: 4, birimFiyat: 55, sonGuncelleme: nowIso },
-      { id: createEntityId("stk", true), yurtId: targetYurtId, malzemeAdi: "Pirinç", kategori: "Bakliyat & Tahıl", miktar: 15, birim: "kg", kritikEsik: 5, birimFiyat: 68, sonGuncelleme: nowIso },
-      { id: createEntityId("stk", true), yurtId: targetYurtId, malzemeAdi: "Kuru Fasulye", kategori: "Bakliyat & Tahıl", miktar: 8, birim: "kg", kritikEsik: 3, birimFiyat: 95, sonGuncelleme: nowIso },
-      { id: createEntityId("stk", true), yurtId: targetYurtId, malzemeAdi: "Tavuk Göğsü", kategori: "Et & Tavuk", miktar: 7, birim: "kg", kritikEsik: 3, birimFiyat: 165, sonGuncelleme: nowIso },
-      { id: createEntityId("stk", true), yurtId: targetYurtId, malzemeAdi: "Yoğurt", kategori: "Süt & Kahvaltılık", miktar: 10, birim: "kg", kritikEsik: 3, birimFiyat: 48, sonGuncelleme: nowIso },
-      { id: createEntityId("stk", true), yurtId: targetYurtId, malzemeAdi: "Sıvı Yağ", kategori: "Yağ & Sos", miktar: 3, birim: "lt", kritikEsik: 4, birimFiyat: 72, sonGuncelleme: nowIso },
-      { id: createEntityId("stk", true), yurtId: targetYurtId, malzemeAdi: "Domates Salçası", kategori: "Yağ & Sos", miktar: 4, birim: "kg", kritikEsik: 1.5, birimFiyat: 85, sonGuncelleme: nowIso },
-      { id: createEntityId("stk", true), yurtId: targetYurtId, malzemeAdi: "Yumurta", kategori: "Süt & Kahvaltılık", miktar: 90, birim: "adet", kritikEsik: 30, birimFiyat: 5.5, sonGuncelleme: nowIso },
-      { id: createEntityId("stk", true), yurtId: targetYurtId, malzemeAdi: "Beyaz Peynir", kategori: "Süt & Kahvaltılık", miktar: 5, birim: "kg", kritikEsik: 2, birimFiyat: 240, sonGuncelleme: nowIso },
-    ];
-    persistKitchenStock(starterItems, targetYurtId);
-    showToast("Temel yurt mutfağı stok ürünleri oluşturuldu.");
-
-    try {
-      await supabase.from("mutfak_stok").upsert(
-        starterItems.map((it) => ({
-          id: it.id,
-          yurt_id: targetYurtId,
-          malzeme_adi: it.malzemeAdi,
-          kategori: it.kategori,
-          miktar: it.miktar,
-          birim: it.birim,
-          kritik_esik: it.kritikEsik,
-          birim_fiyat: it.birimFiyat,
-          son_guncelleme: it.sonGuncelleme,
-        }))
-      );
-    } catch { }
   };
 
   const handleApplyAiMenuToForm = async (mealType: "aksam" | "kahvalti", dishesText: string) => {
@@ -6788,7 +6737,6 @@ export default function Home() {
                       onUpdateStockQuantity={handleUpdateKitchenStockQuantity}
                       onDeleteStockItem={handleDeleteKitchenStock}
                       onDeductStockBulk={handleDeductKitchenStockBulk}
-                      onSeedSampleStock={handleSeedSampleKitchenStock}
                       onApplyMenuToForm={handleApplyAiMenuToForm}
                       mealAttendance={mealAttendance}
                       todayVarCount={attendingCount}
