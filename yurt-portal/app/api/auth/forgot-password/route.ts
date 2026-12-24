@@ -255,13 +255,12 @@ export async function POST(req: NextRequest) {
       );
 
       if (matched.length === 0) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "Bu e-posta adresi ile kayıtlı öğrenci hesabı bulunamadı.",
-          },
-          { status: 404 }
-        );
+        emailCooldownMap.set(cooldownKey, now);
+        return NextResponse.json({
+          ok: true,
+          message:
+            "Eğer bu e-posta adresi sistemimizde kayıtlıysa geçici giriş şifreniz gönderilmiştir.",
+        });
       }
 
       const targetIds = matched.map((m) => m.id);
@@ -321,7 +320,8 @@ export async function POST(req: NextRequest) {
       emailCooldownMap.set(cooldownKey, now);
       return NextResponse.json({
         ok: true,
-        message: "Geçici şifreniz kayıtlı e-posta adresinize gönderildi.",
+        message:
+          "Eğer bu e-posta adresi sistemimizde kayıtlıysa geçici giriş şifreniz gönderilmiştir.",
       });
     }
 
@@ -345,13 +345,12 @@ export async function POST(req: NextRequest) {
     );
 
     if (matchedYurtlar.length === 0) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "Bu e-posta adresi ile kayıtlı yurt yöneticisi hesabı bulunamadı.",
-        },
-        { status: 404 }
-      );
+      emailCooldownMap.set(cooldownKey, now);
+      return NextResponse.json({
+        ok: true,
+        message:
+          "Eğer bu e-posta adresi sistemimizde kayıtlıysa geçici giriş şifreniz gönderilmiştir.",
+      });
     }
 
     const yurtIds = matchedYurtlar.map((y) => y.id);
@@ -412,7 +411,8 @@ export async function POST(req: NextRequest) {
     emailCooldownMap.set(cooldownKey, now);
     return NextResponse.json({
       ok: true,
-      message: "Geçici şifreniz kayıtlı e-posta adresinize gönderildi.",
+      message:
+        "Eğer bu e-posta adresi sistemimizde kayıtlıysa geçici giriş şifreniz gönderilmiştir.",
     });
   } catch (err) {
     console.error("forgot-password route error:", err);
