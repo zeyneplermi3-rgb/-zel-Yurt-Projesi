@@ -15,8 +15,8 @@
   }
   html, body {
     width: 1280px;
-    background: #EFF5FB;
-    color: #020617;
+    background: #FFFFFF;
+    color: #0B1324;
     font-family: Arial, "Segoe UI", sans-serif;
     text-rendering: geometricPrecision;
     -webkit-print-color-adjust: exact;
@@ -25,18 +25,17 @@
   code {
     font-family: Consolas, "Courier New", monospace;
     background: #E0F2FE;
-    border: 1px solid #7DD3FC;
-    color: #075985;
+    color: #0369A1;
     padding: 1px 6px;
     border-radius: 5px;
-    font-size: 0.92em;
+    font-size: 0.9em;
     font-weight: 700;
   }
   .slide {
     width: 1280px;
     height: 720px;
-    padding: 24px 44px 22px 44px;
-    background: #EFF5FB;
+    padding: 40px 56px 26px 56px;
+    background: #FFFFFF;
     position: relative;
     overflow: hidden;
     page-break-after: always;
@@ -49,99 +48,117 @@
     page-break-after: auto;
     break-after: auto;
   }
+
+  /* SLAYT 1 KAPAK: GEMINI MINIMALIST KOYU LACIVERT TARZ */
   .slide-cover {
-    background: linear-gradient(135deg, #020617 0%, #0F172A 42%, #0369A1 100%);
+    background: #0B1528;
     color: #FFFFFF;
-    padding: 36px 52px 28px 52px;
+    padding: 46px 76px 32px 76px;
   }
-  .topbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: #0F172A;
-    border-bottom: 3px solid #0284C7;
-    border-radius: 12px;
-    padding: 9px 18px;
-    margin-bottom: 12px;
-  }
-  .slide-cover .topbar {
-    background: rgba(255,255,255,0.08);
-    border: 1.5px solid rgba(56,189,248,0.35);
-    border-bottom: 1.5px solid rgba(56,189,248,0.35);
-    padding: 10px 18px;
-  }
-  .tag {
-    display: inline-block;
+  .cover-eyebrow {
     font-size: 14px;
     font-weight: 700;
-    letter-spacing: 0.02em;
-    color: #FFFFFF;
-    background: #0284C7;
-    padding: 5px 14px;
-    border-radius: 999px;
-  }
-  .slide-cover .tag {
-    background: rgba(2,132,199,0.45);
-    border: 1px solid #38BDF8;
-    color: #FFFFFF;
-  }
-  .brand-mini {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 15px;
-    font-weight: 700;
+    letter-spacing: 0.14em;
     color: #38BDF8;
+    text-transform: uppercase;
+    margin-bottom: 16px;
   }
-  .brand-mini img {
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
-  }
-  .meta-right {
-    font-size: 14.5px;
-    font-weight: 700;
-    color: #BAE6FD;
-  }
-  .cover-head {
+  .cover-title-row {
     display: flex;
     align-items: center;
     gap: 20px;
     margin-bottom: 18px;
   }
   .cover-logo {
-    width: 82px;
-    height: 82px;
-    border-radius: 20px;
-    border: 3px solid #38BDF8;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    width: 68px;
+    height: 68px;
+    border-radius: 16px;
+    border: 2px solid #38BDF8;
   }
-  h1 {
-    font-size: 46px;
+  .slide-cover h1 {
+    font-size: 64px;
     font-weight: 800;
-    line-height: 1.12;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+    line-height: 1.05;
     color: #FFFFFF;
   }
-  h2 {
-    font-size: 30px;
+  .cover-sub {
+    font-size: 24px;
+    line-height: 1.45;
+    color: #E2E8F0;
+    max-width: 780px;
+    margin-bottom: 28px;
+  }
+  .cover-bar {
+    width: 64px;
+    height: 4px;
+    background: #0EA5E9;
+    border-radius: 4px;
+    margin-bottom: 26px;
+  }
+  .cover-meta-line {
+    font-size: 17px;
+    font-weight: 600;
+    color: #CBD5E1;
+  }
+  .cover-meta-line strong {
+    color: #FFFFFF;
+  }
+  .cover-bottom-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #94A3B8;
+  }
+
+  /* EDITORIAL UST BASLIK */
+  .head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+  }
+  .eyebrow {
+    font-size: 13px;
     font-weight: 800;
-    color: #020617;
-    margin-bottom: 12px;
-    letter-spacing: -0.01em;
+    letter-spacing: 0.1em;
+    color: #0284C7;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+  h2 {
+    font-size: 32px;
+    font-weight: 800;
+    color: #0B1324;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
   }
   h3 {
     font-size: 19px;
     font-weight: 700;
-    color: #0369A1;
-    margin-bottom: 9px;
+    color: #0B1324;
+    margin-bottom: 8px;
   }
-  .subtitle {
-    font-size: 21px;
-    color: #E0F2FE;
-    line-height: 1.48;
-    max-width: 920px;
+  .brand-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #F4F7FB;
+    border: 1px solid #E2E8F0;
+    border-radius: 999px;
+    padding: 5px 12px 5px 6px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0F172A;
   }
+  .brand-chip img {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+
   .content {
     flex: 1;
     display: flex;
@@ -151,139 +168,120 @@
   .grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 20px;
+    gap: 22px;
     align-items: stretch;
   }
   .grid-3 {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 16px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
     align-items: stretch;
   }
   .grid-4 {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
+    gap: 16px;
     align-items: stretch;
   }
-  .card {
-    background: #FFFFFF;
-    border: 2px solid #CBD5E1;
-    border-top: 5px solid #0F172A;
-    border-radius: 16px;
-    padding: 18px 20px;
-  }
-  .card-accent {
-    background: #FFFFFF;
-    border: 2px solid #7DD3FC;
-    border-top: 5px solid #0284C7;
-    border-radius: 16px;
-    padding: 18px 20px;
-  }
-  .card-warn {
-    background: #FFFFFF;
-    border: 2px solid #FCA5A5;
-    border-top: 5px solid #DC2626;
-    border-radius: 16px;
-    padding: 18px 20px;
-  }
-  .card-ok {
-    background: #FFFFFF;
-    border: 2px solid #7DD3FC;
-    border-top: 5px solid #0284C7;
-    border-radius: 16px;
-    padding: 18px 20px;
-  }
-  .lead-box {
-    background: #0F172A;
-    border-left: 7px solid #38BDF8;
-    color: #FFFFFF;
-    border-radius: 14px;
-    padding: 17px 22px;
-    margin-bottom: 16px;
-    font-size: 18.5px;
-    line-height: 1.46;
-  }
-  .lead-box strong {
-    color: #38BDF8;
-  }
-  .solve-card {
-    background: #FFFFFF;
-    border: 2px solid #CBD5E1;
-    border-top: 5px solid #0284C7;
-    border-radius: 16px;
-    padding: 16px 16px;
+
+  /* SOFT MINIMAL KARTLAR (GEMINI STILI) */
+  .soft-card {
+    background: #F4F7FB;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 22px 24px;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: flex-start;
+  }
+  .soft-card-blue {
+    background: #F0F7FF;
+    border: 1px solid #BAE6FD;
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .soft-card-warn {
+    background: #FFF7F7;
+    border: 1px solid #FECACA;
+    border-radius: 18px;
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .icon-wrap {
+    margin-bottom: 12px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .lead-banner {
+    background: #0B1528;
+    color: #FFFFFF;
+    border-radius: 16px;
+    padding: 18px 24px;
+    margin-bottom: 18px;
+    font-size: 18.5px;
+    line-height: 1.48;
+  }
+  .lead-banner strong {
+    color: #38BDF8;
   }
   .solve-prob {
-    font-size: 15px;
+    font-size: 14.5px;
     color: #1E293B;
-    margin-bottom: 10px;
     line-height: 1.45;
+    margin-bottom: 10px;
   }
   .solve-ans {
-    font-size: 15.5px;
-    color: #020617;
+    font-size: 15px;
+    color: #0B1324;
     font-weight: 700;
     line-height: 1.45;
     padding-top: 10px;
-    border-top: 2px solid #E0F2FE;
+    border-top: 1.5px solid #DBEAFE;
+    margin-top: auto;
   }
+
+  /* SLAYT 3 ANKET */
   .survey-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
+    gap: 15px;
   }
   .survey-card {
-    background: #FFFFFF;
-    border: 2px solid #CBD5E1;
-    border-top: 4px solid #0284C7;
-    border-radius: 14px;
-    padding: 9px 12px;
+    background: #F4F7FB;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 12px 14px;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
   }
   .survey-title {
-    font-size: 14px;
+    margin-top: 8px;
+    font-size: 14.5px;
     font-weight: 700;
-    color: #020617;
-    min-height: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 4px;
-    line-height: 1.28;
+    color: #0B1324;
   }
-  .survey-body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-  .survey-badge {
-    margin-top: 5px;
+  .survey-sub {
+    margin-top: 3px;
     font-size: 13.5px;
     font-weight: 700;
-    color: #38BDF8;
-    background: #0F172A;
-    padding: 4px 13px;
-    border-radius: 999px;
+    color: #0284C7;
   }
   .legend-bar {
     display: flex;
     justify-content: center;
-    gap: 20px;
-    margin-top: 10px;
-    background: #FFFFFF;
-    border: 1.5px solid #CBD5E1;
-    border-radius: 999px;
-    padding: 7px 18px;
+    gap: 22px;
+    margin-top: 14px;
     font-size: 13.5px;
     font-weight: 700;
-    color: #020617;
+    color: #0B1324;
   }
   .legend-item {
     display: flex;
@@ -291,26 +289,28 @@
     gap: 7px;
   }
   .dot {
-    width: 12px;
-    height: 12px;
+    width: 11px;
+    height: 11px;
     border-radius: 50%;
     display: inline-block;
   }
+
+  /* ZAMAN CIZELGESI */
   .timeline-bar {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 14px;
-    margin-top: 16px;
+    margin-top: 18px;
   }
   .step-pill {
-    background: #FFFFFF;
-    border: 2px solid #CBD5E1;
-    border-left: 6px solid #0284C7;
-    border-radius: 12px;
-    padding: 13px 15px;
+    background: #F4F7FB;
+    border: 1px solid #E2E8F0;
+    border-left: 4px solid #0284C7;
+    border-radius: 14px;
+    padding: 14px 16px;
   }
   .step-date {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     color: #0284C7;
     margin-bottom: 4px;
@@ -318,54 +318,85 @@
   .step-title {
     font-size: 16px;
     font-weight: 700;
-    color: #020617;
-    margin-bottom: 5px;
+    color: #0B1324;
+    margin-bottom: 4px;
   }
   .step-desc {
     font-size: 14px;
-    color: #0F172A;
-    line-height: 1.42;
+    color: #1E293B;
+    line-height: 1.4;
   }
-  .tech-card {
-    background: #FFFFFF;
-    border: 2px solid #CBD5E1;
-    border-top: 5px solid #0284C7;
+
+  /* TEKNOLOJI & KOD DAGILIMI BAR */
+  .tech-pill-card {
+    background: #F4F7FB;
+    border: 1px solid #E2E8F0;
     border-radius: 16px;
-    padding: 18px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    padding: 16px 18px;
   }
   .tech-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    margin-bottom: 6px;
   }
   .tech-name {
-    font-size: 17.5px;
+    font-size: 17px;
     font-weight: 700;
-    color: #020617;
+    color: #0B1324;
   }
   .tech-role {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
-    color: #FFFFFF;
-    background: #0F172A;
-    padding: 4px 11px;
+    color: #0284C7;
+    background: #E0F2FE;
+    padding: 3px 10px;
     border-radius: 999px;
-    white-space: nowrap;
   }
   .tech-why {
-    font-size: 15.5px;
-    color: #020617;
-    line-height: 1.48;
+    font-size: 14.5px;
+    color: #1E293B;
+    line-height: 1.44;
   }
-  .module-card {
-    background: #FFFFFF;
-    border: 2px solid #CBD5E1;
-    border-top: 5px solid #0284C7;
+  .lang-panel {
+    margin-top: 16px;
+    background: #0B1528;
     border-radius: 16px;
+    padding: 16px 22px;
+    color: #FFFFFF;
+  }
+  .lang-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #E2E8F0;
+    margin-bottom: 10px;
+  }
+  .lang-bar {
+    height: 14px;
+    width: 100%;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    margin-bottom: 10px;
+  }
+  .lang-legend {
+    display: flex;
+    gap: 24px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #F8FAFC;
+  }
+  .lang-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  /* 4 MODUL SLAYTI */
+  .module-card {
+    background: #F4F7FB;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
     padding: 12px 13px 14px 13px;
     display: flex;
     flex-direction: column;
@@ -378,50 +409,50 @@
     width: auto;
     max-width: 100%;
     object-fit: contain;
-    border-radius: 10px;
-    border: 1.5px solid #CBD5E1;
+    border-radius: 12px;
+    border: 1px solid #CBD5E1;
   }
   .module-title {
     margin-top: 10px;
-    font-size: 17.5px;
+    font-size: 17px;
     font-weight: 700;
-    color: #0369A1;
+    color: #0284C7;
   }
   .module-desc {
-    margin-top: 5px;
-    font-size: 14.2px;
-    color: #020617;
-    line-height: 1.42;
+    margin-top: 4px;
+    font-size: 13.8px;
+    color: #0B1324;
+    line-height: 1.4;
   }
+
+  /* SURUM EVRIMI */
   .evo-row {
     display: grid;
-    grid-template-columns: 152px 1fr 40px 1fr;
+    grid-template-columns: 152px 1fr 34px 1fr;
     gap: 12px;
     align-items: stretch;
-    margin-bottom: 13px;
+    margin-bottom: 12px;
   }
   .evo-ver {
-    background: #0F172A;
-    border-left: 5px solid #38BDF8;
+    background: #0B1528;
     color: #FFFFFF;
-    border-radius: 12px;
-    padding: 14px 10px;
+    border-radius: 14px;
+    padding: 13px 10px;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     text-align: center;
-    font-size: 15.5px;
+    font-size: 15px;
     font-weight: 700;
   }
   .evo-before {
-    background: #FFFFFF;
-    border: 2px solid #CBD5E1;
-    border-left: 6px solid #DC2626;
-    border-radius: 12px;
-    padding: 13px 15px;
-    font-size: 15.2px;
-    color: #020617;
+    background: #FFF7F7;
+    border: 1px solid #FECACA;
+    border-radius: 14px;
+    padding: 13px 16px;
+    font-size: 15px;
+    color: #0B1324;
     line-height: 1.42;
     display: flex;
     align-items: center;
@@ -430,58 +461,58 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 24px;
+    font-size: 20px;
     font-weight: 700;
     color: #0284C7;
   }
   .evo-after {
-    background: #FFFFFF;
-    border: 2px solid #7DD3FC;
-    border-left: 6px solid #0284C7;
-    border-radius: 12px;
-    padding: 13px 15px;
-    font-size: 15.2px;
-    color: #020617;
+    background: #F0F7FF;
+    border: 1px solid #BAE6FD;
+    border-radius: 14px;
+    padding: 13px 16px;
+    font-size: 15px;
+    color: #0B1324;
     line-height: 1.42;
     display: flex;
     align-items: center;
   }
+
   ul {
     list-style: none;
   }
   li {
-    font-size: 16.5px;
-    line-height: 1.45;
-    color: #020617;
+    font-size: 16px;
+    line-height: 1.48;
+    color: #0B1324;
     margin-bottom: 9px;
-    padding-left: 18px;
+    padding-left: 16px;
     position: relative;
   }
   li::before {
     content: "";
     position: absolute;
     left: 0;
-    top: 8px;
-    width: 8px;
-    height: 8px;
+    top: 9px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     background: #0284C7;
   }
-  .card-warn li::before {
+  .soft-card-warn li::before {
     background: #DC2626;
   }
+
   .shot-grid {
     display: grid;
-    grid-template-columns: 0.9fr 1.1fr;
+    grid-template-columns: 0.88fr 1.12fr;
     gap: 22px;
     align-items: center;
     height: 100%;
   }
   .shot-box {
-    background: #FFFFFF;
-    border: 2px solid #CBD5E1;
-    border-top: 5px solid #0284C7;
-    border-radius: 16px;
+    background: #F4F7FB;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
     padding: 14px;
     display: flex;
     flex-direction: column;
@@ -489,191 +520,139 @@
     justify-content: center;
   }
   .shot-box img {
-    max-height: 415px;
+    max-height: 410px;
     max-width: 100%;
     object-fit: contain;
     border-radius: 10px;
-    border: 1.5px solid #CBD5E1;
+    border: 1px solid #CBD5E1;
   }
   .shot-caption {
     margin-top: 9px;
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 700;
-    color: #020617;
+    color: #0B1324;
   }
+
   .placeholder-box {
-    border: 3px dashed #0284C7;
-    background: #FFFFFF;
+    border: 2.5px dashed #0EA5E9;
+    background: #F4F7FB;
     border-radius: 18px;
-    height: 315px;
+    height: 300px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
     padding: 24px;
-    color: #0369A1;
   }
   .placeholder-title {
-    font-size: 22px;
+    margin-top: 10px;
+    font-size: 20px;
     font-weight: 700;
-    margin-bottom: 10px;
-    color: #0F172A;
+    color: #0B1324;
+    margin-bottom: 6px;
   }
   .placeholder-sub {
-    font-size: 16px;
-    color: #020617;
-    max-width: 620px;
+    font-size: 15px;
+    color: #1E293B;
+    max-width: 560px;
     line-height: 1.5;
   }
-  .formula-box {
-    background: #0F172A;
-    border-left: 7px solid #38BDF8;
-    color: #FFFFFF;
-    padding: 16px 22px;
-    border-radius: 14px;
-    font-size: 18.5px;
+
+  .badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 6px;
+    font-size: 12.5px;
     font-weight: 700;
-    text-align: center;
-    margin-bottom: 16px;
+    background: #0284C7;
+    color: #FFFFFF;
+    margin-right: 4px;
   }
-  .formula-box span {
-    color: #38BDF8;
-  }
+
   .footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
-    color: #0F172A;
-    border-top: 2px solid #CBD5E1;
+    color: #475569;
     padding-top: 8px;
-    margin-top: 10px;
   }
-  .slide-cover .footer {
-    border-top-color: rgba(255,255,255,0.28);
-    color: #E0F2FE;
-  }
-  .cover-meta {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 18px;
-    margin-top: 32px;
-  }
-  .cover-card {
-    background: rgba(15,23,42,0.55);
-    border: 1.5px solid rgba(56,189,248,0.45);
-    border-top: 4px solid #38BDF8;
-    border-radius: 14px;
-    padding: 18px 20px;
-  }
-  .cover-card-title {
-    font-size: 13px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: #38BDF8;
-    margin-bottom: 7px;
-    font-weight: 700;
-  }
-  .cover-card-val {
-    font-size: 18px;
-    font-weight: 700;
-    color: #FFFFFF;
-    line-height: 1.42;
-  }
-  .badge {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 700;
-  }
-  .badge-ok { background: #0284C7; color: #FFFFFF; }
 </style>
 </head>
 <body>
 
-<!-- SLAYT 1: KAPAK -->
+<!-- SLAYT 1: KAPAK (GEMINI TEMIZ KOYU LACIVERT TARZ) -->
 <section class="slide slide-cover">
-  <div class="topbar">
-    <span class="tag">SENG211 Software Project Management • AYBU</span>
-    <span class="meta-right">Sunum Süresi: 20 Dakika • 12 Slayt</span>
+  <div class="cover-bottom-bar" style="color: #38BDF8; letter-spacing: 0.12em;">
+    <span>SENG211 YAZILIM PROJE YÖNETİMİ • AYBU</span>
+    <span>20 DAKİKA • 12 SLAYT</span>
   </div>
   <div class="content">
-    <div class="cover-head">
+    <div class="cover-title-row">
       <img class="cover-logo" src="../yurt-portal/public/icon-192.png" alt="Yurtify Logo" />
-      <h1>Yurtify<br/>Yurt Yönetim &amp; Öğrenci Bilgi Sistemi</h1>
+      <h1>Yurtify</h1>
     </div>
-    <p class="subtitle">
-      Özel kız öğrenci yurtları için çamaşırhane sıra takibi, yemekhane menü ve katılım yönetimi,
-      oda arıza takibi ve anlık bildirimleri tek çatı altında toplayan mobil öncelikli web platformu.
+    <p class="cover-sub">
+      Özel kız öğrenci yurtlarının tüm dijital ihtiyaçlarını karşılayan akıllı yurt yönetim platformu ve öğrenci portalı.
     </p>
-    <div class="cover-meta">
-      <div class="cover-card">
-        <div class="cover-card-title">Proje Ekibi</div>
-        <div class="cover-card-val">Zeynep Lermi (Proje Yöneticisi)<br/>Anna Demkiv</div>
-      </div>
-      <div class="cover-card">
-        <div class="cover-card-title">Müşteri / Sponsor</div>
-        <div class="cover-card-val">Özel Ankara Karahan Kız Öğrenci Yurdu<br/>Aybüke Karahan</div>
-      </div>
-      <div class="cover-card">
-        <div class="cover-card-title">Canlı Platform</div>
-        <div class="cover-card-val">www.yurtify.com.tr<br/>Web &amp; Mobil Uyumlu</div>
-      </div>
-    </div>
+    <div class="cover-bar"></div>
+    <p class="cover-meta-line">
+      <strong>Zeynep Lermi</strong> (Proje Yöneticisi) &amp; <strong>Anna Demkiv</strong> &nbsp;•&nbsp;
+      Sponsor: <strong>Özel Ankara Karahan Kız Öğrenci Yurdu</strong> (Aybüke Karahan) &nbsp;•&nbsp;
+      <strong>www.yurtify.com.tr</strong>
+    </p>
   </div>
-  <div class="footer">
+  <div class="cover-bottom-bar">
     <span></span>
-    <span>Slayt 1 / 12</span>
+    <span style="color: #BAE6FD;">Slayt 1 / 12</span>
   </div>
 </section>
 
 <!-- SLAYT 2: YURTIFY NEDIR VE NELERI COZDU -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">1. Yurtify Nedir?</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">PROBLEM VE ÇÖZÜM</div>
+      <h2>Yurtify Nedir ve Yurtlardaki Hangi Sorunları Çözdü?</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Yurtify Nedir ve Yurtlardaki Hangi Sorunları Çözdü?</h2>
+
   <div class="content">
-    <div class="lead-box">
-      <strong>Yurtify</strong>, özel öğrenci yurtlarında yöneticiler ile öğrencileri tek platformda buluşturan,
-      kağıt listeleri ve dağınık mesajlaşma gruplarını ortadan kaldıran <strong>akıllı yurt otomasyon sistemidir</strong>.
+    <div class="lead-banner">
+      <strong>Yurtify</strong>, yöneticiler ile öğrencileri tek web portalında buluşturan,
+      kağıt defterleri ve dağınık WhatsApp gruplarını ortadan kaldıran <strong>akıllı yurt otomasyon sistemidir</strong>.
     </div>
     <div class="grid-4">
-      <div class="solve-card">
-        <div>
-          <h3>1. Çamaşırhane Kuyruğu</h3>
-          <p class="solve-prob"><strong>Önce:</strong> Kağıt defterle sıra yazılıyor, çifte randevu ve makine başında bekleme oluyordu.</p>
-        </div>
-        <p class="solve-ans"><strong>Çözüm:</strong> Canlı makine doluluğu, çakışma önleme, otomatik yedek sırası ve bitiş bildirimi.</p>
+      <div class="soft-card">
+        <div class="icon-wrap"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0284C7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg></div>
+        <h3>Çamaşırhane Kuyruğu</h3>
+        <p class="solve-prob"><strong>Önce:</strong> Kağıt defterle sıra yazılıyor, çifte randevu ve makine önünde bekleme oluyordu.</p>
+        <p class="solve-ans">Canlı doluluk, çakışma engeli, otomatik yedek sırası ve bitiş bildirimi.</p>
       </div>
-      <div class="solve-card">
-        <div>
-          <h3>2. Yemekhane &amp; Stok</h3>
-          <p class="solve-prob"><strong>Önce:</strong> Menü WhatsApp'ta kayboluyor, kaç öğrencinin yemek yiyeceği bilinmiyordu.</p>
-        </div>
-        <p class="solve-ans"><strong>Çözüm:</strong> Günlük menü + kalori, "Varım/Yokum" sayacı ve gerçek stokla AI maliyet planı.</p>
+      <div class="soft-card">
+        <div class="icon-wrap"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0284C7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></div>
+        <h3>Yemekhane &amp; Stok</h3>
+        <p class="solve-prob"><strong>Önce:</strong> Menü sohbetlerde kayboluyor, kaç öğrencinin yiyeceği bilinmiyordu.</p>
+        <p class="solve-ans">Günlük menü + kalori, "Varım/Yokum" sayacı ve gerçek stokla AI maliyet planı.</p>
       </div>
-      <div class="solve-card">
-        <div>
-          <h3>3. Oda Arıza Takibi</h3>
-          <p class="solve-prob"><strong>Önce:</strong> Sözlü bildirilen oda arızaları unutuluyor, öğrenci süreci takip edemiyordu.</p>
-        </div>
-        <p class="solve-ans"><strong>Çözüm:</strong> Odaya özel gizli arıza kaydı, canlı aşama rozetleri ve çözüm memnuniyet onayı.</p>
+      <div class="soft-card">
+        <div class="icon-wrap"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0284C7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
+        <h3>Geciken Arıza Takibi</h3>
+        <p class="solve-prob"><strong>Önce:</strong> Sözlü bildirilen oda arızaları unutuluyor, süreç takip edilemiyordu.</p>
+        <p class="solve-ans">Odaya özel gizli arıza kaydı, canlı aşama takibi ve öğrenci memnuniyet onayı.</p>
       </div>
-      <div class="solve-card">
-        <div>
-          <h3>4. İletişim &amp; Duyuru</h3>
-          <p class="solve-prob"><strong>Önce:</strong> Su/elektrik kesintisi ve kural duyuruları sohbet spamı arasında kaçıyordu.</p>
-        </div>
-        <p class="solve-ans"><strong>Çözüm:</strong> Öncelikli duyuru panosu (Ekle/Düzenle/Sil) ve site kapalıyken bile gelen push bildirim.</p>
+      <div class="soft-card">
+        <div class="icon-wrap"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0284C7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+        <h3>İletişim &amp; Duyuru</h3>
+        <p class="solve-prob"><strong>Önce:</strong> Su/elektrik kesintisi ve kural duyuruları mesaj kalabalığında kaçıyordu.</p>
+        <p class="solve-ans">Öncelikli duyuru panosu ve site kapalıyken bile telefona gelen push bildirim.</p>
       </div>
     </div>
   </div>
@@ -686,65 +665,56 @@
 <!-- SLAYT 3: ANKET BULGULARI -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">2. Anket Bulguları</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">ÖĞRENCİ ANKETİ SONUÇLARI</div>
+      <h2>Yurt Sakinleri Anket Bulguları</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Yurt Sakinleri Anket Bulguları</h2>
+
   <div class="content">
     <div class="survey-grid">
       
-        <div class="survey-card">
-          <div class="survey-title">Soru 3: Makineleri Dolu Görmek Rahatsız Ediyor</div>
-          <div class="survey-body">
-            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 82.30 9.48 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 82.30 9.48 A 63.36 63.36 0 0 1 102.17 16.29 Z" fill="#DC3912" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 102.17 16.29 A 63.36 63.36 0 0 1 129.99 97.53 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 129.99 97.53 A 63.36 63.36 0 0 1 72.00 135.36 Z" fill="#109618" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 72.00 135.36 A 63.36 63.36 0 0 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="2" /><text x="109.2" y="63.8" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">23.7%</text><text x="93.5" y="109.4" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">18.4%</text><text x="32.7" y="76.5" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">50%</text></svg>
-            <div class="survey-badge">%68.4 Katılıyor</div>
-          </div>
-        </div>
-        
-        <div class="survey-card">
-          <div class="survey-title">Soru 4: Gitmeden Müsaitliği Görmek Kolaylaştırır</div>
-          <div class="survey-body">
-            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 82.30 9.48 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 82.30 9.48 A 63.36 63.36 0 0 1 102.17 16.29 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 102.17 16.29 A 63.36 63.36 0 0 1 129.99 46.47 Z" fill="#109618" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 129.99 46.47 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="2" /><text x="100.9" y="49.9" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">10.5%</text><text x="50.5" y="109.4" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">81.6%</text></svg>
-            <div class="survey-badge">%92.1 Katılıyor</div>
-          </div>
-        </div>
-        
-        <div class="survey-card">
-          <div class="survey-title">Soru 5: Çamaşır Bitince Bildirim Almak İsterim</div>
-          <div class="survey-body">
-            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 82.30 9.48 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 82.30 9.48 A 63.36 63.36 0 0 1 110.83 21.94 Z" fill="#DC3912" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 110.83 21.94 A 63.36 63.36 0 0 1 135.15 77.17 Z" fill="#109618" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 135.15 77.17 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="2" /><text x="108.0" y="60.7" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">15.8%</text><text x="43.1" y="103.1" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">73.7%</text></svg>
-            <div class="survey-badge">%89.5 Katılıyor</div>
-          </div>
-        </div>
-        
-        <div class="survey-card">
-          <div class="survey-title">Soru 7: Su/Elektrik Kesintisi & Arıza Bildirimi</div>
-          <div class="survey-body">
-            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 102.15 16.27 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 102.15 16.27 A 63.36 63.36 0 0 1 118.69 29.17 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 118.69 29.17 A 63.36 63.36 0 0 1 124.92 106.84 Z" fill="#109618" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 124.92 106.84 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="2" /><text x="111.2" y="73.4" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">21.1%</text><text x="37.4" y="95.1" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">65.8%</text></svg>
-            <div class="survey-badge">%86.9 Katılıyor</div>
-          </div>
-        </div>
-        
-        <div class="survey-card">
-          <div class="survey-title">Soru 8: Günlük Menü Yayınlanınca Bildirim</div>
-          <div class="survey-body">
-            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 92.69 12.11 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 92.69 12.11 A 63.36 63.36 0 0 1 102.15 16.27 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 102.15 16.27 A 63.36 63.36 0 0 1 133.40 87.65 Z" fill="#109618" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 133.40 87.65 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="2" /><text x="108.0" y="60.7" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">21.1%</text><text x="41.0" y="100.6" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">71.1%</text></svg>
-            <div class="survey-badge">%92.2 Katılıyor</div>
-          </div>
-        </div>
-        
-        <div class="survey-card">
-          <div class="survey-title">Soru 10: Bu Web Uygulaması Faydalı Olur mu?</div>
-          <div class="survey-body">
-            <svg width="144" height="144" viewBox="0 0 144 144" xmlns="http://www.w3.org/2000/svg"><path d="M 72.00 72.00 L 72.00 8.64 A 63.36 63.36 0 0 1 82.30 9.48 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 82.30 9.48 A 63.36 63.36 0 0 1 102.17 16.29 Z" fill="#DC3912" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 102.17 16.29 A 63.36 63.36 0 0 1 125.07 37.38 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 125.07 37.38 A 63.36 63.36 0 0 1 135.15 66.83 Z" fill="#109618" stroke="#FFFFFF" stroke-width="2" /><path d="M 72.00 72.00 L 135.15 66.83 A 63.36 63.36 0 1 1 72.00 8.64 Z" fill="#990099" stroke="#FFFFFF" stroke-width="2" /><text x="45.4" y="105.4" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">76.3%</text></svg>
-            <div class="survey-badge">%84.2 Faydalı Buluyor</div>
-          </div>
-        </div>
-        
+      <div class="survey-card">
+        <svg width="134" height="134" viewBox="0 0 134 134" xmlns="http://www.w3.org/2000/svg"><path d="M 67.00 67.00 L 67.00 6.70 A 60.30 60.30 0 0 1 76.81 7.50 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 76.81 7.50 A 60.30 60.30 0 0 1 95.72 13.98 Z" fill="#DC3912" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 95.72 13.98 A 60.30 60.30 0 0 1 122.19 91.30 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 122.19 91.30 A 60.30 60.30 0 0 1 67.00 127.30 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 67.00 127.30 A 60.30 60.30 0 0 1 67.00 6.70 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.6" /><text x="102.4" y="58.9" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">23.7%</text><text x="87.4" y="102.3" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">18.4%</text><text x="29.6" y="71.0" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">50%</text></svg>
+        <div class="survey-title">Dolu Makine Rahatsızlığı (Soru 3)</div>
+        <div class="survey-sub">%68.4 Katılıyor (5: %50)</div>
+      </div>
+    
+      <div class="survey-card">
+        <svg width="134" height="134" viewBox="0 0 134 134" xmlns="http://www.w3.org/2000/svg"><path d="M 67.00 67.00 L 67.00 6.70 A 60.30 60.30 0 0 1 76.81 7.50 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 76.81 7.50 A 60.30 60.30 0 0 1 95.72 13.98 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 95.72 13.98 A 60.30 60.30 0 0 1 122.19 42.70 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 122.19 42.70 A 60.30 60.30 0 1 1 67.00 6.70 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.6" /><text x="46.6" y="102.3" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">81.6%</text></svg>
+        <div class="survey-title">Makine Müsaitliğini Görme (Soru 4)</div>
+        <div class="survey-sub">%92.1 Katılıyor (5: %81.6)</div>
+      </div>
+    
+      <div class="survey-card">
+        <svg width="134" height="134" viewBox="0 0 134 134" xmlns="http://www.w3.org/2000/svg"><path d="M 67.00 67.00 L 67.00 6.70 A 60.30 60.30 0 0 1 76.81 7.50 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 76.81 7.50 A 60.30 60.30 0 0 1 103.96 19.35 Z" fill="#DC3912" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 103.96 19.35 A 60.30 60.30 0 0 1 127.10 71.92 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 127.10 71.92 A 60.30 60.30 0 1 1 67.00 6.70 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.6" /><text x="101.2" y="55.9" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">15.8%</text><text x="39.5" y="96.3" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">73.7%</text></svg>
+        <div class="survey-title">Çamaşır Bitiş Bildirimi (Soru 5)</div>
+        <div class="survey-sub">%89.5 Katılıyor (5: %73.7)</div>
+      </div>
+    
+      <div class="survey-card">
+        <svg width="134" height="134" viewBox="0 0 134 134" xmlns="http://www.w3.org/2000/svg"><path d="M 67.00 67.00 L 67.00 6.70 A 60.30 60.30 0 0 1 95.69 13.96 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 95.69 13.96 A 60.30 60.30 0 0 1 111.44 26.24 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 111.44 26.24 A 60.30 60.30 0 0 1 117.37 100.16 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 117.37 100.16 A 60.30 60.30 0 1 1 67.00 6.70 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.6" /><text x="104.3" y="68.0" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">21.1%</text><text x="34.1" y="88.7" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">65.8%</text></svg>
+        <div class="survey-title">Kesinti & Arıza Bildirimi (Soru 7)</div>
+        <div class="survey-sub">%86.9 Katılıyor (5: %65.8)</div>
+      </div>
+    
+      <div class="survey-card">
+        <svg width="134" height="134" viewBox="0 0 134 134" xmlns="http://www.w3.org/2000/svg"><path d="M 67.00 67.00 L 67.00 6.70 A 60.30 60.30 0 0 1 86.69 10.01 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 86.69 10.01 A 60.30 60.30 0 0 1 95.69 13.96 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 95.69 13.96 A 60.30 60.30 0 0 1 125.43 81.89 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 125.43 81.89 A 60.30 60.30 0 1 1 67.00 6.70 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.6" /><text x="101.2" y="56.0" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">21.1%</text><text x="37.5" y="93.9" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">71.1%</text></svg>
+        <div class="survey-title">Günlük Menü Bildirimi (Soru 8)</div>
+        <div class="survey-sub">%92.2 Katılıyor (5: %71.1)</div>
+      </div>
+    
+      <div class="survey-card">
+        <svg width="134" height="134" viewBox="0 0 134 134" xmlns="http://www.w3.org/2000/svg"><path d="M 67.00 67.00 L 67.00 6.70 A 60.30 60.30 0 0 1 76.81 7.50 Z" fill="#3366CC" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 76.81 7.50 A 60.30 60.30 0 0 1 95.72 13.98 Z" fill="#DC3912" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 95.72 13.98 A 60.30 60.30 0 0 1 117.50 34.05 Z" fill="#FF9900" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 117.50 34.05 A 60.30 60.30 0 0 1 127.10 62.08 Z" fill="#109618" stroke="#FFFFFF" stroke-width="1.6" /><path d="M 67.00 67.00 L 127.10 62.08 A 60.30 60.30 0 1 1 67.00 6.70 Z" fill="#990099" stroke="#FFFFFF" stroke-width="1.6" /><text x="41.7" y="98.5" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">76.3%</text></svg>
+        <div class="survey-title">Uygulama Faydalı Olur mu? (Soru 10)</div>
+        <div class="survey-sub">%84.2 Katılıyor (5: %76.3)</div>
+      </div>
+    
     </div>
     <div class="legend-bar">
       <div class="legend-item"><span class="dot" style="background:#3366CC;"></span>1: Kesinlikle Katılmıyorum</div>
@@ -755,25 +725,29 @@
     </div>
   </div>
   <div class="footer">
-    <span>Kaynak: Yurtify Yurt Sakinleri Anketi (Karahan Yurdu ve diğer özel yurt öğrencileri)</span>
+    <span>Kaynak: Yurtify Yurt Sakinleri Anketi</span>
     <span>Slayt 3 / 12</span>
   </div>
 </section>
 
-<!-- SLAYT 4: IS DAGILIMI VE PROJE TAKVIMI -->
+<!-- SLAYT 4: EKIP YAPISI VE TAKVIM -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">3. İş Dağılımı ve Takvim</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">EKİP YAPISI VE TAKVİM</div>
+      <h2>Görev Dağılımımız ve Süreç Çizelgesi</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Ekip Görev Dağılımımız ve Süreç Çizelgemiz</h2>
+
   <div class="content">
     <div class="grid-2">
-      <div class="card-accent">
+      <div class="soft-card-blue">
+        <div class="icon-wrap"><svg width="26" height="26" viewBox="0 0 24 24" fill="#0284C7"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg></div>
         <h3>Zeynep Lermi (Proje Yöneticisi)</h3>
         <ul>
           <li>Proje planı, zaman kontrolü ve müşteri (Aybüke Karahan) koordinasyonu</li>
@@ -782,7 +756,8 @@
           <li>Ayarlar modülü, sunucu API katmanı ve Vercel canlı yayın yönetimi</li>
         </ul>
       </div>
-      <div class="card">
+      <div class="soft-card">
+        <div class="icon-wrap"><svg width="26" height="26" viewBox="0 0 24 24" fill="#0284C7"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
         <h3>Anna Demkiv (Geliştirici &amp; Analist)</h3>
         <ul>
           <li>Rol tabanlı Giriş ekranı (Öğrenci, Yurt Müdürü, Beni Hatırla)</li>
@@ -796,17 +771,17 @@
       <div class="step-pill">
         <div class="step-date">1. Aşama • 30.09 – 26.10</div>
         <div class="step-title">Analiz &amp; Tasarım</div>
-        <div class="step-desc">6+2 mülakat, anket analizi, Koyu/Açık mobil prototip tasarımı.</div>
+        <div class="step-desc">6+2 mülakat, anket analizi ve Koyu/Açık mobil prototip.</div>
       </div>
       <div class="step-pill">
         <div class="step-date">2. Aşama • 27.10 – 17.11</div>
         <div class="step-title">Altyapı &amp; Geliştirme</div>
-        <div class="step-desc">Resmi Charter (10.11), Supabase veritabanı ve tüm modüller.</div>
+        <div class="step-desc">Resmi Charter (10.11), Supabase ve çekirdek modüller.</div>
       </div>
       <div class="step-pill">
         <div class="step-date">3. Aşama • 18.11 – 30.11</div>
         <div class="step-title">Prototip Testi &amp; FCM</div>
-        <div class="step-desc">6 öğrenci + 1 yönetici testi, push bildirimler ve hata giderme.</div>
+        <div class="step-desc">6 öğrenci + 1 yönetici testi ve anlık push bildirimleri.</div>
       </div>
       <div class="step-pill">
         <div class="step-date">4. Aşama • 01.12 – 24.12</div>
@@ -816,70 +791,72 @@
     </div>
   </div>
   <div class="footer">
-    <span>Görev paylaşımı SENG211 proje planına göre dengelenmiştir</span>
+    <span>Toplam proje takvimi resmi teslim tarihlerine tam uyumludur</span>
     <span>Slayt 4 / 12</span>
   </div>
 </section>
 
-<!-- SLAYT 5: TEKNOLOJILER VE NEDEN TERCIH ETTIK -->
+<!-- SLAYT 5: TEKNIK ALTYAPI VE PROGRAMLAMA DILLERI DAGILIMI -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">4. Kullandığımız Teknolojiler</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">TEKNİK ALTYAPI</div>
+      <h2>Kod Yapısı, Diller ve Kullandığımız Araçlar</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Hangi Araçları Kullandık ve Neden Bunları Seçtik?</h2>
+
   <div class="content">
     <div class="grid-3">
-      <div class="tech-card">
-        <div class="tech-head">
-          <span class="tech-name">Next.js 16 &amp; React 19</span>
-          <span class="tech-role">Web &amp; API</span>
-        </div>
-        <p class="tech-why">Hem arayüzü hem sunucu API'lerini tek projede hızlı geliştirip tek tıkla yayınlayabilmek için seçtik.</p>
+      <div class="tech-pill-card">
+        <div class="tech-head"><span class="tech-name">Next.js 16 &amp; React 19</span><span class="tech-role">Web &amp; API</span></div>
+        <p class="tech-why">Arayüzü ve sunucu API'lerini tek projede hızlı geliştirip kolay yayınlamak için seçtik.</p>
       </div>
-      <div class="tech-card">
-        <div class="tech-head">
-          <span class="tech-name">TypeScript &amp; Tailwind CSS</span>
-          <span class="tech-role">Kalite &amp; Mobil</span>
-        </div>
-        <p class="tech-why">Hataları daha yazarken yakalamak ve her telefon ekranına (320px+) kusursuz uyum sağlamak için seçtik.</p>
+      <div class="tech-pill-card">
+        <div class="tech-head"><span class="tech-name">TypeScript &amp; Tailwind CSS</span><span class="tech-role">Kalite &amp; Mobil</span></div>
+        <p class="tech-why">Derleme anında tip güvenliği ve 320px+ mobil ekranlara kusursuz uyum için seçtik.</p>
       </div>
-      <div class="tech-card">
-        <div class="tech-head">
-          <span class="tech-name">Supabase (PostgreSQL)</span>
-          <span class="tech-role">Veritabanı</span>
-        </div>
-        <p class="tech-why">Ölçeklenebilir yapısı 20-40 kişilik yurt için fazlasıyla yeterli; çoklu-yurt izolasyonu ve RLS güvenliği güçlü.</p>
+      <div class="tech-pill-card">
+        <div class="tech-head"><span class="tech-name">Supabase (PostgreSQL)</span><span class="tech-role">Veritabanı</span></div>
+        <p class="tech-why">Çoklu-yurt izolasyonu, tablo ilişkileri ve RLS satır seviyesi güvenlik kilidi için seçtik.</p>
       </div>
-      <div class="tech-card">
-        <div class="tech-head">
-          <span class="tech-name">Firebase FCM &amp; Cron</span>
-          <span class="tech-role">Anlık Bildirim</span>
-        </div>
-        <p class="tech-why">Uygulama kapalıyken bile mobil bildirim ve 5 dakikalık otomatik sıra hatırlatması için seçtik.</p>
+      <div class="tech-pill-card">
+        <div class="tech-head"><span class="tech-name">Firebase FCM &amp; Cron</span><span class="tech-role">Bildirim</span></div>
+        <p class="tech-why">Site kapalıyken telefon bildirimi ve 5 dakikalık otomatik sıra uyarısı için seçtik.</p>
       </div>
-      <div class="tech-card">
-        <div class="tech-head">
-          <span class="tech-name">Gemini AI / Mutfak Motoru</span>
-          <span class="tech-role">Akıllı Planlama</span>
-        </div>
-        <p class="tech-why">Mutfaktaki gerçek stoktan tarif çıkarmak, kişi başı maliyet ve yemek kalorisi hesaplamak için kullandık.</p>
+      <div class="tech-pill-card">
+        <div class="tech-head"><span class="tech-name">Gemini AI / Mutfak Motoru</span><span class="tech-role">Akıllı Mutfak</span></div>
+        <p class="tech-why">Gerçek stoktan menü/tarif üretmek, kalori ve kişi başı maliyet hesaplamak için kullandık.</p>
       </div>
-      <div class="tech-card">
-        <div class="tech-head">
-          <span class="tech-name">Vercel, GitHub &amp; GA4</span>
-          <span class="tech-role">Yayın &amp; Ölçüm</span>
-        </div>
-        <p class="tech-why">Canlı yayın (www.yurtify.com.tr), ekip sürüm takibi ve gerçek kullanım istatistiği için seçtik.</p>
+      <div class="tech-pill-card">
+        <div class="tech-head"><span class="tech-name">Vercel, GitHub &amp; GA4</span><span class="tech-role">Yayın &amp; Ölçüm</span></div>
+        <p class="tech-why">Kesintisiz canlı yayın (<code>yurtify.com.tr</code>), ekip sürüm takibi ve kullanım ölçümü için seçtik.</p>
+      </div>
+    </div>
+    <div class="lang-panel">
+      <div class="lang-title">Programlama Dilleri Dağılımı (Kaynak Kod Analizi)</div>
+      <div class="lang-bar">
+        <div style="width: 70.5%; background: #3178C6;"></div>
+        <div style="width: 18.6%; background: #F1E05A;"></div>
+        <div style="width: 6.8%; background: #E34C26;"></div>
+        <div style="width: 3.4%; background: #563D7C;"></div>
+        <div style="width: 0.7%; background: #0EA5E9;"></div>
+      </div>
+      <div class="lang-legend">
+        <div class="lang-legend-item"><span class="dot" style="background:#3178C6;"></span>TypeScript %70.5</div>
+        <div class="lang-legend-item"><span class="dot" style="background:#F1E05A;"></span>JavaScript %18.6</div>
+        <div class="lang-legend-item"><span class="dot" style="background:#E34C26;"></span>HTML %6.8</div>
+        <div class="lang-legend-item"><span class="dot" style="background:#563D7C;"></span>CSS %3.4</div>
+        <div class="lang-legend-item"><span class="dot" style="background:#0EA5E9;"></span>PLpgSQL %0.7</div>
       </div>
     </div>
   </div>
   <div class="footer">
-    <span>Tüm altyapı ölçeklenebilir bulut servisleri üzerine kurulmuştur</span>
+    <span>Tüm altyapı ölçeklenebilir bulut servisleri üzerinde çalışmaktadır</span>
     <span>Slayt 5 / 12</span>
   </div>
 </section>
@@ -887,48 +864,51 @@
 <!-- SLAYT 6: UYGULAMA AKISI (4 EKRAN TEK SLAYTTA) -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">5. Uygulamamız Nasıl Çalışıyor?</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">KULLANICI DENEYİMİ</div>
+      <h2>Temel Modüllerimiz: Giriş, Yemekhane, Çamaşırhane ve Arıza</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Temel Modüllerimiz: Giriş, Yemekhane, Çamaşırhane ve Arıza</h2>
+
   <div class="content">
     <div class="grid-4">
       <div class="module-card">
         <img src="../screenshots/screenshot_4.png" alt="Giris Portali" />
         <div>
           <div class="module-title">Giriş Portalı</div>
-          <p class="module-desc">Yalnızca Öğrenci ve Yurt Müdürü görünür; Beni Hatırla ve sunucu <code>HttpOnly</code> oturum doğrulamasıyla güvenli açılır.</p>
+          <p class="module-desc">Yalnızca Öğrenci ve Yurt Müdürü görünür; Beni Hatırla ve sunucu <code>HttpOnly</code> doğrulamasıyla güvenli açılır.</p>
         </div>
       </div>
       <div class="module-card">
         <img src="../screenshots/screenshot_6.png" alt="Yemekhane Modulu" />
         <div>
           <div class="module-title">Yemekhane &amp; Duyuru</div>
-          <p class="module-desc">Günlük kahvaltı/akşam menüsü, kalori bilgisi, "Varım / Yokum" katılım seçimi ve yurt duyuruları sunulur.</p>
+          <p class="module-desc">Günlük kahvaltı/akşam menüsü, kalori, "Varım / Yokum" katılım seçimi ve yurt duyuruları sunulur.</p>
         </div>
       </div>
       <div class="module-card">
         <img src="../screenshots/screenshot_8.png" alt="Camasirhane Modulu" />
         <div>
           <div class="module-title">Çamaşırhane</div>
-          <p class="module-desc">Canlı makine doluluğu, çakışma önleme, otomatik yedek sırası (#1, #2) ve iptalde sıradakini yükseltme çalışır.</p>
+          <p class="module-desc">Canlı makine doluluğu, çakışma önleme, otomatik yedek sırası (#1, #2) ve iptalde sıra yükseltme çalışır.</p>
         </div>
       </div>
       <div class="module-card">
         <img src="../screenshots/screenshot_10.png" alt="Ariza Bildirimi" />
         <div>
           <div class="module-title">Arıza Bildirimi</div>
-          <p class="module-desc">Öğrenci odasına özel gizlilikte kategorili talep açar; süreci (<code>Açık -&gt; İnceleniyor -&gt; Çözüldü</code>) izler.</p>
+          <p class="module-desc">Öğrenci odasına özel gizlilikte talep açar; süreci (<code>Açık -&gt; İnceleniyor -&gt; Çözüldü</code>) izler.</p>
         </div>
       </div>
     </div>
   </div>
   <div class="footer">
-    <span>Tüm modüller Karanlık/Aydınlık mod desteği ve mobil alt gezinme çubuğu ile çalışır</span>
+    <span>Tüm modüller Aydınlık/Karanlık mod desteği ve mobil alt menü ile uyumludur</span>
     <span>Slayt 6 / 12</span>
   </div>
 </section>
@@ -936,41 +916,47 @@
 <!-- SLAYT 7: YONETICI PANELI VE AYARLAR MODULU -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">6. Yönetim ve Ayarlar Modülü</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">İDARİ KONTROL VE AYARLAR</div>
+      <h2>Yönetici Paneli, Yapay Zeka Mutfak ve Ayarlar Modülü</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Yönetici Kontrol Paneli, Yapay Zeka Mutfak ve Ayarlar</h2>
+
   <div class="content">
     <div class="shot-grid">
       <div class="shot-box">
         <img src="../screenshots/screenshot_11.png" alt="Yonetici Paneli" />
         <div class="shot-caption">Yönetici Kontrol Panelleri (Yemek, Çamaşır, Arıza)</div>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 14px;">
-        <div class="card-accent">
-          <h3>Ayarlar Modülü (Öğrenci &amp; Yönetici)</h3>
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div class="soft-card-blue">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284C7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>
+            <h3 style="margin-bottom: 0;">Ayarlar Modülü (Öğrenci &amp; Yönetici)</h3>
+          </div>
           <ul>
-            <li><strong>Tema &amp; Erişilebilirlik:</strong> Karanlık/Aydınlık mod geçişi ve mobil okunabilirlik ayarları.</li>
-            <li><strong>Anlık Bildirim Tercihleri:</strong> Cihaz bazlı Push Bildirim (FCM) izni açma, yenileme ve oturum yönetimi.</li>
-            <li><strong>Yurt &amp; Kota Ayarları:</strong> Oda yatak kapasitesi, öğrenci ekleme/düzenleme ve çamaşır günlük limit tanımları.</li>
+            <li><strong>Tema Tercihi:</strong> Aydınlık ve Karanlık mod arasında tek dokunuşla geçiş.</li>
+            <li><strong>Bildirim İzinleri:</strong> Cihaz bazlı Push Bildirim (FCM) kaydı ve oturum yönetimi.</li>
+            <li><strong>Yurt &amp; Kota Ayarları:</strong> Oda kapasitesi, öğrenci yönetimi ve günlük çamaşır limitleri.</li>
           </ul>
         </div>
-        <div class="card">
+        <div class="soft-card">
           <h3>Yönetici Araçları &amp; Akıllı Mutfak</h3>
           <ul>
-            <li><strong>Duyuru &amp; Arıza Yönetimi:</strong> Öncelikli duyuru (Ekle/Düzenle/Sil) ve arıza durum/kapatma kontrolü.</li>
-            <li><strong>Yapay Zeka Mutfak Planlayıcı:</strong> Katılım sayısına ve <strong>gerçek mutfak stoğuna</strong> göre tarif, kalori ve kişi başı maliyet çıkarır; "Pişirildi" ile stoktan düşer.</li>
+            <li><strong>Duyuru &amp; Arıza Onayı:</strong> Öncelikli duyuru (Ekle/Düzenle/Sil) ve merkezi arıza kapatma.</li>
+            <li><strong>AI Mutfak Planlayıcı:</strong> Katılım sayısına ve <strong>gerçek stoğa</strong> göre tarif, kalori ve maliyet hesaplar; "Pişirildi" ile stoktan düşer.</li>
           </ul>
         </div>
       </div>
     </div>
   </div>
   <div class="footer">
-    <span>Tüm paneller mobil uyumlu açılır-kapanır kartlarla sade tutulmuştur</span>
+    <span>Tüm yönetici panelleri mobilde açılır-kapanır kartlarla sadeleştirilmiştir</span>
     <span>Slayt 7 / 12</span>
   </div>
 </section>
@@ -978,14 +964,17 @@
 <!-- SLAYT 8: SURUM EVRIMI -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">7. Sürüm Evrimi ve Güvenlik</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">SÜRÜM EVRİMİ</div>
+      <h2>Önceki Sıkıntılarımız ve Güncel Durum</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Güncellemelerden Önceki Sıkıntılarımız vs. Sonraki Hali</h2>
+
   <div class="content">
     <div class="evo-row">
       <div class="evo-ver">v1.0 -&gt; v1.5<br/><small style="font-weight:400;color:#38BDF8;">Altyapı &amp; UI</small></div>
@@ -1013,7 +1002,7 @@
     </div>
   </div>
   <div class="footer">
-    <span>Canlı https://www.yurtify.com.tr üzerinde tüm güvenlik kontrolleri doğrulandı</span>
+    <span>Canlı https://www.yurtify.com.tr üzerinde tüm kontroller doğrulanmıştır</span>
     <span>Slayt 8 / 12</span>
   </div>
 </section>
@@ -1021,17 +1010,20 @@
 <!-- SLAYT 9: DEMO SONRASI DEGISIKLIKLER VE HAYIR DEDIKLERIMIZ -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">8. Müşteri Geri Bildirimi & Kapsam</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">MÜŞTERİ GERİ BİLDİRİMİ & KAPSAM</div>
+      <h2>Demo Sonrası Değişiklikler ve "Hayır" Dediklerimiz</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Demo Sonrası Değişiklikler ve "Hayır" Dediklerimiz</h2>
+
   <div class="content">
     <div class="grid-2">
-      <div class="card-accent">
+      <div class="soft-card-blue">
         <h3>Demo Sonrası Değiştirdiklerimiz (Neden?)</h3>
         <ul>
           <li><strong>Herkese Açık Kayıt &amp; Süper Admin Gizlendi:</strong> Yurt güvenliği ve öğrencilerin kafasının karışmaması için.</li>
@@ -1040,7 +1032,7 @@
           <li><strong>Duyuru Düzenleme &amp; Arıza Kapatma Yetkisi:</strong> Hatalı duyuruyu kolayca düzeltmek ve arıza sürecini tek merkezden kapatmak için.</li>
         </ul>
       </div>
-      <div class="card-warn">
+      <div class="soft-card-warn">
         <h3 style="color:#B91C1C;">Projemizde "HAYIR" Dediklerimiz (Kapsam Dışı)</h3>
         <ul>
           <li><strong>Online Aidat / Sanal POS Ödeme Sistemi:</strong> 4 haftalık takvimde kapsam kayması (Scope Creep) riski, ek finansal entegrasyon yükü ve BDDK / PCI-DSS mali mevzuat engelleri nedeniyle <strong>reddedildi</strong>.</li>
@@ -1050,47 +1042,55 @@
     </div>
   </div>
   <div class="footer">
-    <span>Requirement Validation: 6+2 mülakat, anket ve 6+1 prototip testi ile doğrulandı</span>
+    <span>Gereksinim Doğrulama: 6+2 mülakat, anket ve 6+1 prototip testi ile sağlandı</span>
     <span>Slayt 9 / 12</span>
   </div>
 </section>
 
-<!-- SLAYT 10: PROJE YONETIMI OZETI -->
+<!-- SLAYT 10: PROJE PLANI, USER STORY VE RISK YONETIMI -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">9. Mühendislik Yönetimi Özeti</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">PROJE PLANI VE RİSK YÖNETİMİ</div>
+      <h2>Dokümanlarımıza Göre Planlama, İş Yükü ve Risk Çözümleri</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>User Story, Maliyet Modellemesi ve Kök Neden Analizi</h2>
+
   <div class="content">
-    <div class="formula-box">
-      User Story Formülü: <span>Bir [ROL] olarak</span>, <span>[AMAÇ]</span> için <span>[FONKSİYON]</span> istiyorum.
+    <div class="lead-banner" style="font-size: 16.5px; padding: 15px 22px; margin-bottom: 16px;">
+      <strong>SRS User Story Örneklerimiz:</strong>
+      Öğrenci olarak makine başında beklememek için <strong>canlı doluluk ve yedek sırası</strong>;
+      Yurt Müdürü olarak israfı önlemek için <strong>stokla uyumlu menü ve katılım sayısı</strong> istiyorum.
     </div>
     <div class="grid-2">
-      <div class="card">
-        <h3>Epic &amp; User Story Örnekleri</h3>
+      <div class="soft-card-blue">
+        <h3>Proje İş Paketlerimiz (Toplam 240 Saat • 82 Gün)</h3>
         <ul>
-          <li><strong>Epic - Çamaşırhane:</strong> Bir <strong>Öğrenci</strong> olarak, makine önünde beklememek için <strong>saat rezervasyonu ve yedek sırası</strong> istiyorum.</li>
-          <li><strong>Epic - Yemekhane:</strong> Bir <strong>Yurt Müdürü</strong> olarak, israfı önlemek için <strong>stokla uyumlu AI menü ve maliyet hesaplayıcı</strong> istiyorum.</li>
-          <li><strong>Sözlük (Glossary):</strong> Müşteri ile aynı dili konuşmak için tüm terimler SRS dökümanında tanımlandı.</li>
+          <li><strong>1. Analiz &amp; Tasarım (36 saat):</strong> Saha görüşmeleri, 6+2 mülakat, anket ve Koyu/Açık mobil prototip.</li>
+          <li><strong>2. Veritabanı &amp; Güvenlik (34 saat):</strong> Çoklu-yurt Supabase şeması ve sunucu oturum kontrolü.</li>
+          <li><strong>3. Çekirdek Modüller (86 saat):</strong> Yemekhane menüsü, Çamaşırhane yedek sırası ve Oda Arıza takibi.</li>
+          <li><strong>4. Bildirim, AI &amp; Analiz (44 saat):</strong> Firebase push bildirimi, 5 dk cron, AI stok motoru ve GA4.</li>
+          <li><strong>5. Test &amp; Canlı Yayın (40 saat):</strong> Prototip testleri, OWASP A01 kapaması ve <code>yurtify.com.tr</code> yayını.</li>
         </ul>
       </div>
-      <div class="card-accent">
-        <h3>Planlama, Maliyet &amp; Balık Kılçığı</h3>
+      <div class="soft-card">
+        <h3>Kök Neden (Balık Kılçığı) &amp; Charter Risklerimiz</h3>
         <ul>
-          <li><strong>Efor &amp; Maliyet Modellemesi:</strong> <strong>Bottom-Up WBS</strong> (240 adam-saat) + <strong>Basic COCOMO</strong> çapraz kontrolü ile geliştirme eforu modellendi.</li>
-          <li><strong>Kritik Yol (CPM):</strong> Analiz -&gt; DB/Auth -&gt; Çekirdek Modüller -&gt; Test/FCM -&gt; Canlı Yayın (<strong>0 gün bolluk</strong>).</li>
-          <li><strong>Balık Kılçığı (Fishbone):</strong> Yemek ve çamaşır sırası kök nedenleri (İnsan, Metot, Sistem, Ölçüm, Malzeme, Çevre) dijitalleştirilerek çözüldü.</li>
+          <li><strong>Kuyrukların Kök Nedeni:</strong> Kağıt defterle sıra takibi, yemek yiyecek kişi sayısının bilinmemesi ve bitiş haberi olmamasıydı.</li>
+          <li><strong>Yurtify Çözümü:</strong> "Varım/Yokum" sayacı, gerçek stok kontrolü ve telefona gelen anlık push bildirimi ile çözüldü.</li>
+          <li><strong>Çifte Randevu Riski:</strong> Saat çakışma engeli ve otomatik <strong>Yedek Sıra (#1)</strong> ile önlendi.</li>
+          <li><strong>Güvenlik &amp; Kullanım Direnci:</strong> Beni Hatırla, sade mobil arayüz ve Supabase RLS kilidiyle çözüldü.</li>
         </ul>
       </div>
     </div>
   </div>
   <div class="footer">
-    <span>Detaylı WBS, CPM, Risk Tablosu, UML ve QA Raporu İngilizce dokümanlardadır</span>
+    <span>Detaylı İngilizce SRS, WBS/CPM, Risk Register, QA ve UML dokümanları proje klasöründedir</span>
     <span>Slayt 10 / 12</span>
   </div>
 </section>
@@ -1098,34 +1098,38 @@
 <!-- SLAYT 11: GOOGLE ANALYTICS PLACEHOLDER -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">10. Canlı Kullanım Kanıtı (Google Analytics 4)</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">CANLI VERİ VE İZLEME</div>
+      <h2>Google Analytics 4 (GA4) ve Sürekli Geliştirme</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Aktif Kullanım İzleme: Google Analytics 4 (GA4)</h2>
+
   <div class="content">
     <div class="placeholder-box">
-      <div class="placeholder-title">[ GÖRSEL ALANI: Google Analytics 4 Canlı İstatistik Ekranı Buraya Eklenecek ]</div>
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#EA580C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      <div class="placeholder-title">[ GÖRSEL ALANI: GA4 Canlı Takip Ekranı Buraya Eklenecek ]</div>
       <div class="placeholder-sub">
         Sunum öncesinde <code>G-97S16X4ECZ</code> ölçüm kimliğine ait Google Analytics gerçek zamanlı kullanıcı,
-        oturum ve olay (<code>login_success</code>, <code>laundry_reservation_created</code>) ekran görüntüsü bu alana eklenecektir.
+        oturum ve olay (<code>login_success</code>, <code>laundry_reservation_created</code>) ekran görüntüsü yerleştirilecektir.
       </div>
     </div>
-    <div class="grid-3" style="margin-top: 16px;">
-      <div class="card-accent">
+    <div class="grid-3" style="margin-top: 18px;">
+      <div class="soft-card">
         <h3>Ne Ölçüyoruz?</h3>
-        <p style="font-size: 15.5px; color: #020617; line-height: 1.45;">Günlük aktif öğrenci/yönetici girişleri ve modül kullanım yoğunluğu.</p>
+        <p style="font-size: 15px; color: #1E293B; line-height: 1.45;">Günlük aktif öğrenci/yönetici girişleri ve modül kullanım yoğunluğu.</p>
       </div>
-      <div class="card-accent">
+      <div class="soft-card-blue">
         <h3>Canlı Verilerimiz</h3>
-        <p style="font-size: 15.5px; color: #020617; line-height: 1.45;">21 kayıtlı öğrenci, 14 çamaşır randevusu ve 10 push bildirim cihazı.</p>
+        <p style="font-size: 15px; color: #0B1324; line-height: 1.45;">21 kayıtlı öğrenci, 14 çamaşır randevusu ve 10 push bildirim cihazı.</p>
       </div>
-      <div class="card-accent">
-        <h3>Yorum &amp; Değer</h3>
-        <p style="font-size: 15.5px; color: #020617; line-height: 1.45;">Sistemin sadece demo değil, gerçek yurt öğrencileri tarafından kullanıldığını kanıtlar.</p>
+      <div class="soft-card">
+        <h3>Teslim Edildi &amp; Aktif</h3>
+        <p style="font-size: 15px; color: #1E293B; line-height: 1.45;">Sistemin sadece demo değil, gerçek yurt öğrencileri tarafından aktif kullanıldığını kanıtlar.</p>
       </div>
     </div>
   </div>
@@ -1138,29 +1142,33 @@
 <!-- SLAYT 12: BASARI KRITERLERI VE TESEKKUR BELGESI -->
 <section class="slide">
   
-  <div class="topbar">
-    <span class="tag">11. Başarı Kriterleri ve Kapanış</span>
-    <span class="brand-mini">
+  <div class="head-row">
+    <div>
+      <div class="eyebrow">PROJE TESLİMİ VE KAPANIŞ</div>
+      <h2>Başarı Kriterlerimiz ve Teşekkür Belgesi</h2>
+    </div>
+    <div class="brand-chip">
       <img src="../yurt-portal/public/icon-192.png" alt="Y" />
       <span>Yurtify</span>
-    </span>
+    </div>
   </div>
-  <h2>Başarı Kriterlerine Ulaşmamız ve Teşekkür Belgesi</h2>
+
   <div class="content">
     <div class="grid-2">
-      <div class="card-ok">
+      <div class="soft-card-blue">
         <h3>Başarı Kriterlerimiz (Hepsi Sağlandı)</h3>
         <ul>
-          <li><span class="badge badge-ok">BAŞARILI</span> <strong>%0 Çifte Rezervasyon:</strong> Çamaşırhanede çakışma kontrolü ve yedek sırası aktif.</li>
-          <li><span class="badge badge-ok">BAŞARILI</span> <strong>%84.2 Kullanıcı Onayı:</strong> Anket ve 6+1 prototip testlerinden geçti.</li>
-          <li><span class="badge badge-ok">BAŞARILI</span> <strong>Canlı Yayın Sürekliliği:</strong> Kesintisiz bulut altyapısıyla yayında (www.yurtify.com.tr).</li>
-          <li><span class="badge badge-ok">BAŞARILI</span> <strong>6/6 Güvenlik (OWASP A01):</strong> Yetkisiz API ve RLS erişimleri <code>HTTP 401</code> ile kapatıldı.</li>
+          <li><span class="badge">BAŞARILI</span> <strong>%0 Çifte Rezervasyon:</strong> Çamaşırhanede çakışma kontrolü ve yedek sırası aktif.</li>
+          <li><span class="badge">BAŞARILI</span> <strong>%84.2 Kullanıcı Onayı:</strong> Anket ve 6+1 prototip testlerinden geçti.</li>
+          <li><span class="badge">BAŞARILI</span> <strong>Canlı Yayın Sürekliliği:</strong> Kesintisiz bulut altyapısıyla yayında (<code>yurtify.com.tr</code>).</li>
+          <li><span class="badge">BAŞARILI</span> <strong>6/6 Güvenlik (OWASP A01):</strong> Yetkisiz API ve RLS erişimleri <code>HTTP 401</code> ile kapatıldı.</li>
         </ul>
       </div>
       <div class="placeholder-box" style="height: 360px;">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
         <div class="placeholder-title">[ GÖRSEL ALANI: Teşekkür Belgesi ]</div>
         <div class="placeholder-sub">
-          Özel Ankara Karahan Yükseköğrenim Kız Öğrenci Yurdu yönetimi tarafından
+          <strong>Özel Ankara Karahan Yükseköğrenim Kız Öğrenci Yurdu</strong> yönetimi tarafından
           sistemin başarılı teslimi ve aktif kullanımı için verilen resmi
           <strong>Teşekkür Belgesi</strong> görseli bu alana eklenecektir.
         </div>
