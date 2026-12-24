@@ -15,7 +15,6 @@ interface AddLaundryModalProps {
     makineNo: string;
     tarih: string;
     saatAraligi: string;
-    program?: "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma";
     durum: "Yıkanıyor" | "Sırada" | "Tamamlandı";
     not: string;
   };
@@ -26,7 +25,6 @@ interface AddLaundryModalProps {
       makineNo: string;
       tarih: string;
       saatAraligi: string;
-      program?: "Renkli & Karışık" | "Beyazlar & Pamuklu" | "Hızlı Yıkama (30 dk)" | "Kurutma & Havalandırma";
       durum: "Yıkanıyor" | "Sırada" | "Tamamlandı";
       not: string;
     }>
@@ -236,15 +234,11 @@ interface ManageMachinesModalProps {
   newCustomMachine: {
     name: string;
     tur: "yikama" | "kurutma";
-    kapasiteKg?: string | number;
-    blok?: string;
   };
   setNewCustomMachine: React.Dispatch<
     React.SetStateAction<{
       name: string;
       tur: "yikama" | "kurutma";
-      kapasiteKg?: string | number;
-      blok?: string;
     }>
   >;
   onQuickSetCount: (type: "yikama" | "kurutma", delta: number) => void;
