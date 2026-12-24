@@ -263,18 +263,46 @@ export default function Home() {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
+      const searchParams = new URLSearchParams(window.location.search);
+      const roleParam = searchParams.get("role");
+      const hasExplicitUrlRole =
+        roleParam === "superadmin" ||
+        searchParams.get("superadmin") === "true" ||
+        roleParam === "yonetici" ||
+        roleParam === "ogrenci";
+
       const savedRememberRaw = localStorage.getItem("yurtify_remember_me");
       const savedRemember = savedRememberRaw !== "false";
       setRememberMe(savedRemember);
-      const savedUser = localStorage.getItem("yurtify_remembered_username");
-      const savedRole = localStorage.getItem("yurtify_remembered_role") as Role;
-      if (savedRemember && savedUser) {
-        setUsername(savedUser);
-        if (savedRole && (savedRole === "ogrenci" || savedRole === "yonetici" || savedRole === "superadmin")) {
+
+      if (savedRemember) {
+        const savedRole = localStorage.getItem("yurtify_remembered_role") as Role;
+        const targetRole: Role =
+          roleParam === "superadmin" || searchParams.get("superadmin") === "true"
+            ? "superadmin"
+            : roleParam === "yonetici"
+              ? "yonetici"
+              : roleParam === "ogrenci"
+                ? "ogrenci"
+                : savedRole === "ogrenci" || savedRole === "yonetici" || savedRole === "superadmin"
+                  ? savedRole
+                  : "ogrenci";
+
+        if (!hasExplicitUrlRole && savedRole && (savedRole === "ogrenci" || savedRole === "yonetici" || savedRole === "superadmin")) {
           setActiveRole(savedRole);
           if (savedRole === "superadmin") {
             setIsSuperAdminLogin(true);
           }
+        }
+
+        const roleUser = localStorage.getItem(`yurtify_remembered_username_${targetRole}`);
+        const fallbackUser =
+          !hasExplicitUrlRole || targetRole === savedRole
+            ? localStorage.getItem("yurtify_remembered_username")
+            : null;
+        const restoredUser = roleUser || fallbackUser;
+        if (restoredUser) {
+          setUsername(restoredUser);
         }
       }
     });
@@ -1761,6 +1789,39 @@ export default function Home() {
           } else {
             document.documentElement.classList.remove("has-session");
             setCurrentUser(null);
+            // Yerel önbellekte oturum yoksa bile 30 günlük Beni Hatırla httpOnly çerezinden oturumu kurtar
+            void fetch("/api/auth/session", { credentials: "include" })
+              .then(async (res) => {
+                if (cancelled || !res.ok) return;
+                const data = (await res.json()) as {
+                  authenticated?: boolean;
+                  user?: {
+                    role?: Role;
+                    name?: string;
+                    details?: string;
+                    selectedYurtId?: string;
+                    selectedYurtName?: string;
+                    rememberMe?: boolean;
+                  };
+                };
+                if (data?.authenticated && data.user?.role && data.user.rememberMe) {
+                  const restoredUser: CurrentUser = {
+                    role: data.user.role,
+                    name: data.user.name || "Kullanıcı",
+                    details: data.user.details || "",
+                    selectedYurtId: data.user.selectedYurtId || "",
+                    selectedYurtName: data.user.selectedYurtName || "",
+                    sessionToken: createSessionToken(),
+                    loginAt: getNowTimestamp(),
+                    rememberMe: true,
+                  };
+                  setCurrentUser(restoredUser);
+                  persistSession(restoredUser, true);
+                  document.documentElement.classList.add("has-session");
+                  void fetchDbData(restoredUser.selectedYurtId);
+                }
+              })
+              .catch(() => {});
           }
 
           // Eski dummy/mock cache'i temizle
@@ -2278,13 +2339,20 @@ export default function Home() {
       persistSession(userObj, rememberMe);
       document.documentElement.classList.add("has-session");
       if (rememberMe) {
+        const trimmedUser = username.trim();
         localStorage.setItem("yurtify_remember_me", "true");
-        localStorage.setItem("yurtify_remembered_username", username.trim());
+        if (trimmedUser) {
+          localStorage.setItem("yurtify_remembered_username", trimmedUser);
+          localStorage.setItem(`yurtify_remembered_username_${role}`, trimmedUser);
+        }
         localStorage.setItem("yurtify_remembered_role", role);
       } else {
         localStorage.setItem("yurtify_remember_me", "false");
         localStorage.removeItem("yurtify_remembered_username");
         localStorage.removeItem("yurtify_remembered_role");
+        localStorage.removeItem("yurtify_remembered_username_ogrenci");
+        localStorage.removeItem("yurtify_remembered_username_yonetici");
+        localStorage.removeItem("yurtify_remembered_username_superadmin");
       }
     }
     // Google Analytics 4 Olay Takibi
@@ -2430,8 +2498,32 @@ export default function Home() {
   const handleRoleChange = (role: Role) => {
     setActiveRole(role);
     setErrorMessage("");
-    setUsername("");
     setPassword("");
+    if (rememberMe && typeof window !== "undefined") {
+      const savedForRole = localStorage.getItem(`yurtify_remembered_username_${role}`);
+      const savedRole = localStorage.getItem("yurtify_remembered_role");
+      const fallbackUser = savedRole === role ? localStorage.getItem("yurtify_remembered_username") : null;
+      setUsername(savedForRole || fallbackUser || "");
+    } else {
+      setUsername("");
+    }
+  };
+
+  const handleRememberMeChange = (checked: boolean) => {
+    setRememberMe(checked);
+    if (typeof window === "undefined") return;
+    localStorage.setItem("yurtify_remember_me", checked ? "true" : "false");
+    if (!checked) {
+      localStorage.removeItem("yurtify_remembered_username");
+      localStorage.removeItem("yurtify_remembered_role");
+      localStorage.removeItem("yurtify_remembered_username_ogrenci");
+      localStorage.removeItem("yurtify_remembered_username_yonetici");
+      localStorage.removeItem("yurtify_remembered_username_superadmin");
+    } else if (username.trim()) {
+      localStorage.setItem("yurtify_remembered_username", username.trim());
+      localStorage.setItem(`yurtify_remembered_username_${activeRole}`, username.trim());
+      localStorage.setItem("yurtify_remembered_role", activeRole);
+    }
   };
 
   const openForgotPasswordModal = () => {
@@ -2506,11 +2598,27 @@ export default function Home() {
       role: currentUser?.role || "unknown",
       name: currentUser?.name || "Kullanıcı",
     });
+    const prevRole = currentUser?.role || activeRole;
+    const isRememberActive =
+      typeof window !== "undefined"
+        ? localStorage.getItem("yurtify_remember_me") !== "false" && rememberMe
+        : rememberMe;
+
     setCurrentUser(null);
     setIsAuthChecking(false);
-    setIsSuperAdminLogin(false);
-    setActiveRole("ogrenci");
-    setUsername("");
+    setIsSuperAdminLogin(prevRole === "superadmin" && isRememberActive);
+    const nextRole: Role = isRememberActive ? prevRole : "ogrenci";
+    setActiveRole(nextRole);
+
+    if (isRememberActive && typeof window !== "undefined") {
+      const rememberedName =
+        localStorage.getItem(`yurtify_remembered_username_${nextRole}`) ||
+        localStorage.getItem("yurtify_remembered_username") ||
+        "";
+      setUsername(rememberedName);
+    } else {
+      setUsername("");
+    }
     setPassword("");
     setErrorMessage("");
     if (typeof window !== "undefined") {
@@ -4857,14 +4965,14 @@ export default function Home() {
 
               {/* Beni Hatırla Seçeneği */}
               <div className="flex items-center justify-between pt-0.5">
-                <label className="flex items-center gap-2 cursor-pointer select-none text-slate-700 dark:text-slate-300 text-xs">
+                <label className="inline-flex items-center gap-2.5 min-h-[44px] pr-2 cursor-pointer select-none text-slate-700 dark:text-slate-300 text-xs">
                   <input
                     type="checkbox"
                     checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded text-[#0284C7] focus:ring-[#0284C7] border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 cursor-pointer"
+                    onChange={(e) => handleRememberMeChange(e.target.checked)}
+                    className="w-5 h-5 rounded text-[#0284C7] focus:ring-[#0284C7] border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 cursor-pointer"
                   />
-                  <span className="font-medium text-[11px] sm:text-xs">Beni Hatırla</span>
+                  <span className="font-medium text-xs sm:text-sm">Beni Hatırla</span>
                 </label>
               </div>
 

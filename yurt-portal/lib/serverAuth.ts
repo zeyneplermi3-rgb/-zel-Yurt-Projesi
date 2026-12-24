@@ -145,16 +145,13 @@ export function setSessionCookie(
   payload: Omit<ServerSessionPayload, "iat" | "exp">
 ): void {
   const token = createSignedSessionToken(payload);
-  const maxAge = payload.rememberMe
-    ? REMEMBER_SESSION_SECONDS
-    : SHORT_SESSION_SECONDS;
 
   res.cookies.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge,
+    ...(payload.rememberMe ? { maxAge: REMEMBER_SESSION_SECONDS } : {}),
   });
 }
 
