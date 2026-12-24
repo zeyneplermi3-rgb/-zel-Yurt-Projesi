@@ -125,6 +125,7 @@ export function AddMaintenanceModal({
 
 interface AddAnnouncementModalProps {
   isOpen: boolean;
+  isEditing?: boolean;
   newAnnouncement: {
     baslik: string;
     icerik: string;
@@ -143,6 +144,7 @@ interface AddAnnouncementModalProps {
 
 export function AddAnnouncementModal({
   isOpen,
+  isEditing = false,
   newAnnouncement,
   setNewAnnouncement,
   onClose,
@@ -154,11 +156,13 @@ export function AddAnnouncementModal({
     <div className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white border border-[#E2E8F0] rounded-3xl p-6 w-full max-w-md shadow-sm space-y-4">
         <div className="flex justify-between items-center">
-          <h3 className="text-lg font-bold text-stone-900">Yeni Duyuru Yayınla</h3>
+          <h3 className="text-lg font-bold text-stone-900">
+            {isEditing ? "Duyuruyu Düzenle" : "Yeni Duyuru Yayınla"}
+          </h3>
           <button
             type="button"
             onClick={onClose}
-            className="text-stone-600 hover:text-stone-950 p-1 cursor-pointer"
+            className="text-stone-600 hover:text-stone-950 p-2 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
             aria-label="Kapat"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -176,8 +180,26 @@ export function AddAnnouncementModal({
               value={newAnnouncement.baslik}
               onChange={(e) => setNewAnnouncement({ ...newAnnouncement, baslik: e.target.value })}
               placeholder="Duyuru başlığı..."
-              className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-[#0284C7]"
+              className="w-full min-h-[44px] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-[#0284C7]"
             />
+          </div>
+
+          <div>
+            <label className="text-stone-500 block mb-1">Öncelik</label>
+            <select
+              value={newAnnouncement.oncelik || "Normal"}
+              onChange={(e) =>
+                setNewAnnouncement({
+                  ...newAnnouncement,
+                  oncelik: e.target.value as "Normal" | "Önemli" | "Acil",
+                })
+              }
+              className="w-full min-h-[44px] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-[#0284C7]"
+            >
+              <option value="Normal">Normal</option>
+              <option value="Önemli">Önemli</option>
+              <option value="Acil">Acil</option>
+            </select>
           </div>
 
           <div>
@@ -204,7 +226,7 @@ export function AddAnnouncementModal({
               type="submit"
               className="px-6 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold cursor-pointer min-h-[44px]"
             >
-              Yayınla
+              {isEditing ? "Değişiklikleri Kaydet" : "Yayınla"}
             </button>
           </div>
         </form>

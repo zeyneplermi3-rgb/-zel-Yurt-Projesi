@@ -37,6 +37,7 @@ const MANAGER_OR_SUPERADMIN_ACTIONS = new Set([
   "stock_deduct_bulk",
   "maintenance_update_status",
   "announcement_add",
+  "announcement_update",
   "announcement_delete",
 ]);
 
@@ -639,6 +640,21 @@ export async function POST(req: NextRequest) {
       case "announcement_add": {
         const row = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
         const { error } = await supabase.from("duyurular").insert(row);
+        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        return NextResponse.json({ ok: true });
+      }
+
+      case "announcement_update": {
+        const id = String(p.id || "").trim();
+        const fields = (p.fields || {}) as Record<string, unknown>;
+        if (!id) {
+          return NextResponse.json({ ok: false, error: "Duyuru ID zorunludur." }, { status: 400 });
+        }
+        const { error } = await supabase
+          .from("duyurular")
+          .update(fields)
+          .eq("id", id)
+          .eq("yurt_id", yurtId);
         if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
         return NextResponse.json({ ok: true });
       }

@@ -717,6 +717,7 @@ export default function Home() {
 
   const [isAddMaintenanceModalOpen, setIsAddMaintenanceModalOpen] = useState(false);
   const [isAddAnnouncementModalOpen, setIsAddAnnouncementModalOpen] = useState(false);
+  const [editingAnnouncementId, setEditingAnnouncementId] = useState<string | null>(null);
 
   // Form State'leri
   const [newStudent, setNewStudent] = useState<NewStudentData>({
@@ -4614,23 +4615,83 @@ export default function Home() {
     showToast(` Oda ${created.odaNo} için yeni arıza kaydı oluşturuldu.`);
   };
 
-  // 8. Yeni Duyuru Ekle
-  const handleAddAnnouncement = (e: React.FormEvent) => {
+  const openNewAnnouncementModal = () => {
+    setEditingAnnouncementId(null);
+    setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
+    setIsAddAnnouncementModalOpen(true);
+  };
+
+  const openEditAnnouncementModal = (announcement: Announcement) => {
+    setEditingAnnouncementId(announcement.id);
+    setNewAnnouncement({
+      baslik: announcement.baslik,
+      icerik: announcement.icerik,
+      oncelik: announcement.oncelik || "Normal",
+    });
+    setIsAddAnnouncementModalOpen(true);
+  };
+
+  // 8. Yeni Duyuru Ekle / Mevcut Duyuruyu Düzenle
+  const handleAddAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAnnouncement.baslik.trim() || !newAnnouncement.icerik.trim()) {
       showToast("Lütfen başlık ve içerik doldurunuz.");
       return;
     }
 
+    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+    const trimmedTitle = newAnnouncement.baslik.trim();
+    const trimmedBody = newAnnouncement.icerik.trim();
+    const selectedPriority = newAnnouncement.oncelik || "Normal";
+
+    if (editingAnnouncementId) {
+      const updated = announcements.map((a) =>
+        a.id === editingAnnouncementId
+          ? {
+              ...a,
+              baslik: trimmedTitle,
+              icerik: trimmedBody,
+              oncelik: selectedPriority,
+            }
+          : a
+      );
+      setAnnouncements(updated);
+      if (typeof window !== "undefined") {
+        localStorage.setItem(`yurtify_${targetYurtId}_announcements`, JSON.stringify(updated));
+        localStorage.setItem("yurtify_announcements", JSON.stringify(updated));
+      }
+
+      const res = await portalMutate("announcement_update", {
+        yurtId: targetYurtId,
+        id: editingAnnouncementId,
+        fields: {
+          baslik: trimmedTitle,
+          icerik: trimmedBody,
+          oncelik: selectedPriority,
+        },
+      });
+
+      setIsAddAnnouncementModalOpen(false);
+      setEditingAnnouncementId(null);
+      setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
+
+      if (!res.ok) {
+        showToast(`Duyuru güncellenemedi: ${res.error || "Sunucu hatası"}`);
+        return;
+      }
+
+      showToast("Duyuru güncellendi.");
+      return;
+    }
+
     const created: Announcement = {
       id: "anc-" + Date.now(),
-      baslik: newAnnouncement.baslik.trim(),
-      icerik: newAnnouncement.icerik.trim(),
-      oncelik: newAnnouncement.oncelik || "Normal",
+      baslik: trimmedTitle,
+      icerik: trimmedBody,
+      oncelik: selectedPriority,
       tarih: new Date().toLocaleDateString("tr-TR"),
     };
 
-    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     created.yurtId = targetYurtId;
 
     const updated = [created, ...announcements];
@@ -4653,7 +4714,7 @@ export default function Home() {
 
     setIsAddAnnouncementModalOpen(false);
     setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
-    showToast(" Yeni duyuru panoya asıldı!");
+    showToast("Yeni duyuru panoya asıldı!");
     sendPushNotification({
       yurtId: targetYurtId,
       targetRole: "ogrenci",
@@ -6082,8 +6143,8 @@ export default function Home() {
                         <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">Duyurular</h3>
                         <button
                           type="button"
-                          onClick={() => setIsAddAnnouncementModalOpen(true)}
-                          className="px-3.5 py-2 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-xs rounded-xl cursor-pointer transition-colors border border-[#0369A1]"
+                          onClick={openNewAnnouncementModal}
+                          className="min-h-[44px] sm:min-h-[36px] px-3.5 py-2 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-xs rounded-xl cursor-pointer transition-colors border border-[#0369A1]"
                         >
                           + Yeni Duyuru Ekle
                         </button>
@@ -6111,12 +6172,19 @@ export default function Home() {
                                 >
                                   {a.oncelik}
                                 </span>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-[11px] text-[#64748B]">{a.tarih}</span>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[11px] text-[#64748B] mr-1">{a.tarih}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditAnnouncementModal(a)}
+                                    className="px-2.5 py-1 min-h-[44px] sm:min-h-[30px] text-[#0284C7] hover:bg-sky-50 rounded-lg text-xs cursor-pointer font-bold transition-colors"
+                                  >
+                                    Düzenle
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteAnnouncement(a.id)}
-                                    className="text-[#64748B] hover:text-rose-600 text-xs cursor-pointer font-bold"
+                                    className="px-2 py-1 min-h-[44px] sm:min-h-[30px] text-[#64748B] hover:text-rose-600 hover:bg-rose-50 rounded-lg text-xs cursor-pointer font-bold transition-colors"
                                   >
                                     Sil
                                   </button>
@@ -7602,8 +7670,9 @@ export default function Home() {
                     <div className="flex justify-between items-center">
                       <h3 className="text-base sm:text-lg font-bold text-[#0F172A]">Duyurular</h3>
                       <button
-                        onClick={() => setIsAddAnnouncementModalOpen(true)}
-                        className="px-4 py-2 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-xs rounded-xl cursor-pointer transition-colors border border-[#0369A1]"
+                        type="button"
+                        onClick={openNewAnnouncementModal}
+                        className="min-h-[44px] sm:min-h-[36px] px-4 py-2 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-xs rounded-xl cursor-pointer transition-colors border border-[#0369A1]"
                       >
                         + Yeni Duyuru
                       </button>
@@ -7623,11 +7692,19 @@ export default function Home() {
                             >
                               {a.oncelik}
                             </span>
-                            <div className="flex items-center gap-2">
-                              <span className="text-[11px] text-[#64748B]">{a.tarih}</span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[11px] text-[#64748B] mr-1">{a.tarih}</span>
                               <button
+                                type="button"
+                                onClick={() => openEditAnnouncementModal(a)}
+                                className="px-2.5 py-1 min-h-[44px] sm:min-h-[30px] text-[#0284C7] hover:bg-sky-50 rounded-lg text-xs cursor-pointer font-bold transition-colors"
+                              >
+                                Düzenle
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => handleDeleteAnnouncement(a.id)}
-                                className="text-[#64748B] hover:text-rose-600 text-xs cursor-pointer"
+                                className="px-2 py-1 min-h-[44px] sm:min-h-[30px] text-[#64748B] hover:text-rose-600 hover:bg-rose-50 rounded-lg text-xs cursor-pointer font-bold transition-colors"
                               >
                                 Sil
                               </button>
@@ -8827,9 +8904,14 @@ export default function Home() {
 
               <AddAnnouncementModal
                 isOpen={isAddAnnouncementModalOpen}
+                isEditing={Boolean(editingAnnouncementId)}
                 newAnnouncement={newAnnouncement}
                 setNewAnnouncement={setNewAnnouncement}
-                onClose={() => setIsAddAnnouncementModalOpen(false)}
+                onClose={() => {
+                  setIsAddAnnouncementModalOpen(false);
+                  setEditingAnnouncementId(null);
+                  setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
+                }}
                 onSubmit={handleAddAnnouncement}
               />
             </div>
