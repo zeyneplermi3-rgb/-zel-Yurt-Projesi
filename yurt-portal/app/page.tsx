@@ -833,7 +833,6 @@ export default function Home() {
     adminSifre?: string;
     superadminKullaniciAdi?: string;
     superadminEposta?: string;
-    superadminSifre?: string;
     adminGirisAktif?: boolean;
     hizliGirisIzin?: boolean;
     guvenliOturum?: boolean;
@@ -855,10 +854,9 @@ export default function Home() {
     ilkCikisHaftaSonu: "06:30",
     adminKullaniciAdi: "mudur",
     adminEposta: "mudur@gmail.com",
-    adminSifre: "mudur123456",
+    adminSifre: "",
     superadminKullaniciAdi: "superadmin",
     superadminEposta: "superadmin@yurtify.com",
-    superadminSifre: "Admin*2026!",
     adminGirisAktif: true,
     hizliGirisIzin: false,
     guvenliOturum: true,
@@ -1776,6 +1774,61 @@ export default function Home() {
               setCurrentUser(refreshedUser);
               persistSession(refreshedUser);
               document.documentElement.classList.add("has-session");
+              // Sunucu taraflı imzalı httpOnly oturum çerezini doğrula (istemci manipülasyonunu engelle)
+              void fetch("/api/auth/session", { credentials: "include" })
+                .then(async (res) => {
+                  if (cancelled) return;
+                  if (res.status === 401) {
+                    sessionStorage.removeItem("yurtify_session");
+                    localStorage.removeItem("yurtify_session");
+                    document.documentElement.classList.remove("has-session");
+                    setCurrentUser(null);
+                    return;
+                  }
+                  if (res.ok) {
+                    const data = (await res.json()) as {
+                      authenticated?: boolean;
+                      user?: {
+                        role?: Role;
+                        name?: string;
+                        details?: string;
+                        selectedYurtId?: string;
+                        selectedYurtName?: string;
+                      };
+                    };
+                    if (data?.authenticated && data.user?.role) {
+                      setCurrentUser((prev) => {
+                        if (!prev) return prev;
+                        const serverRole = data.user!.role!;
+                        const verifiedYurtId =
+                          serverRole === "superadmin"
+                            ? prev.selectedYurtId || data.user!.selectedYurtId
+                            : data.user!.selectedYurtId || prev.selectedYurtId;
+                        const verifiedYurtName =
+                          serverRole === "superadmin"
+                            ? prev.selectedYurtName || data.user!.selectedYurtName
+                            : data.user!.selectedYurtName || prev.selectedYurtName;
+                        if (
+                          prev.role === serverRole &&
+                          prev.selectedYurtId === verifiedYurtId
+                        ) {
+                          return prev;
+                        }
+                        const synced: CurrentUser = {
+                          ...prev,
+                          role: serverRole,
+                          name: data.user!.name || prev.name,
+                          details: data.user!.details || prev.details,
+                          selectedYurtId: verifiedYurtId,
+                          selectedYurtName: verifiedYurtName,
+                        };
+                        persistSession(synced);
+                        return synced;
+                      });
+                    }
+                  }
+                })
+                .catch(() => {});
             } else {
               sessionStorage.removeItem("yurtify_session");
               localStorage.removeItem("yurtify_session");
@@ -2390,40 +2443,14 @@ export default function Home() {
       const enteredIdentifier = username.trim().toLowerCase();
       const enteredPassword = password.trim();
 
-      // ==========================================
-      // A. SÜPER ADMİN GİRİŞİ
-      // ==========================================
       if (activeRole === "superadmin") {
         if (enteredIdentifier.includes(" ") || enteredIdentifier.split(/\s+/).length > 1) {
           recordFailedAttempt("Giriş için ad soyad kullanılamaz. Lütfen süper admin e-posta adresinizi veya kullanıcı adınızı giriniz.");
           setIsLoading(false);
           return;
         }
-
-        const configuredSuperUser = (yurtSettings.superadminKullaniciAdi || "superadmin").trim().toLowerCase();
-        const configuredSuperEmail = (yurtSettings.superadminEposta || "superadmin@yurtify.com").trim().toLowerCase();
-        const configuredSuperPass = yurtSettings.superadminSifre;
-
-        const isSuperIdentifierValid =
-          enteredIdentifier === configuredSuperUser ||
-          enteredIdentifier === configuredSuperEmail;
-        const isSuperPassValid = enteredPassword === configuredSuperPass;
-
-        if (!isSuperIdentifierValid || !isSuperPassValid) {
-          recordFailedAttempt("Hatalı Süper Admin kullanıcı adı veya şifresi.");
-          setIsLoading(false);
-          return;
-        }
-
-        setFailedLoginAttempts(0);
-        setLockoutUntil(null);
-        loginUserDirect("superadmin", "Süper Admin (Sistem Yöneticisi)", configuredSuperEmail);
-        return;
       }
 
-      // ==========================================
-      // B. YURT MÜDÜRÜ / YÖNETİCİ GİRİŞİ (Veritabanından Dinamik Doğrulama)
-      // ==========================================
       if (activeRole === "yonetici") {
         if (enteredIdentifier.includes(" ") || enteredIdentifier.split(/\s+/).length > 1) {
           recordFailedAttempt("Giriş için ad soyad kullanılamaz. Lütfen yönetici e-posta adresinizi veya kullanıcı adınızı giriniz.");
@@ -2436,224 +2463,49 @@ export default function Home() {
           setIsLoading(false);
           return;
         }
+      }
 
-        // Tüm yurtlar arasından girilen kullanıcı adı veya e-postaya ait yurdu doğrudan Supabase veritabanından anlık çekerek doğrula
-        let currentYurtlar: Yurt[] = yurtlar;
-        try {
-          const { data: dbYurtlar, error: yurtErr } = await supabase.from("yurtlar").select("*");
-          if (!yurtErr && dbYurtlar && dbYurtlar.length > 0) {
-            currentYurtlar = (dbYurtlar as DbYurtRow[]).map((d) => ({
-              id: d.id,
-              ad: d.ad,
-              sehir: d.sehir,
-              ilce: d.ilce,
-              adres: d.adres || "",
-              kapasite: d.kapasite || 100,
-              mevcutOgrenci: d.mevcut_ogrenci ?? 0,
-              yetkiliAd: d.yetkili_ad || "Yetkili",
-              yetkiliTel: d.yetkili_tel || "",
-              yetkiliEposta: d.yetkili_eposta || "",
-              durum: d.durum || "aktif",
-              yurtTuru: d.yurt_turu || "Kız Öğrenci Yurdu",
-              admin_kullanici_adi: d.admin_kullanici_adi || "",
-              admin_sifre: d.admin_sifre || "",
-              geciciSifreMi: d.gecici_sifre_mi ?? false,
-              geciciSifreSonKullanma: d.gecici_sifre_son_kullanma ?? null,
-              kayitTarihi: new Date(d.created_at || Date.now()).toLocaleDateString("tr-TR"),
-            }));
-            setYurtlar(currentYurtlar);
-          }
-        } catch (e) {
-          console.warn("Veritabanından yurtlar çekilirken uyarı:", e);
-        }
+      // Tüm roller için sunucu API'si üzerinden kimlik doğrulama ve imzalı httpOnly oturum çerezi alma
+      const loginRes = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          role: activeRole,
+          identifier: enteredIdentifier,
+          password: enteredPassword,
+          rememberMe,
+        }),
+      });
 
-        const matchedYurt = currentYurtlar.find((y) => {
-          const dbUser = (y.admin_kullanici_adi || "").toLowerCase().trim();
-          const dbEmail = (y.yetkiliEposta || "").toLowerCase().trim();
-          return (
-            (dbUser && enteredIdentifier === dbUser) ||
-            (dbEmail && enteredIdentifier === dbEmail)
-          );
-        });
+      const loginData = (await loginRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        user?: {
+          role: Role;
+          name: string;
+          details: string;
+          selectedYurtId: string;
+          selectedYurtName: string;
+        };
+      };
 
-        if (!matchedYurt) {
-          recordFailedAttempt("Bu kullanıcı adı veya e-posta ile kayıtlı yurt yöneticisi bulunamadı.");
-          setIsLoading(false);
-          return;
-        }
-
-        // Şifreyi yalnızca ve doğrudan veritabanındaki admin_sifre alanı ile doğrula (sabit fallback yok)
-        const yurtAdminPass = matchedYurt.admin_sifre;
-
-        if (!yurtAdminPass || enteredPassword !== yurtAdminPass) {
-          recordFailedAttempt("Hatalı yönetici şifresi.");
-          setIsLoading(false);
-          return;
-        }
-
-        if (
-          matchedYurt.geciciSifreMi &&
-          matchedYurt.geciciSifreSonKullanma &&
-          nowMs > new Date(matchedYurt.geciciSifreSonKullanma).getTime()
-        ) {
-          setErrorMessage("Geçici şifrenizin süresi dolmuştur. Lütfen 'Şifremi Unuttum' üzerinden yeni bir geçici şifre isteyiniz.");
-          setIsLoading(false);
-          return;
-        }
-
-        try {
-          const authEmail = enteredIdentifier.includes("@") ? enteredIdentifier : matchedYurt.yetkiliEposta;
-          if (authEmail) {
-            await supabase.auth.signInWithPassword({
-              email: authEmail,
-              password: enteredPassword,
-            });
-          }
-        } catch { }
-
-        setFailedLoginAttempts(0);
-        setLockoutUntil(null);
-        loginUserDirect("yonetici", matchedYurt.yetkiliAd || "Yurt Müdürü", matchedYurt.yetkiliEposta, matchedYurt.id, matchedYurt.ad);
+      if (!loginRes.ok || !loginData?.ok || !loginData.user) {
+        recordFailedAttempt(loginData?.error || "Hatalı kullanıcı adı veya şifre.");
+        setIsLoading(false);
         return;
       }
 
-      // ==========================================
-      // C. ÖĞRENCİ GİRİŞİ (Veritabanından Dinamik Doğrulama)
-      // ==========================================
-      if (activeRole === "ogrenci") {
-        // Öğrenci listesini her giriş denemesinde doğrudan Supabase ogrenciler tablosundan anlık ve taze olarak çek
-        let currentStudents: Student[] = [];
-        try {
-          const { data: dbStudents, error: stdErr } = await supabase.from("ogrenciler").select("*");
-          if (!stdErr && dbStudents && dbStudents.length > 0) {
-            currentStudents = (dbStudents as DbStudentRow[]).map((d) => ({
-              id: d.id,
-              adSoyad: d.ad_soyad,
-              eposta: d.eposta || "",
-              kullaniciAdi: d.kullanici_adi || (d.eposta ? d.eposta.split("@")[0] : ""),
-              sifre: d.sifre || "",
-              geciciSifreMi: d.gecici_sifre_mi ?? false,
-              geciciSifreSonKullanma: d.gecici_sifre_son_kullanma ?? null,
-              odaNo: d.oda_no || "",
-              yatakNo: d.yatak_no || "1",
-              telefon: d.telefon || undefined,
-              veliAd: d.veli_ad || undefined,
-              veliTel: d.veli_tel || undefined,
-              kayitTarihi: d.kayit_tarihi || undefined,
-              yurtId: d.yurt_id,
-            }));
-            setStudents(currentStudents);
-            if (typeof window !== "undefined") {
-              const curYurtKey = currentUser?.selectedYurtId || yurtlar[0]?.id;
-              if (curYurtKey) {
-                localStorage.setItem(`yurtify_${curYurtKey}_students`, JSON.stringify(currentStudents));
-              }
-            }
-          } else {
-            currentStudents = students;
-          }
-        } catch (e) {
-          console.warn("Veritabanından öğrenci çekilirken uyarı:", e);
-          currentStudents = students;
-        }
-
-        const cleanIdentifier = enteredIdentifier.trim().toLowerCase();
-        const identifierPrefix = cleanIdentifier.includes("@")
-          ? cleanIdentifier.split("@")[0].trim()
-          : cleanIdentifier;
-
-        const normalize = (str: string) =>
-          str
-            .toLowerCase()
-            .trim()
-            .replace(/ğ/g, "g")
-            .replace(/ü/g, "u")
-            .replace(/ş/g, "s")
-            .replace(/ı/g, "i")
-            .replace(/ö/g, "o")
-            .replace(/ç/g, "c")
-            .replace(/[^a-z0-9]/g, "");
-
-        const normalizedIdentifier = normalize(cleanIdentifier);
-        const normalizedPrefix = normalize(identifierPrefix);
-
-        const matchedStudent = currentStudents.find((s) => {
-          const sEmail = (s.eposta || "").trim().toLowerCase();
-          const sUsername = (s.kullaniciAdi || (s.eposta ? s.eposta.split("@")[0] : "")).trim().toLowerCase();
-          const sFullName = (s.adSoyad || "").trim().toLowerCase();
-          const sEmailPrefix = sEmail.includes("@") ? sEmail.split("@")[0].trim() : sEmail;
-
-          // 1. Doğrudan tam eşleşme (E-posta, Kullanıcı Adı veya Ad Soyad)
-          if (
-            (sEmail && sEmail === cleanIdentifier) ||
-            (sUsername && sUsername === cleanIdentifier) ||
-            (sFullName && sFullName === cleanIdentifier)
-          ) {
-            return true;
-          }
-
-          // 2. E-posta ön eki eşleşmesi
-          if (
-            sEmailPrefix &&
-            (sEmailPrefix === identifierPrefix || sEmailPrefix === cleanIdentifier || sEmail === identifierPrefix || sUsername === identifierPrefix)
-          ) {
-            return true;
-          }
-
-          // 3. Normalize edilmiş eşleşme (Türkçe karakter duyarsız)
-          const normEmail = normalize(sEmail);
-          const normUsername = normalize(sUsername);
-          const normFullName = normalize(sFullName);
-          const normEmailPrefix = normalize(sEmailPrefix);
-
-          if (
-            (normEmail && normEmail === normalizedIdentifier) ||
-            (normUsername && normUsername === normalizedIdentifier) ||
-            (normFullName && normFullName === normalizedIdentifier) ||
-            (normEmailPrefix && (normEmailPrefix === normalizedPrefix || normEmailPrefix === normalizedIdentifier))
-          ) {
-            return true;
-          }
-
-          return false;
-        });
-
-        if (!matchedStudent) {
-          recordFailedAttempt("Bu kullanıcı adı, e-posta veya isimle kayıtlı öğrenci bulunamadı.");
-          setIsLoading(false);
-          return;
-        }
-
-        // Şifreyi yalnızca ve kesinlikle veritabanındaki sifre alanı ile doğrula (sabit fallback kesinlikle yok)
-        const studentPassword = matchedStudent.sifre;
-        if (!studentPassword || enteredPassword !== studentPassword) {
-          recordFailedAttempt("Hatalı öğrenci şifresi.");
-          setIsLoading(false);
-          return;
-        }
-
-        if (
-          matchedStudent.geciciSifreMi &&
-          matchedStudent.geciciSifreSonKullanma &&
-          nowMs > new Date(matchedStudent.geciciSifreSonKullanma).getTime()
-        ) {
-          setErrorMessage("Geçici şifrenizin süresi dolmuştur. Lütfen 'Şifremi Unuttum' üzerinden yeni bir geçici şifre isteyiniz.");
-          setIsLoading(false);
-          return;
-        }
-
-        setFailedLoginAttempts(0);
-        setLockoutUntil(null);
-        const studentYurt = yurtlar.find((y) => y.id === matchedStudent.yurtId);
-        loginUserDirect(
-          "ogrenci",
-          matchedStudent.adSoyad,
-          `Oda ${matchedStudent.odaNo} • ${matchedStudent.eposta}`,
-          matchedStudent.yurtId,
-          studentYurt?.ad
-        );
-        return;
-      }
+      setFailedLoginAttempts(0);
+      setLockoutUntil(null);
+      loginUserDirect(
+        loginData.user.role,
+        loginData.user.name,
+        loginData.user.details,
+        loginData.user.selectedYurtId,
+        loginData.user.selectedYurtName
+      );
+      return;
     } catch (err: unknown) {
       console.error("Giriş işlemi hatası:", err);
       setErrorMessage("Giriş işlemi gerçekleştirilemedi. Lütfen bilgilerinizi kontrol ederek tekrar deneyiniz.");
@@ -2756,6 +2608,12 @@ export default function Home() {
         window.history.replaceState({}, "", "/");
       }
     }
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch { }
     try {
       await supabase.auth.signOut();
     } catch (err) {
@@ -3970,6 +3828,7 @@ export default function Home() {
       const res = await fetch("/api/ai/menu-calories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           kahvalti: kahvaltiText,
           aksam: aksamText,
@@ -4588,16 +4447,18 @@ export default function Home() {
   const handleSaveAdminSecuritySettings = (e: React.FormEvent) => {
     e.preventDefault();
     setAdminAuthStatus(null);
-    let updatedPassword = yurtSettings.adminSifre || "mudur123456";
+    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
+    const activeYurtPass = yurtlar.find((y) => y.id === targetYurtId)?.admin_sifre || yurtSettings.adminSifre || "";
+    let updatedPassword = activeYurtPass;
 
     // Şifre değiştirilmek isteniyorsa
     if (adminPasswordForm.yeniSifre.trim() || adminPasswordForm.yeniSifreTekrar.trim() || adminPasswordForm.mevcutSifre.trim()) {
-      const currentConfigured = yurtSettings.adminSifre || "mudur123456";
+      const currentConfigured = activeYurtPass;
       if (!adminPasswordForm.mevcutSifre.trim()) {
         setAdminAuthStatus({ type: "error", message: "Şifre güncellemek için mevcut şifrenizi girmeniz zorunludur." });
         return;
       }
-      if (adminPasswordForm.mevcutSifre.trim() !== currentConfigured) {
+      if (!currentConfigured || adminPasswordForm.mevcutSifre.trim() !== currentConfigured) {
         setAdminAuthStatus({ type: "error", message: "Mevcut şifrenizi hatalı girdiniz." });
         return;
       }
@@ -4633,7 +4494,6 @@ export default function Home() {
       localStorage.setItem("yurtify_settings", JSON.stringify(settingsToSave));
     }
 
-    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
     if (targetYurtId) {
       setYurtlar((prev) => {
         const updatedYurtlar = prev.map((y) =>
