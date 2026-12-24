@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getClientIp, requireAuth } from "../../../../lib/serverAuth";
+
+const AI_CALORIES_WINDOW_MS = 60 * 1000;
+const AI_CALORIES_MAX_REQ = 40;
+const aiCaloriesRateMap = new Map<string, { count: number; resetAt: number }>();
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -204,9 +209,29 @@ YALNIZCA aşağıdaki JSON formatında geçerli yanıt döndür:
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ["yonetici", "superadmin"]);
+    if (!auth.ok) {
+      return auth.response;
+    }
+
+    const now = Date.now();
+    const rateKey = `${auth.session.identifier || getClientIp(req)}`;
+    const rateEntry = aiCaloriesRateMap.get(rateKey);
+    if (rateEntry && now < rateEntry.resetAt) {
+      if (rateEntry.count >= AI_CALORIES_MAX_REQ) {
+        return NextResponse.json(
+          { ok: false, error: "Çok fazla kalori hesaplama isteği gönderildi. Lütfen kısa süre sonra tekrar deneyiniz." },
+          { status: 429 }
+        );
+      }
+      rateEntry.count += 1;
+    } else {
+      aiCaloriesRateMap.set(rateKey, { count: 1, resetAt: now + AI_CALORIES_WINDOW_MS });
+    }
+
     const body = (await req.json()) as CalorieRequest;
-    const kahvalti = typeof body?.kahvalti === "string" ? body.kahvalti : "";
-    const aksam = typeof body?.aksam === "string" ? body.aksam : "";
+    const kahvalti = typeof body?.kahvalti === "string" ? body.kahvalti.slice(0, 2000) : "";
+    const aksam = typeof body?.aksam === "string" ? body.aksam.slice(0, 2000) : "";
 
     const geminiResult = await tryGeminiCalories(kahvalti, aksam);
     if (geminiResult) {

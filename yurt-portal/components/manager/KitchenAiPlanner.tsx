@@ -128,6 +128,7 @@ export default function KitchenAiPlanner({
       const res = await fetch("/api/ai/menu-planner", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           stockItems,
           attendeeCount: Math.max(1, Number(attendeeCount) || 1),

@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getClientIp, requireAuth } from "../../../../lib/serverAuth";
 import {
   AiMenuPlanResult,
   AiRecipeItem,
   AiStockUsageItem,
   KitchenStockItem,
 } from "../../../../types";
+
+const AI_PLANNER_WINDOW_MS = 60 * 1000;
+const AI_PLANNER_MAX_REQ = 30;
+const aiPlannerRateMap = new Map<string, { count: number; resetAt: number }>();
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -648,8 +653,28 @@ YALNIZCA aşağıdaki JSON formatında geçerli Türkçe JSON döndür:
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ["yonetici", "superadmin"]);
+    if (!auth.ok) {
+      return auth.response;
+    }
+
+    const now = Date.now();
+    const rateKey = `${auth.session.identifier || getClientIp(req)}`;
+    const rateEntry = aiPlannerRateMap.get(rateKey);
+    if (rateEntry && now < rateEntry.resetAt) {
+      if (rateEntry.count >= AI_PLANNER_MAX_REQ) {
+        return NextResponse.json(
+          { ok: false, error: "Çok fazla planlama isteği gönderildi. Lütfen kısa süre sonra tekrar deneyiniz." },
+          { status: 429 }
+        );
+      }
+      rateEntry.count += 1;
+    } else {
+      aiPlannerRateMap.set(rateKey, { count: 1, resetAt: now + AI_PLANNER_WINDOW_MS });
+    }
+
     const body = (await req.json()) as MenuPlannerRequest;
-    const stockItems = Array.isArray(body?.stockItems) ? body.stockItems : [];
+    const stockItems = Array.isArray(body?.stockItems) ? body.stockItems.slice(0, 150) : [];
     const activeStockItems = stockItems.filter((item) => Number(item?.miktar) > 0);
     if (activeStockItems.length === 0) {
       return NextResponse.json(
@@ -662,16 +687,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const attendeeCount = Math.max(1, Number(body?.attendeeCount) || 20);
+    const attendeeCount = Math.min(2000, Math.max(1, Number(body?.attendeeCount) || 20));
     const mealType = body?.mealType === "kahvalti" ? "kahvalti" : "aksam";
     const mode = body?.mode === "low_stock_rescue" ? "low_stock_rescue" : "normal";
+    const customNote =
+      typeof body?.customNote === "string" ? body.customNote.trim().slice(0, 400) : undefined;
 
     const normalizedInput: MenuPlannerRequest = {
       stockItems,
       attendeeCount,
       mealType,
       mode,
-      customNote: body?.customNote,
+      customNote,
     };
 
     const geminiResult = await tryGeminiPlan(normalizedInput);
