@@ -217,6 +217,7 @@ export async function sendPushNotification(params: {
     await fetch("/api/notifications/send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify(params),
     });
   } catch {
