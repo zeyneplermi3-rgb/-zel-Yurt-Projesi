@@ -14,13 +14,83 @@
     padding: 0;
   }
   html, body {
-    width: 1280px;
+    margin: 0;
+    padding: 0;
     background: #FFFFFF;
     color: #0B1324;
     font-family: Arial, "Segoe UI", sans-serif;
-    text-rendering: geometricPrecision;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  .print-toolbar {
+    display: none;
+  }
+  @media screen {
+    html, body {
+      background: #E2E8F0;
+      min-height: 100vh;
+    }
+    .print-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: #0B1528;
+      color: #FFFFFF;
+      padding: 12px 28px;
+      border-bottom: 2px solid #0EA5E9;
+      box-shadow: 0 4px 16px rgba(11, 21, 40, 0.25);
+    }
+    .print-toolbar-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+    .print-toolbar-hint {
+      font-size: 13px;
+      color: #BAE6FD;
+      margin-top: 2px;
+    }
+    .print-btn {
+      background: #0284C7;
+      color: #FFFFFF;
+      border: 1.5px solid #38BDF8;
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .print-btn:hover {
+      background: #0369A1;
+    }
+    .slide {
+      margin: 24px auto;
+      border-radius: 14px;
+      box-shadow: 0 12px 34px rgba(15, 23, 42, 0.16);
+    }
+  }
+  @media print {
+    html, body {
+      width: 1280px;
+      background: #FFFFFF;
+    }
+    .print-toolbar {
+      display: none !important;
+    }
+    .slide {
+      margin: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+  }
+  img {
+    image-rendering: -webkit-optimize-contrast;
+    image-rendering: high-quality;
   }
   code {
     font-family: Consolas, "Courier New", monospace;
@@ -582,6 +652,13 @@
 </style>
 </head>
 <body>
+<div class="print-toolbar">
+  <div>
+    <div class="print-toolbar-title">Yurtify - Proje Sunumu (13 Slayt)</div>
+    <div class="print-toolbar-hint">Tam birebir netlikte indirmek için sağdaki butona basıp "PDF olarak kaydet" (Arka plan grafikleri açık) seçin.</div>
+  </div>
+  <button class="print-btn" onclick="window.print()">PDF Olarak İndir / Yazdır</button>
+</div>
 
 <!-- SLAYT 1: KAPAK (GEMINI TEMIZ KOYU LACIVERT TARZ) -->
 <section class="slide slide-cover">
