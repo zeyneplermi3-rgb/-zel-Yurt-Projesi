@@ -1227,10 +1227,7 @@ export default function Home() {
         });
         const { updatedSlots } = syncSlotsWithCurrentTime(mappedSlots);
         setLaundrySlots(updatedSlots);
-        if (typeof window !== "undefined") {
-          localStorage.setItem(`yurtify_${curYurtId}_laundry`, JSON.stringify(updatedSlots));
-          localStorage.setItem(`yurtify_${curYurtId}_laundry_slots`, JSON.stringify(updatedSlots));
-        }
+        persistLaundrySlots(curYurtId, updatedSlots);
       } else {
         setLaundrySlots([]);
       }
@@ -2925,24 +2922,12 @@ export default function Home() {
       not: newLaundry.not?.trim() || undefined,
     };
 
-    let currentSlots = laundrySlots;
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("yurtify_laundry") || localStorage.getItem("yurtify_laundry_slots");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) currentSlots = parsed;
-        }
-      } catch { }
-    }
-
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+    createdSlot.yurtId = targetYurtId;
+    const currentSlots = getLatestLaundrySlots(targetYurtId);
     const updated = [createdSlot, ...currentSlots.filter((s) => s.id !== createdSlot.id)];
     setLaundrySlots(updated);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(`yurtify_${targetYurtId}_laundry`, JSON.stringify(updated));
-      localStorage.setItem(`yurtify_${targetYurtId}_laundry_slots`, JSON.stringify(updated));
-    }
+    persistLaundrySlots(targetYurtId, updated);
 
     try {
       supabase.from("camasirhane_randevular").upsert({
@@ -2977,24 +2962,44 @@ export default function Home() {
     });
   };
 
-  const handleUpdateLaundryStatus = (id: string, newStatus: "Yıkanıyor" | "Sırada" | "Tamamlandı" | "İptal") => {
-    let currentSlots = laundrySlots;
+  const persistLaundrySlots = (targetYurtId: string, slots: LaundrySlot[]) => {
+    if (typeof window === "undefined") return;
+    const serialized = JSON.stringify(slots);
+    localStorage.setItem(`yurtify_${targetYurtId}_laundry`, serialized);
+    localStorage.setItem(`yurtify_${targetYurtId}_laundry_slots`, serialized);
+    localStorage.setItem("yurtify_laundry", serialized);
+    localStorage.setItem("yurtify_laundry_slots", serialized);
+  };
+
+  const getLatestLaundrySlots = (targetYurtId?: string): LaundrySlot[] => {
+    if (laundrySlots.length > 0) return laundrySlots;
     if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("yurtify_laundry") || localStorage.getItem("yurtify_laundry_slots");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) currentSlots = parsed;
-        }
-      } catch { }
+      const keys = [
+        ...(targetYurtId ? [`yurtify_${targetYurtId}_laundry`, `yurtify_${targetYurtId}_laundry_slots`] : []),
+        "yurtify_laundry",
+        "yurtify_laundry_slots",
+      ];
+      for (const k of keys) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed as LaundrySlot[];
+          }
+        } catch { }
+      }
     }
+    return laundrySlots;
+  };
+
+  const handleUpdateLaundryStatus = (id: string, newStatus: "Yıkanıyor" | "Sırada" | "Tamamlandı" | "İptal") => {
+    const fallbackYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+    const currentSlots = getLatestLaundrySlots(fallbackYurtId);
     const targetSlot = currentSlots.find((s) => s.id === id);
+    const resolvedYurtId = targetSlot?.yurtId || fallbackYurtId;
     const updated = currentSlots.map((s) => (s.id === id ? { ...s, durum: newStatus } : s));
     setLaundrySlots(updated);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("yurtify_laundry", JSON.stringify(updated));
-      localStorage.setItem("yurtify_laundry_slots", JSON.stringify(updated));
-    }
+    persistLaundrySlots(resolvedYurtId, updated);
     try {
       supabase.from("camasirhane_randevular").update({ durum: newStatus }).eq("id", id).then(({ error }) => {
         if (error) console.warn("Çamaşır durumu güncelleme hatası:", error.message);
@@ -3033,22 +3038,25 @@ export default function Home() {
 
   // Çamaşırhane Randevu İptali ve Yedek Bekleme Sırasındaki İlk Öğrenciyi Asil Randevuya Yükseltme
   const cancelAndPromoteLaundrySlot = (slotId: string, customYurtId?: string) => {
-    let currentSlots = laundrySlots;
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("yurtify_laundry") || localStorage.getItem("yurtify_laundry_slots");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) currentSlots = parsed;
-        }
-      } catch { }
-    }
-
+    const fallbackYurtId = customYurtId || currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+    const currentSlots = getLatestLaundrySlots(fallbackYurtId);
     const cancelledSlot = currentSlots.find((s) => s.id === slotId);
-    if (!cancelledSlot) return;
-
     const remainingSlots = currentSlots.filter((s) => s.id !== slotId);
-    const resolvedYurtId = customYurtId || cancelledSlot.yurtId || currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+    const resolvedYurtId = customYurtId || cancelledSlot?.yurtId || fallbackYurtId;
+
+    if (!cancelledSlot) {
+      setLaundrySlots(remainingSlots);
+      persistLaundrySlots(resolvedYurtId, remainingSlots);
+      try {
+        supabase.from("camasirhane_randevular").delete().eq("id", slotId).then(({ error }) => {
+          if (error) console.warn("Çamaşır silme hatası:", error.message);
+        });
+      } catch (err) {
+        console.warn("Çamaşır silme hatası:", err);
+      }
+      showToast("Çamaşır sırası iptal edildi.");
+      return;
+    }
 
     // İptal edilen randevu asil randevu muydu?
     const isCancelledAsil = !cancelledSlot.not || !cancelledSlot.not.includes("Yedek");
@@ -3152,12 +3160,7 @@ export default function Home() {
     }
 
     setLaundrySlots(updatedSlots);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(`yurtify_${resolvedYurtId}_laundry`, JSON.stringify(updatedSlots));
-      localStorage.setItem(`yurtify_${resolvedYurtId}_laundry_slots`, JSON.stringify(updatedSlots));
-      localStorage.setItem("yurtify_laundry", JSON.stringify(updatedSlots));
-      localStorage.setItem("yurtify_laundry_slots", JSON.stringify(updatedSlots));
-    }
+    persistLaundrySlots(resolvedYurtId, updatedSlots);
   };
 
   const handleDeleteLaundry = (id: string) => {
@@ -8989,25 +8992,13 @@ export default function Home() {
                 durum: dynamicStatus,
               };
 
-              let currentSlots = laundrySlots;
-              if (typeof window !== "undefined") {
-                try {
-                  const raw = localStorage.getItem("yurtify_laundry") || localStorage.getItem("yurtify_laundry_slots");
-                  if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed)) currentSlots = parsed;
-                  }
-                } catch { }
-              }
               const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+              const currentSlots = getLatestLaundrySlots(targetYurtId);
               normalizedSlot.yurtId = targetYurtId;
               const updated = [normalizedSlot, ...currentSlots.filter((s) => s.id !== normalizedSlot.id)];
               const { updatedSlots } = syncSlotsWithCurrentTime(updated);
               setLaundrySlots(updatedSlots);
-              if (typeof window !== "undefined") {
-                localStorage.setItem(`yurtify_${targetYurtId}_laundry`, JSON.stringify(updatedSlots));
-                localStorage.setItem(`yurtify_${targetYurtId}_laundry_slots`, JSON.stringify(updatedSlots));
-              }
+              persistLaundrySlots(targetYurtId, updatedSlots);
 
               trackGAEvent("laundry_reservation_created", {
                 machine: normalizedSlot.makineNo,
