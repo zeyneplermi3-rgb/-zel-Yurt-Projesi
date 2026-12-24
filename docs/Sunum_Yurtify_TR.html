@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<title>Yurtify - Proje Sunumu</title>
+<style>
+  @page {
+    size: 1280px 720px;
+    margin: 0;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 1280px;
+    background: #F8FAFC;
+    color: #0F172A;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .slide {
+    width: 1280px;
+    height: 720px;
+    padding: 40px 54px 36px 54px;
+    background: #FFFFFF;
+    position: relative;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .slide:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  .slide-cover {
+    background: linear-gradient(135deg, #0F172A 0%, #0C4A6E 55%, #0284C7 100%);
+    color: #FFFFFF;
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #E2E8F0;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+  }
+  .slide-cover .topbar {
+    border-bottom-color: rgba(255,255,255,0.2);
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #0284C7;
+    background: #E0F2FE;
+    padding: 5px 12px;
+    border-radius: 999px;
+  }
+  .slide-cover .tag {
+    background: rgba(255,255,255,0.16);
+    color: #E0F2FE;
+  }
+  .speaker {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+  }
+  .slide-cover .speaker {
+    color: #BAE6FD;
+  }
+  h1 {
+    font-size: 46px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 14px;
+  }
+  h2 {
+    font-size: 28px;
+    font-weight: 800;
+    color: #0F172A;
+    margin-bottom: 14px;
+    letter-spacing: -0.01em;
+  }
+  h3 {
+    font-size: 17px;
+    font-weight: 700;
+    color: #0369A1;
+    margin-bottom: 8px;
+  }
+  .subtitle {
+    font-size: 20px;
+    color: #CBD5E1;
+    line-height: 1.45;
+    max-width: 860px;
+  }
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+    align-items: stretch;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 18px;
+    align-items: stretch;
+  }
+  .card {
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 18px 20px;
+  }
+  .card-accent {
+    background: #F0F9FF;
+    border: 1px solid #BAE6FD;
+    border-radius: 16px;
+    padding: 18px 20px;
+  }
+  .card-warn {
+    background: #FFF1F2;
+    border: 1px solid #FECDD3;
+    border-radius: 16px;
+    padding: 18px 20px;
+  }
+  ul {
+    list-style: none;
+  }
+  li {
+    font-size: 15.5px;
+    line-height: 1.48;
+    color: #1E293B;
+    margin-bottom: 9px;
+    padding-left: 16px;
+    position: relative;
+  }
+  li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 9px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #0284C7;
+  }
+  .card-warn li::before {
+    background: #E11D48;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    background: #FFFFFF;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #E2E8F0;
+  }
+  th {
+    background: #0F172A;
+    color: #FFFFFF;
+    text-align: left;
+    padding: 10px 14px;
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid #E2E8F0;
+    color: #1E293B;
+    vertical-align: top;
+    line-height: 1.4;
+  }
+  tr:last-child td {
+    border-bottom: none;
+  }
+  tr:nth-child(even) td {
+    background: #F8FAFC;
+  }
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .stat-box {
+    background: #F0F9FF;
+    border: 1px solid #BAE6FD;
+    border-radius: 14px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .stat-num {
+    font-size: 28px;
+    font-weight: 800;
+    color: #0284C7;
+  }
+  .stat-label {
+    font-size: 12.5px;
+    color: #334155;
+    margin-top: 4px;
+    font-weight: 600;
+  }
+  .shot-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: center;
+    height: 100%;
+  }
+  .shot-box {
+    background: #F8FAFC;
+    border: 1px solid #CBD5E1;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .shot-box img {
+    max-height: 390px;
+    max-width: 100%;
+    object-fit: contain;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+  }
+  .shot-caption {
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
+  }
+  .placeholder-box {
+    border: 2.5px dashed #0284C7;
+    background: #F0F9FF;
+    border-radius: 18px;
+    height: 320px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    color: #0369A1;
+  }
+  .placeholder-title {
+    font-size: 20px;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .placeholder-sub {
+    font-size: 14px;
+    color: #475569;
+    max-width: 560px;
+    line-height: 1.5;
+  }
+  .formula-box {
+    background: #0F172A;
+    color: #FFFFFF;
+    padding: 16px 22px;
+    border-radius: 14px;
+    font-size: 17px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .formula-box span {
+    color: #38BDF8;
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: #64748B;
+    border-top: 1px solid #E2E8F0;
+    padding-top: 10px;
+    margin-top: 14px;
+  }
+  .slide-cover .footer {
+    border-top-color: rgba(255,255,255,0.2);
+    color: #BAE6FD;
+  }
+  .cover-meta {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 34px;
+  }
+  .cover-card {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .cover-card-title {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #BAE6FD;
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+  .cover-card-val {
+    font-size: 16px;
+    font-weight: 700;
+    color: #FFFFFF;
+    line-height: 1.4;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .badge-ok { background: #DCFCE7; color: #166534; }
+  .badge-blue { background: #E0F2FE; color: #0369A1; }
+</style>
+</head>
+<body>
+
+<!-- SLAYT 1: KAPAK -->
+<section class="slide slide-cover">
+  <div class="topbar">
+    <span class="tag">SENG211 Software Project Management • AYBU</span>
+    <span class="speaker">Sunum Süresi: 20 Dakika • 12 Slayt</span>
+  </div>
+  <div class="content">
+    <h1>Yurtify<br/>Yurt Yönetim &amp; Öğrenci Bilgi Sistemi</h1>
+    <p class="subtitle">
+      Özel kız öğrenci yurtları için çamaşırhane sıra takibi, yemekhane menü/katılım yönetimi,
+      oda arıza takibi ve anlık bildirimleri tek merkezde toplayan mobil öncelikli web platformu.
+    </p>
+    <div class="cover-meta">
+      <div class="cover-card">
+        <div class="cover-card-title">Proje Ekibi</div>
+        <div class="cover-card-val">Zeynep Lermi (Proje Yöneticisi)<br/>Anna Demkiv</div>
+      </div>
+      <div class="cover-card">
+        <div class="cover-card-title">Müşteri / Sponsor</div>
+        <div class="cover-card-val">Özel Ankara Karahan Kız Öğrenci Yurdu<br/>Aybüke Karahan</div>
+      </div>
+      <div class="cover-card">
+        <div class="cover-card-title">Canlı Sistem &amp; Bütçe</div>
+        <div class="cover-card-val">www.yurtify.com.tr<br/>Bütçe: 0 TL (Gönüllü Proje)</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Yurtify DMS • 24.12.2026</span>
+    <span>Slayt 1 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 2: PROBLEM VE HIKAYEMIZ -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">1. Problem ve Projenin Doğuşu</span>
+    <span class="speaker">Konuşmacı: Zeynep Lermi</span>
+  </div>
+  <h2>Fikir Nasıl Ortaya Çıktı ve Hangi Sorunu Çözdük?</h2>
+  <div class="content">
+    <div class="grid-2">
+      <div class="card">
+        <h3>Saha Araştırması ve Kıvılcım Anı</h3>
+        <ul>
+          <li>İlk 12 günde klinik, kurs ve hukuk bürolarıyla görüştük; bütçe ayrılmadığı için fikirler elendi.</li>
+          <li>Tuğrul Bey'in <strong>2D'den 3D'ye görüntü dönüştürme</strong> önerisi yüksek risk/kapsam nedeniyle reddedildi.</li>
+          <li>Yurdumuzda çarşaf değişim defterinde yarım saat imza beklerken ve Anna'nın yurtta yaşadığı sorunlarla birleşince <strong>Yurtify</strong> doğdu.</li>
+          <li>Aybüke Karahan (Karahan Kız Yurdu) ile görüşülerek gerçek ihtiyaç doğrulandı.</li>
+        </ul>
+      </div>
+      <div class="card-accent">
+        <h3>Çözülen Günlük Yurt Problemleri</h3>
+        <ul>
+          <li><strong>Yemekhane:</strong> Menülerin WhatsApp'ta kaybolması, katılım sayısının bilinmemesi.</li>
+          <li><strong>Çamaşırhane:</strong> Kağıt defter sırası, çifte rezervasyon ve makine önünde boşuna bekleme.</li>
+          <li><strong>Arıza Takibi:</strong> Sözlü taleplerin unutulması ve öğrencinin durumu görememesi.</li>
+          <li><strong>Duyurular:</strong> Kesinti ve kural duyurularının öğrencilere zamanında ulaşmaması.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-box">
+        <div class="stat-num">%68.4</div>
+        <div class="stat-label">Makineleri dolu görmekten şikayetçi</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num">%92.1</div>
+        <div class="stat-label">Uzaktan makine doluluğu görmek istiyor</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num">%89.5</div>
+        <div class="stat-label">Çamaşır bitince bildirim istiyor</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num">%84.2</div>
+        <div class="stat-label">Uygulamanın çok faydalı olacağını belirtti</div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Kaynak: 6 Öğrenci + 2 Personel Mülakatı ve Yurt Sakinleri Anketi</span>
+    <span>Slayt 2 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 3: IS DAGILIMI VE TAKVIM -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">2. İş Dağılımı ve Takvim</span>
+    <span class="speaker">Konuşmacı: Anna Demkiv</span>
+  </div>
+  <h2>Ekip Görev Dağılımımız ve Proje Takvimi</h2>
+  <div class="content">
+    <div class="grid-2" style="margin-bottom: 18px;">
+      <div class="card-accent">
+        <h3>Zeynep Lermi (Proje Yöneticisi)</h3>
+        <ul>
+          <li>Proje yönetimi, zaman takibi ve sponsor koordinasyonu</li>
+          <li>Günlük Yemek Menüsü, Kalori &amp; AI Stok/Maliyet Planlayıcı</li>
+          <li>Arıza Bildirim &amp; Takip modülü</li>
+          <li>Ayarlar modülü, sunucu API katmanı ve Vercel yayın yönetimi</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Anna Demkiv (Geliştirici &amp; Analist)</h3>
+        <ul>
+          <li>Rol tabanlı Giriş ekranı (Öğrenci, Yurt Müdürü, Beni Hatırla)</li>
+          <li>Çamaşırhane sıra/randevu ve yedek bekleme sırası modülü</li>
+          <li>Güvenlik testleri &amp; kontrolleri (OWASP A01 doğrulama)</li>
+          <li>Geçmiş Menüler paneli, öğrenci anketleri ve arayüz analizi</li>
+        </ul>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Dönem</th>
+          <th>Yapılan İşler ve Kilometre Taşları</th>
+          <th>Çıktı</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>30.09 – 26.10.2026</strong></td>
+          <td>Ekip seçimi, saha görüşmeleri, 6+2 mülakat, anket analizi ve Dark/Light mobil prototip</td>
+          <td>Prototip &amp; Analiz</td>
+        </tr>
+        <tr>
+          <td><strong>27.10 – 17.11.2026</strong></td>
+          <td>Resmi Charter imzası (10.11.2026), Supabase çoklu-yurt veritabanı ve çekirdek modüller</td>
+          <td>MVP Geliştirme</td>
+        </tr>
+        <tr>
+          <td><strong>18.11 – 30.11.2026</strong></td>
+          <td>6 öğrenci + 1 yönetici ile prototip testi, Firebase FCM bildirimler ve hata düzeltme</td>
+          <td>Sistem Testi &amp; UAT</td>
+        </tr>
+        <tr>
+          <td><strong>01.12 – 24.12.2026</strong></td>
+          <td>www.yurtify.com.tr yayını, AI mutfak planlayıcı, OWASP A01 güvenlik kapaması ve son düzeltmeler</td>
+          <td>Canlı Teslim (v3.0)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="footer">
+    <span>Toplam Mühendislik Eforu: 240 Adam-Saat • Nakit Maliyet: 0 TL</span>
+    <span>Slayt 3 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 4: TEKNOLOJILER VE NEDEN TERCIH ETTIK -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">3. Teknoloji Yığını</span>
+    <span class="speaker">Konuşmacı: Zeynep Lermi</span>
+  </div>
+  <h2>Hangi Teknolojileri Kullandık ve Neden Tercih Ettik?</h2>
+  <div class="content">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 22%;">Teknoloji / Dil</th>
+          <th style="width: 23%;">Kullanıldığı Alan</th>
+          <th style="width: 55%;">Neden Bunu Tercih Ettik?</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Next.js 16 &amp; React 19</strong></td>
+          <td>Web Arayüzü &amp; API Rotaları</td>
+          <td>Hem frontend hem backend API'lerini tek projede hızlıca yazabilmek ve kolay Vercel yayını için.</td>
+        </tr>
+        <tr>
+          <td><strong>TypeScript 5</strong></td>
+          <td>Tüm Proje Kod Tabanı</td>
+          <td>Tip güvenliği ile öğrenci/yurt/randevu hatalarını daha derleme aşamasında yakalamak için.</td>
+        </tr>
+        <tr>
+          <td><strong>Tailwind CSS 4</strong></td>
+          <td>Mobil Öncelikli Tasarım</td>
+          <td>Karanlık/Aydınlık mod desteği ve 320px telefon ekranlarına hızlı uyum sağlamak için.</td>
+        </tr>
+        <tr>
+          <td><strong>Supabase (PostgreSQL)</strong></td>
+          <td>Veritabanı &amp; RLS Güvenliği</td>
+          <td>Ücretsiz katmanı 20-40 kişilik yurt için fazlasıyla yeterli; tablo ilişkileri ve RLS ile veri izolasyonu güçlü.</td>
+        </tr>
+        <tr>
+          <td><strong>Firebase FCM + GitHub Cron</strong></td>
+          <td>Anlık Bildirimler</td>
+          <td>Site kapalıyken bile telefona ücretsiz push bildirimi ve 5 dakikalık otomatik sıra kontrolü için.</td>
+        </tr>
+        <tr>
+          <td><strong>Gemini AI / Akıllı Motor</strong></td>
+          <td>Mutfak Stok &amp; Kalori</td>
+          <td>Gerçek stoktan menü/tarif üretmek, maliyeti otomatik hesaplamak ve kalori tahmini için.</td>
+        </tr>
+        <tr>
+          <td><strong>Google Analytics 4 &amp; Vercel</strong></td>
+          <td>İzleme ve Canlı Yayın</td>
+          <td>0 TL maliyetle aktif kullanım kanıtı sunmak ve GitHub üzerinden otomatik yayınlamak için.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="footer">
+    <span>Tüm servisler ücretsiz katman (Free Tier) ile 0 TL bütçe kuralına uygun seçildi</span>
+    <span>Slayt 4 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 5: NASIL CALISIYOR 1 (GIRIS VE ANA SAYFA) -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">4. Uygulamamız Nasıl Çalışıyor? (1/3)</span>
+    <span class="speaker">Konuşmacı: Anna Demkiv</span>
+  </div>
+  <h2>Rol Tabanlı Giriş ve Öğrenci Ana Ekranı</h2>
+  <div class="content">
+    <div class="shot-grid">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+        <div class="shot-box">
+          <img src="../screenshots/screenshot_3.png" alt="Giris Ekrani" />
+          <div class="shot-caption">Güvenli Giriş (Karanlık Mod)</div>
+        </div>
+        <div class="shot-box">
+          <img src="../screenshots/screenshot_5.png" alt="Ogrenci Ana Sayfa" />
+          <div class="shot-caption">Öğrenci Ana Sayfası</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Kullanım Akışı</h3>
+        <ul>
+          <li><strong>Rol Ayrımı:</strong> Yalnızca Öğrenci ve Yurt Müdürü görünür; Süper Admin gizlidir (<code>?role=superadmin</code>).</li>
+          <li><strong>Hesap Kontrolü:</strong> Herkese açık kayıt yoktur; öğrencileri yönetici ekler, şifreler sunucuda doğrulanır ve <code>HttpOnly</code> çerez verilir.</li>
+          <li><strong>Beni Hatırla:</strong> 30 günlük oturum ve role göre kullanıcı adı hatırlama.</li>
+          <li><strong>Günlük Menü &amp; Katılım:</strong> Öğrenci günün kahvaltı/akşam menüsünü, tahmini kaloriyi görür ve <strong>"Varım / Yokum"</strong> işaretler.</li>
+          <li><strong>Duyurular &amp; Puanlama:</strong> Yurt duyuruları ve 1–5 yıldız yemek değerlendirmesi ana ekranda yer alır.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Karanlık ve Aydınlık mod desteği her iki portalda da aktiftir</span>
+    <span>Slayt 5 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 6: NASIL CALISIYOR 2 (CAMASIRHANE VE ARIZA) -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">4. Uygulamamız Nasıl Çalışıyor? (2/3)</span>
+    <span class="speaker">Konuşmacı: Anna Demkiv</span>
+  </div>
+  <h2>Çamaşırhane Sıra Sistemi ve Oda Arıza Takibi</h2>
+  <div class="content">
+    <div class="shot-grid">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+        <div class="shot-box">
+          <img src="../screenshots/screenshot_7.png" alt="Camasirhane Modulu" />
+          <div class="shot-caption">Çamaşırhane Randevu &amp; Kota</div>
+        </div>
+        <div class="shot-box">
+          <img src="../screenshots/screenshot_9.png" alt="Ariza Modulu" />
+          <div class="shot-caption">Arıza Bildirim &amp; Durum</div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Çamaşırhane &amp; Arıza Akışı</h3>
+        <ul>
+          <li><strong>Anlık Doluluk:</strong> Öğrenci hangi makinenin çalıştığını veya müsait olduğunu görür.</li>
+          <li><strong>Çakışma Engeli &amp; Yedek Sıra:</strong> Dolu saate basıldığında sistem çifte kayıt açmaz, <strong>Yedek Sıra (#1, #2)</strong> verir.</li>
+          <li><strong>İptal ve Otomatik Yükseltme:</strong> Asil öğrenci "İptal Et" dediğinde yedekteki #1 otomatik asil olur ve telefona bildirim gider.</li>
+          <li><strong>Oda Gizliliğinde Arıza:</strong> Öğrenci kategorili talep açar; durumu (<code>Açık -&gt; İnceleniyor -&gt; Çözüldü</code>) canlı takip eder.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Arka planda çalışan cron işi sıra başlamadan 15 dk önce ve bitince push bildirimi gönderir</span>
+    <span>Slayt 6 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 7: NASIL CALISIYOR 3 (YONETICI PANELI VE AI MUTFAK) -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">4. Uygulamamız Nasıl Çalışıyor? (3/3)</span>
+    <span class="speaker">Konuşmacı: Zeynep Lermi</span>
+  </div>
+  <h2>Yurt Müdürü Paneli ve Yapay Zeka Mutfak Planlayıcı</h2>
+  <div class="content">
+    <div class="shot-grid">
+      <div class="shot-box">
+        <img src="../screenshots/screenshot_11.png" alt="Yonetici Paneli" style="max-height: 410px;" />
+        <div class="shot-caption">Yönetici Kontrol Panelleri (Yemek, Çamaşır, Arıza)</div>
+      </div>
+      <div class="card-accent">
+        <h3>Yönetici Özellikleri</h3>
+        <ul>
+          <li><strong>Öğrenci &amp; Oda Yönetimi:</strong> Oda yatak kapasitesi, öğrenci ekleme/düzenleme ve çamaşır günlük kişi/yurt limiti belirleme.</li>
+          <li><strong>Duyuru Yönetimi:</strong> Öncelik (<code>Normal / Önemli / Acil</code>) seçerek duyuru ekleme, <strong>düzenleme</strong> ve silme.</li>
+          <li><strong>Yapay Zeka Mutfak Planlayıcı:</strong> Yemekhaneye "Varım" diyen öğrenci sayısına ve veritabanındaki <strong>gerçek mutfak stoğuna</strong> göre menü, tarif ve kişi başı maliyet hesaplar.</li>
+          <li><strong>Stok Alarmı &amp; Stoktan Düşme:</strong> "Pişirildi" butonuna basılınca stok otomatik düşer, kritik eşikte uyarı verir; stok boşsa sahte fiyat üretmez.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Tüm yapay zeka önerileri açılır-kapanır (Kapat/Aç) panellerle mobil uyumlu sunulur</span>
+    <span>Slayt 7 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 8: SURUM EVRIMI & GUVENLIK -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">5. Sürüm Evrimi ve Güvenlik</span>
+    <span class="speaker">Konuşmacı: Zeynep Lermi</span>
+  </div>
+  <h2>Önceki Sıkıntılarımız vs. Güncel Sürüm (v1.0 -&gt; v3.0)</h2>
+  <div class="content">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 14%;">Sürüm</th>
+          <th style="width: 40%;">Önceki Sıkıntı (Problem)</th>
+          <th style="width: 46%;">Sonraki Hali (Yapılan İyileştirme)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>v1.0 -&gt; v1.5</strong></td>
+          <td>Veriler tarayıcı hafızasındaydı; telefon ekranında çift menü ve küçük yazı sorunu vardı.</td>
+          <td>Supabase PostgreSQL çoklu-yurt veritabanına geçildi; mobil alt menü ve kontrast düzeltildi.</td>
+        </tr>
+        <tr>
+          <td><strong>v2.0</strong></td>
+          <td>Site kapalıyken öğrenci çamaşır bitişini veya acil duyuruyu göremiyordu.</td>
+          <td>Firebase FCM + Service Worker + 5 dakikalık cron ile anlık arka plan bildirimi eklendi.</td>
+        </tr>
+        <tr>
+          <td><strong>v2.5</strong></td>
+          <td>Stok boşken (<code>0 kg</code>) yapay zeka planlayıcı tahmini sahte TL tutarı gösteriyordu.</td>
+          <td>Sabit sahte veriler temizlendi; boş stokta HTTP 400 uyarısı ve eksik ürüne 0 TL kuralı getirildi.</td>
+        </tr>
+        <tr>
+          <td><strong>v3.0 (Güvenlik)</strong></td>
+          <td>OWASP A01 testinde açık API'ler, sabit şifreler ve anonim veritabanı erişimi tespit edildi.</td>
+          <td><code>HttpOnly</code> HMAC oturum, <code>/api/portal/*</code> sunucu katmanı ve Supabase RLS kilidi ile <strong>6/6 bulgu</strong> kapatıldı (<code>HTTP 401</code>). Duyuru düzenleme ve Beni Hatırla düzeltildi.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="footer">
+    <span>Canlı https://www.yurtify.com.tr üzerinde tüm güvenlik kontrolleri doğrulandı</span>
+    <span>Slayt 8 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 9: GERI BILDIRIMLER VE HAYIR DEDIKLERIMIZ -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">6. Müşteri Geri Bildirimi &amp; Kapsam</span>
+    <span class="speaker">Konuşmacı: Zeynep Lermi</span>
+  </div>
+  <h2>Demo Sonrası Değişiklikler ve "Hayır" Dediklerimiz</h2>
+  <div class="content">
+    <div class="grid-2">
+      <div class="card">
+        <h3>Demo Sonrası Müşterinin Değiştirdikleri (Neden?)</h3>
+        <ul>
+          <li><strong>Herkese Açık Kayıt &amp; Süper Admin Gizlendi:</strong> Yurt güvenliği ve öğrencilerin kafasının karışmaması için.</li>
+          <li><strong>Yazı Boyutu &amp; Koyu/Açık Mod:</strong> Prototip testinde küçük yazılar okunmayı zorlaştırdığı için büyütüldü.</li>
+          <li><strong>Site Kapalıyken Bildirim + Beni Hatırla:</strong> Çamaşır bitişini kaçırmamak ve her seferinde giriş yapmamak için.</li>
+          <li><strong>Duyuru Düzenleme &amp; Arıza Kapatma Yetkisi:</strong> Hatalı duyuruyu kolayca düzeltmek ve arıza sürecini tek merkezden kapatmak için.</li>
+        </ul>
+      </div>
+      <div class="card-warn">
+        <h3>Projemizde "HAYIR" Dediklerimiz (Kapsam Dışı)</h3>
+        <ul>
+          <li><strong>Online Aidat / Sanal POS Ödeme Sistemi:</strong> 4 haftalık takvimde kapsam kayması (Scope Creep) riski, 0 TL bütçe kısıtı ve BDDK / PCI-DSS mali mevzuat engelleri nedeniyle <strong>reddedildi</strong>.</li>
+          <li><strong>2D'den 3D'ye Dönüştürme Yazılımı:</strong> 2 kişilik lisans ekibi için aşırı teknik risk nedeniyle ilk görüşmede elendi.</li>
+          <li><strong>Etüt Odası Sensörü &amp; Anonim Şikayet Kutusu:</strong> Ankette sorulsa da temel MVP'yi geciktirmemek için Faz 2'ye ertelendi.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Requirement Validation: 6+2 mülakat, anket ve 6+1 prototip testi ile sağlandı</span>
+    <span>Slayt 9 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 10: EPIC / USER STORY / SUREC OZETI -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">7. Mühendislik Süreci Özeti</span>
+    <span class="speaker">Konuşmacı: Anna Demkiv</span>
+  </div>
+  <h2>User Story Yapısı, Kritik Yol ve Maliyet Yöntemimiz</h2>
+  <div class="content">
+    <div class="formula-box">
+      User Story Formülü: <span>Bir [ROL] olarak</span>, <span>[AMAÇ]</span> için <span>[FONKSİYON]</span> istiyorum.
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Epic &amp; User Story Örnekleri</h3>
+        <ul>
+          <li><strong>Epic - Çamaşırhane:</strong> Bir <strong>Öğrenci</strong> olarak, makine önünde beklememek için <strong>saat rezervasyonu ve yedek sırası</strong> istiyorum.</li>
+          <li><strong>Epic - Yemekhane:</strong> Bir <strong>Yurt Müdürü</strong> olarak, israfı önlemek için <strong>stokla uyumlu AI menü ve maliyet hesaplayıcı</strong> istiyorum.</li>
+          <li><strong>Sözlük (Glossary):</strong> Müşteri ile aynı dili konuşmak için tüm terimler SRS dokümanında tanımlandı.</li>
+        </ul>
+      </div>
+      <div class="card-accent">
+        <h3>Planlama, Maliyet &amp; Balık Kılçığı</h3>
+        <ul>
+          <li><strong>Maliyet Yöntemi:</strong> <strong>Bottom-Up WBS</strong> (240 adam-saat) + <strong>Basic COCOMO</strong> çapraz kontrolü. Nakit bütçe: <strong>0 TL</strong>.</li>
+          <li><strong>Kritik Yol (CPM):</strong> Analiz -&gt; DB/Auth -&gt; Çekirdek Modüller -&gt; Test/FCM -&gt; Canlı Yayın (<strong>0 gün bolluk</strong>).</li>
+          <li><strong>Balık Kılçığı (Fishbone):</strong> Yemek ve çamaşır kuyruğunun kök nedenleri (İnsan, Metot, Sistem, Ölçüm, Malzeme, Çevre) dijitalleştirilerek çözüldü.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Detaylı WBS, CPM, Risk Tablosu, UML ve QA Raporu İngilizce dokümanlardadır</span>
+    <span>Slayt 10 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 11: GOOGLE ANALYTICS PLACEHOLDER -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">8. Canlı Kullanım Kanıtı (Google Analytics 4)</span>
+    <span class="speaker">Konuşmacı: Zeynep Lermi</span>
+  </div>
+  <h2>Aktif Kullanım İzleme: Google Analytics 4 (GA4)</h2>
+  <div class="content">
+    <div class="placeholder-box">
+      <div class="placeholder-title">[ GÖRSEL ALANI: Google Analytics 4 Canlı İstatistik Ekranı Buraya Eklenecek ]</div>
+      <div class="placeholder-sub">
+        Sunum öncesinde <code>G-97S16X4ECZ</code> ölçüm kimliğine ait Google Analytics gerçek zamanlı kullanıcı,
+        oturum ve olay (<code>login_success</code>, <code>laundry_reservation_created</code>) ekran görüntüsü bu alana yerleştirilecektir.
+      </div>
+    </div>
+    <div class="grid-3" style="margin-top: 18px;">
+      <div class="card">
+        <h3>Ne Ölçüyoruz?</h3>
+        <p style="font-size: 14px; color: #334155;">Günlük aktif öğrenci/yönetici girişleri ve modül kullanım yoğunluğu.</p>
+      </div>
+      <div class="card">
+        <h3>Canlı Verilerimiz</h3>
+        <p style="font-size: 14px; color: #334155;">21 kayıtlı öğrenci, 14 çamaşır randevusu ve 10 push bildirim cihazı.</p>
+      </div>
+      <div class="card">
+        <h3>Yorum &amp; Değer</h3>
+        <p style="font-size: 14px; color: #334155;">Sistemin sadece demo değil, gerçek yurt öğrencileri tarafından kullanıldığını kanıtlar.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Yalnızca Süper Admin paneli ve GA4 üzerinden izlenmektedir</span>
+    <span>Slayt 11 / 12</span>
+  </div>
+</section>
+
+<!-- SLAYT 12: BASARI KRITERLERI VE TESEKKUR BELGESI -->
+<section class="slide">
+  <div class="topbar">
+    <span class="tag">9. Başarı Kriterleri ve Kapanış</span>
+    <span class="speaker">Konuşmacı: Zeynep Lermi &amp; Anna Demkiv</span>
+  </div>
+  <h2>Başarı Kriterlerine Ulaşmamız ve Teşekkür Belgesi</h2>
+  <div class="content">
+    <div class="grid-2">
+      <div class="card">
+        <h3>Başarı Kriterlerimiz (Hepsi Sağlandı)</h3>
+        <ul>
+          <li><span class="badge badge-ok">BAŞARILI</span> <strong>%0 Çifte Rezervasyon:</strong> Çamaşırhanede çakışma kontrolü ve yedek sırası aktif.</li>
+          <li><span class="badge badge-ok">BAŞARILI</span> <strong>%84.2 Kullanıcı Onayı:</strong> Anket ve 6+1 prototip testlerinden geçti.</li>
+          <li><span class="badge badge-ok">BAŞARILI</span> <strong>0 TL Bütçe:</strong> Ücretsiz bulut altyapısıyla canlıda (www.yurtify.com.tr).</li>
+          <li><span class="badge badge-ok">BAŞARILI</span> <strong>6/6 Güvenlik (OWASP A01):</strong> Yetkisiz API ve RLS erişimleri <code>HTTP 401</code> ile kapatıldı.</li>
+        </ul>
+      </div>
+      <div class="placeholder-box" style="height: 360px;">
+        <div class="placeholder-title">[ GÖRSEL ALANI: Teşekkür Belgesi ]</div>
+        <div class="placeholder-sub">
+          Özel Ankara Karahan Yükseköğrenim Kız Öğrenci Yurdu yönetimi tarafından
+          sistemin başarılı teslimi ve aktif kullanımı için verilen resmi
+          <strong>Teşekkür Belgesi</strong> görseli bu alana eklenecektir.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>Teşekkürler • Sorularınız? • www.yurtify.com.tr</span>
+    <span>Slayt 12 / 12</span>
+  </div>
+</section>
+
+</body>
+</html>
