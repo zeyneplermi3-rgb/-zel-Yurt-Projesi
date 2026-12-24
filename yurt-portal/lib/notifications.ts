@@ -1,6 +1,5 @@
 "use client";
 
-import { createClient } from "./supabaseClient";
 import { isIosNonStandalone, requestNotificationPermissionAndGetToken } from "./firebaseClient";
 import { Role } from "../types";
 
@@ -77,16 +76,17 @@ export async function saveNotificationPreferences(
   }
 
   try {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("push_tokens")
-      .update({
+    const res = await fetch("/api/notifications/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        action: "save_prefs",
+        fcmToken: savedToken,
         preferences: prefs,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("fcm_token", savedToken);
-
-    return { ok: true, syncedToDb: !error };
+      }),
+    });
+    return { ok: true, syncedToDb: res.ok };
   } catch {
     return { ok: true, syncedToDb: false };
   }
@@ -112,40 +112,33 @@ export async function registerDevicePushToken(input: RegisterTokenInput): Promis
   const prefs = getNotificationPreferences();
 
   try {
-    const supabase = createClient();
-    const basePayload = {
-      yurt_id: input.yurtId || null,
-      user_role: input.userRole,
-      user_identifier: input.userIdentifier.trim().toLowerCase(),
-      user_name: (input.userName || input.userIdentifier).trim(),
-      fcm_token: result.token,
-      platform: result.platform,
-      is_active: true,
-      updated_at: new Date().toISOString(),
+    const registerWithTimeout = async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        return await fetch("/api/notifications/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          signal: controller.signal,
+          body: JSON.stringify({
+            action: "register",
+            fcmToken: result.token,
+            platform: result.platform,
+            preferences: prefs,
+          }),
+        });
+      } finally {
+        clearTimeout(timer);
+      }
     };
 
-    const upsertWithTimeout = async (payload: Record<string, unknown>) => {
-      const timer = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("Veritabanı kaydı zaman aşımına uğradı.")), 12000)
-      );
-      return Promise.race([
-        supabase.from("push_tokens").upsert(payload, { onConflict: "fcm_token" }),
-        timer,
-      ]);
-    };
-
-    let { error } = await upsertWithTimeout({ ...basePayload, preferences: prefs });
-
-    // Eğer veritabanında preferences kolonu henüz eklenmediyse geriye dönük uyumlu kaydet
-    if (error && error.message?.toLowerCase().includes("preferences")) {
-      const retry = await upsertWithTimeout(basePayload);
-      error = retry.error;
-    }
-
-    if (error) {
+    const res = await registerWithTimeout();
+    if (!res.ok) {
+      const errJson = (await res.json().catch(() => ({}))) as { error?: string };
       return {
         ok: false,
-        message: `Cihaz anahtarı veritabanına kaydedilemedi: ${error.message}`,
+        message: `Cihaz anahtarı veritabanına kaydedilemedi: ${errJson?.error || res.status}`,
       };
     }
 
@@ -188,11 +181,15 @@ export async function deactivateCurrentPushToken(options?: { explicitOptOut?: bo
   }
 
   try {
-    const supabase = createClient();
-    await supabase
-      .from("push_tokens")
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .eq("fcm_token", savedToken);
+    await fetch("/api/notifications/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        action: "deactivate",
+        fcmToken: savedToken,
+      }),
+    });
   } catch {
     // Çıkış işlemini engelleme
   } finally {
