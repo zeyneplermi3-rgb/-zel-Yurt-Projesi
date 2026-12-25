@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getClientIp, requireAuth } from "../../../../lib/serverAuth";
 import {
   AiMenuPlanResult,
   AiRecipeItem,
   AiStockUsageItem,
   KitchenStockItem,
 } from "../../../../types";
+
+const AI_PLANNER_WINDOW_MS = 60 * 1000;
+const AI_PLANNER_MAX_REQ = 30;
+const aiPlannerRateMap = new Map<string, { count: number; resetAt: number }>();
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -300,29 +305,114 @@ function buildSmartLocalMenuPlan(input: MenuPlannerRequest): AiMenuPlanResult {
 
   let bestTemplate = candidates[0];
   let bestScore = -Infinity;
+  let bestMatchedCount = 0;
 
   for (const template of candidates) {
     let score = 0;
+    let matchedCount = 0;
     for (const ing of template.ingredients) {
       const matched = matchStockItem(stockItems, ing.keywords);
       const needed = ing.perPerson * safeCount;
-      if (matched) {
+      if (matched && matched.miktar > 0) {
+        matchedCount++;
         if (matched.miktar >= needed) {
           score += mode === "low_stock_rescue" && matched.miktar <= matched.kritikEsik * 1.5 ? 25 : 15;
-        } else if (matched.miktar > 0) {
-          score += 5;
         } else {
-          score -= 12;
+          score += 5;
         }
       } else {
         score -= 8;
       }
     }
 
-    if (score > bestScore) {
+    if (matchedCount > bestMatchedCount || (matchedCount === bestMatchedCount && score > bestScore)) {
+      bestMatchedCount = matchedCount;
       bestScore = score;
       bestTemplate = template;
     }
+  }
+
+  // Stoktaki gerçek malzemelerle eşleşen hazır şablon yoksa, doğrudan veritabanındaki gerçek stok kalemlerinden dinamik menü kur
+  if (bestMatchedCount === 0) {
+    const availableStock = stockItems.filter((s) => s.miktar > 0);
+    const topItems = [...availableStock]
+      .sort((a, b) => (mode === "low_stock_rescue" ? a.miktar - b.miktar : b.miktar - a.miktar))
+      .slice(0, 4);
+
+    const usages: AiStockUsageItem[] = [];
+    const warnings: string[] = [];
+    let totalCost = 0;
+    let stockCoveredCost = 0;
+    let extraBuyCost = 0;
+
+    for (const st of topItems) {
+      const perPerson = st.birim === "adet" ? 1 : st.birim === "lt" ? 0.025 : 0.1;
+      const needed = roundQty(perPerson * safeCount);
+      const available = roundQty(st.miktar);
+      const unitPrice = Math.max(0, Number(st.birimFiyat) || 0);
+      const sufficient = available >= needed;
+      const missing = sufficient ? 0 : roundQty(needed - available);
+      const lineTotal = roundMoney(needed * unitPrice);
+      const coveredTotal = roundMoney(Math.min(needed, available) * unitPrice);
+      const missingTotal = roundMoney(missing * unitPrice);
+      const willHitLow = available - needed <= st.kritikEsik;
+
+      totalCost += lineTotal;
+      stockCoveredCost += coveredTotal;
+      extraBuyCost += missingTotal;
+
+      if (!sufficient) {
+        warnings.push(`${st.malzemeAdi} yetersiz: ${needed} ${st.birim} gerekir, stokta ${available} ${st.birim} var.`);
+      } else if (willHitLow) {
+        warnings.push(`${st.malzemeAdi} bu öğünden sonra kritik eşiğe (${st.kritikEsik} ${st.birim}) düşecek.`);
+      }
+
+      usages.push({
+        stokId: st.id,
+        malzemeAdi: st.malzemeAdi,
+        gerekenMiktar: needed,
+        birim: st.birim,
+        mevcutStok: available,
+        birimFiyat: unitPrice,
+        toplamTutar: lineTotal,
+        yeterliMi: sufficient,
+        eksikMiktar: missing,
+        kritikAlarmaDusecekMi: willHitLow,
+      });
+    }
+
+    const totalRounded = roundMoney(totalCost);
+    const dishNames = topItems.map((t) => `${t.malzemeAdi} Bazlı Yurt Öğünü`);
+
+    return {
+      engine: "smart-local",
+      ogun: mealType,
+      mod: mode,
+      tahminiKatilim: safeCount,
+      menuBaslik: "Stoktaki Mevcut Malzemelere Özel Menü",
+      yemekler: dishNames,
+      secimNedeni: `Veritabanınızdaki gerçek stok ürünleriyle (${topItems.map((t) => t.malzemeAdi).join(", ")}) sahte malzeme eklemeden ${safeCount} kişilik plan oluşturuldu.`,
+      tarifler: [
+        {
+          yemekAdi: "Mevcut Stoklarla Hazırlık Planı",
+          hazirlikSuresi: "45 dk",
+          malzemelerMetni: topItems.map((t) => `${t.malzemeAdi} (${roundQty((t.birim === "adet" ? 1 : t.birim === "lt" ? 0.025 : 0.1) * safeCount)} ${t.birim})`).join(", "),
+          adimlar: [
+            "Yalnızca veritabanındaki mevcut stok malzemelerini porsiyon ağırlığına göre hazırlayın.",
+            "Baharat, tuz ve pişirme yağlarını ekleyerek tüm malzemeleri kontrollü ısıda pişirin.",
+            `${safeCount} öğrenciye eşit porsiyonlar halinde sıcak servis yapın.`,
+          ],
+        },
+      ],
+      kullanilacakStoklar: usages,
+      maliyetOzeti: {
+        toplamOgunGideri: totalRounded,
+        kisiBasiMaliyet: roundMoney(totalRounded / safeCount),
+        stoktanKarsilananTutar: roundMoney(stockCoveredCost),
+        ekAlimGerekenTutar: roundMoney(extraBuyCost),
+      },
+      stokUyarilari: warnings,
+    };
   }
 
   const usages: AiStockUsageItem[] = [];
@@ -335,7 +425,8 @@ function buildSmartLocalMenuPlan(input: MenuPlannerRequest): AiMenuPlanResult {
     const matched = matchStockItem(stockItems, ing.keywords);
     const needed = roundQty(ing.perPerson * safeCount);
     const available = matched ? roundQty(matched.miktar) : 0;
-    const unitPrice = matched && matched.birimFiyat > 0 ? matched.birimFiyat : ing.fallbackUnitPrice;
+    // Asla sahte birim fiyat uydurma: stokta varsa gerçek birim fiyatını al, yoksa 0 TL (Fiyat tanımsız) bırak
+    const unitPrice = matched ? Math.max(0, Number(matched.birimFiyat) || 0) : 0;
     const unit = matched ? matched.birim : ing.defaultUnit;
     const sufficient = available >= needed;
     const missing = sufficient ? 0 : roundQty(needed - available);
@@ -350,7 +441,7 @@ function buildSmartLocalMenuPlan(input: MenuPlannerRequest): AiMenuPlanResult {
 
     if (!matched) {
       warnings.push(
-        `${ing.displayName} stok listesinde kayıtlı değil; ${needed} ${unit} (${missingTotal.toFixed(2)} TL) tedarik edilmeli.`
+        `${ing.displayName} veritabanındaki stokta bulunmuyor; ${needed} ${unit} tedarik edilmeli (birim fiyatı tanımlı değil).`
       );
     } else if (!sufficient) {
       warnings.push(
@@ -501,7 +592,7 @@ YALNIZCA aşağıdaki JSON formatında geçerli Türkçe JSON döndür:
         matchStockItem(input.stockItems, [String(u.malzemeAdi || "")]);
       const needed = roundQty(Math.max(0.1, Number(u.gerekenMiktar) || 1));
       const available = matched ? roundQty(matched.miktar) : 0;
-      const unitPrice = matched && matched.birimFiyat > 0 ? matched.birimFiyat : Number(u.birimFiyat) || 50;
+      const unitPrice = matched ? Math.max(0, Number(matched.birimFiyat) || 0) : 0;
       const unit = matched ? matched.birim : String(u.birim || "kg");
       const sufficient = available >= needed;
       const missing = sufficient ? 0 : roundQty(needed - available);
@@ -562,18 +653,52 @@ YALNIZCA aşağıdaki JSON formatında geçerli Türkçe JSON döndür:
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req, ["yonetici", "superadmin"]);
+    if (!auth.ok) {
+      return auth.response;
+    }
+
+    const now = Date.now();
+    const rateKey = `${auth.session.identifier || getClientIp(req)}`;
+    const rateEntry = aiPlannerRateMap.get(rateKey);
+    if (rateEntry && now < rateEntry.resetAt) {
+      if (rateEntry.count >= AI_PLANNER_MAX_REQ) {
+        return NextResponse.json(
+          { ok: false, error: "Çok fazla planlama isteği gönderildi. Lütfen kısa süre sonra tekrar deneyiniz." },
+          { status: 429 }
+        );
+      }
+      rateEntry.count += 1;
+    } else {
+      aiPlannerRateMap.set(rateKey, { count: 1, resetAt: now + AI_PLANNER_WINDOW_MS });
+    }
+
     const body = (await req.json()) as MenuPlannerRequest;
-    const stockItems = Array.isArray(body?.stockItems) ? body.stockItems : [];
-    const attendeeCount = Math.max(1, Number(body?.attendeeCount) || 20);
+    const stockItems = Array.isArray(body?.stockItems) ? body.stockItems.slice(0, 150) : [];
+    const activeStockItems = stockItems.filter((item) => Number(item?.miktar) > 0);
+    if (activeStockItems.length === 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Mutfak stoğunuzda aktif ürün bulunmuyor. Gerçek stok verilerinize göre menü ve maliyet hesaplanabilmesi için lütfen önce Mutfak Stok Envanteri bölümünden malzeme ekleyin.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const attendeeCount = Math.min(2000, Math.max(1, Number(body?.attendeeCount) || 20));
     const mealType = body?.mealType === "kahvalti" ? "kahvalti" : "aksam";
     const mode = body?.mode === "low_stock_rescue" ? "low_stock_rescue" : "normal";
+    const customNote =
+      typeof body?.customNote === "string" ? body.customNote.trim().slice(0, 400) : undefined;
 
     const normalizedInput: MenuPlannerRequest = {
       stockItems,
       attendeeCount,
       mealType,
       mode,
-      customNote: body?.customNote,
+      customNote,
     };
 
     const geminiResult = await tryGeminiPlan(normalizedInput);

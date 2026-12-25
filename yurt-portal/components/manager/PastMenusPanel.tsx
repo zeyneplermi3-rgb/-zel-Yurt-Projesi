@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createClient } from "../../lib/supabaseClient";
+import { portalMutate } from "../../lib/portalClient";
 import { getTodayDateKey } from "../../lib/menuUtils";
 
 interface DbPastMenuRow {
@@ -83,7 +83,6 @@ export default function PastMenusPanel({
   onStatusToast,
   onMenuChanged,
 }: PastMenusPanelProps) {
-  const supabase = useMemo(() => createClient(), []);
   const [items, setItems] = useState<PastMenuItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -103,19 +102,24 @@ export default function PastMenusPanel({
       }
 
       try {
-        const { data, error } = await supabase
-          .from("yemekhane_menu")
-          .select(
-            "id, yurt_id, tarih, kahvalti_menu, kahvalti_saat, aksam_menu, aksam_saat, saatler, created_at"
-          )
-          .eq("yurt_id", targetYurtId)
-          .order("tarih", { ascending: false })
-          .order("created_at", { ascending: false })
-          .limit(80);
+        const res = await fetch(
+          `/api/portal/data?scope=past-menus&yurtId=${encodeURIComponent(targetYurtId)}`,
+          { credentials: "include" }
+        );
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          items?: DbPastMenuRow[];
+          error?: string;
+        };
 
-        if (error) {
-          return { items: [], errorText: `Menüler yüklenemedi: ${error.message}` };
+        if (!res.ok || !json.ok) {
+          return {
+            items: [],
+            errorText: `Menüler yüklenemedi: ${json?.error || res.status}`,
+          };
         }
+
+        const data = json.items || [];
 
         const seenDates = new Set<string>();
         const seenIds = new Set<string>();
@@ -155,7 +159,7 @@ export default function PastMenusPanel({
         return { items: [], errorText: "Geçmiş menüler yüklenirken hata oluştu." };
       }
     },
-    [supabase]
+    []
   );
 
   useEffect(() => {
@@ -208,19 +212,20 @@ export default function PastMenusPanel({
       const gorunumModu = nextKahvalti && nextAksam ? "birlikte" : "tek";
       const aktifOgun = nextKahvalti && !nextAksam ? "kahvalti" : "aksam";
 
-      const { error } = await supabase
-        .from("yemekhane_menu")
-        .update({
+      const res = await portalMutate("past_menu_update", {
+        yurtId,
+        id: item.id,
+        fields: {
           kahvalti_menu: nextKahvalti,
           aksam_menu: nextAksam,
           gorunum_modu: gorunumModu,
           aktif_ogun: aktifOgun,
-        })
-        .eq("id", item.id);
+        },
+      });
 
-      if (error) {
+      if (!res.ok) {
         if (onStatusToast) {
-          onStatusToast(`Menü güncellenemedi: ${error.message}`);
+          onStatusToast(`Menü güncellenemedi: ${res.error || "Hata"}`);
         }
         return;
       }
@@ -259,11 +264,14 @@ export default function PastMenusPanel({
 
     setBusyId(item.id);
     try {
-      const { error } = await supabase.from("yemekhane_menu").delete().eq("id", item.id);
+      const res = await portalMutate("past_menu_delete", {
+        yurtId,
+        id: item.id,
+      });
 
-      if (error) {
+      if (!res.ok) {
         if (onStatusToast) {
-          onStatusToast(`Menü silinemedi: ${error.message}`);
+          onStatusToast(`Menü silinemedi: ${res.error || "Hata"}`);
         }
         return;
       }

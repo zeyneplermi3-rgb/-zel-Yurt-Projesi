@@ -1,5 +1,7 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceSupabaseClient, dispatchPushNotification } from "../../../../lib/pushServer";
+import { getServerSession } from "../../../../lib/serverAuth";
 import { cleanMachineName, normalizeDateStr, parseSlotMinutes } from "../../../../lib/laundryUtils";
 
 export const runtime = "nodejs";
@@ -43,12 +45,36 @@ function getIstanbulNow(): { dateStr: string; minutes: number; timeStr: string }
   };
 }
 
+function safeSecretMatch(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length || a.length === 0) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 async function runLaundryScheduleCheck(req: NextRequest) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = req.headers.get("authorization");
-    const querySecret = req.nextUrl.searchParams.get("secret");
-    if (authHeader !== `Bearer ${cronSecret}` && querySecret !== cronSecret) {
+  const session = await getServerSession(req);
+  const isSuperAdminSession = session?.role === "superadmin";
+
+  const cronSecret = process.env.CRON_SECRET?.trim() || "";
+  if (!isSuperAdminSession) {
+    if (!cronSecret) {
+      return NextResponse.json(
+        { ok: false, error: "Yetkisiz istek. Cron güvenlik anahtarı (CRON_SECRET) yapılandırılmamış." },
+        { status: 401 }
+      );
+    }
+    const authHeader = req.headers.get("authorization") || "";
+    const bearerToken = authHeader.startsWith("Bearer ")
+      ? authHeader.slice(7).trim()
+      : "";
+    const querySecret = req.nextUrl.searchParams.get("secret")?.trim() || "";
+
+    const isAuthorizedSecret =
+      safeSecretMatch(bearerToken, cronSecret) ||
+      safeSecretMatch(querySecret, cronSecret);
+
+    if (!isAuthorizedSecret) {
       return NextResponse.json({ ok: false, error: "Yetkisiz istek." }, { status: 401 });
     }
   }

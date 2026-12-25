@@ -1,0 +1,29 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "../../../../lib/serverAuth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const session = await getServerSession(req);
+  if (!session) {
+    return NextResponse.json(
+      { ok: false, authenticated: false },
+      { status: 401 }
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    authenticated: true,
+    user: {
+      role: session.role,
+      name: session.name,
+      details: session.details,
+      identifier: session.identifier,
+      selectedYurtId: session.selectedYurtId,
+      selectedYurtName: session.selectedYurtName,
+      rememberMe: session.rememberMe,
+    },
+  });
+}

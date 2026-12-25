@@ -15,7 +15,6 @@ interface KitchenAiPlannerProps {
   onUpdateStockQuantity: (id: string, nextQuantity: number) => Promise<void> | void;
   onDeleteStockItem: (id: string) => Promise<void> | void;
   onDeductStockBulk: (usages: Array<{ stokId: string; amount: number }>) => Promise<void> | void;
-  onSeedSampleStock: () => Promise<void> | void;
   onApplyMenuToForm: (mealType: "aksam" | "kahvalti", dishesText: string) => void;
   mealAttendance: MealAttendanceRecord[];
   todayVarCount: number;
@@ -40,13 +39,13 @@ export default function KitchenAiPlanner({
   onUpdateStockQuantity,
   onDeleteStockItem,
   onDeductStockBulk,
-  onSeedSampleStock,
   onApplyMenuToForm,
   mealAttendance,
   todayVarCount,
   totalStudents,
   showToast,
 }: KitchenAiPlannerProps) {
+  const [isPlannerOpen, setIsPlannerOpen] = useState(true);
   const [isStockSectionOpen, setIsStockSectionOpen] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
 
@@ -115,12 +114,21 @@ export default function KitchenAiPlanner({
   };
 
   const handleGeneratePlan = async (mode: "normal" | "low_stock_rescue") => {
+    const hasActiveStock = stockItems.some((s) => Number(s.miktar) > 0);
+    if (!hasActiveStock) {
+      showToast("Önce Mutfak Stok Envanteri bölümünden gerçek stok ve birim fiyatlarınızı ekleyin.");
+      setIsStockSectionOpen(true);
+      setShowAddForm(true);
+      return;
+    }
+
     setIsGenerating(true);
     setHasDeductedCurrentPlan(false);
     try {
       const res = await fetch("/api/ai/menu-planner", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           stockItems,
           attendeeCount: Math.max(1, Number(attendeeCount) || 1),
@@ -208,9 +216,14 @@ export default function KitchenAiPlanner({
       )}
 
       {/* 2. YAPAY ZEKA MENÜ, TARİF VE KATILIM BAZLI GİDER PLANLAYICI */}
-      <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-4 sm:p-6 rounded-2xl sm:rounded-3xl space-y-4 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0] dark:border-[#334155]">
-          <div>
+      <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs">
+        <button
+          type="button"
+          onClick={() => setIsPlannerOpen((p) => !p)}
+          aria-expanded={isPlannerOpen}
+          className="w-full p-4 sm:p-6 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#F8FAFC]/60 dark:hover:bg-[#0F172A]/40 transition-colors"
+        >
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm sm:text-base font-black text-[#0F172A] dark:text-[#F1F5F9]">
                 Yapay Zeka Menü, Tarif ve Maliyet Planlayıcı
@@ -223,7 +236,24 @@ export default function KitchenAiPlanner({
               Stoktaki malzemelere göre en uygun yemekleri, aşçı tariflerini ve öğrenci katılımına göre net gideri hesaplar.
             </p>
           </div>
-        </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
+              {isPlannerOpen ? "Kapat" : "Aç"}
+            </span>
+            <div
+              className={`w-8 h-8 rounded-xl flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] transition-transform duration-200 ${
+                isPlannerOpen ? "rotate-180" : ""
+              }`}
+            >
+              <svg className="w-4 h-4 text-[#0F172A] dark:text-[#F1F5F9]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+        </button>
+
+        {isPlannerOpen && (
+          <div className="p-4 sm:p-6 pt-4 border-t border-[#E2E8F0] dark:border-[#334155] space-y-4">
 
         {/* Katılım & Öğün Ayarları */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -353,7 +383,7 @@ export default function KitchenAiPlanner({
                 </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+              <div className="flex flex-wrap gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -371,6 +401,13 @@ export default function KitchenAiPlanner({
                   className="min-h-[44px] px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl cursor-pointer transition-colors"
                 >
                   {hasDeductedCurrentPlan ? "Stoktan Düşüldü" : "Pişirildi (Stoktan Düş)"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAiPlan(null)}
+                  className="min-h-[44px] px-3.5 py-2 bg-white dark:bg-[#1E293B] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-[#E2E8F0] dark:border-[#334155] text-xs font-bold rounded-xl cursor-pointer transition-colors"
+                >
+                  Kapat
                 </button>
               </div>
             </div>
@@ -556,6 +593,8 @@ export default function KitchenAiPlanner({
             )}
           </div>
         )}
+          </div>
+        )}
       </div>
 
       {/* 3. MUTFAK STOK TAKİP KARTI */}
@@ -589,15 +628,13 @@ export default function KitchenAiPlanner({
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            {stockItems.length === 0 && (
-              <button
-                type="button"
-                onClick={onSeedSampleStock}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] dark:bg-[#0F172A] hover:border-[#0284C7] text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] cursor-pointer transition-colors"
-              >
-                Temel Mutfak Stoğu Yükle
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setIsStockSectionOpen((p) => !p)}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] dark:bg-[#0F172A] hover:border-[#0284C7] text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] cursor-pointer transition-colors"
+            >
+              {isStockSectionOpen ? "Kapat" : "Aç"}
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -720,7 +757,7 @@ export default function KitchenAiPlanner({
             {/* Stok Listesi (Mobil Kart / Masaüstü Grid) */}
             {stockItems.length === 0 ? (
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] italic text-center py-4">
-                Henüz mutfak stoğuna malzeme eklenmedi. Yukarıdaki &quot;+ Malzeme Ekle&quot; veya &quot;Temel Mutfak Stoğu Yükle&quot; butonunu kullanabilirsiniz.
+                Veritabanında henüz mutfak stoğu kaydı bulunmuyor. Gerçek stok verilerinizi girmek için &quot;+ Malzeme Ekle&quot; butonunu kullanabilirsiniz.
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">

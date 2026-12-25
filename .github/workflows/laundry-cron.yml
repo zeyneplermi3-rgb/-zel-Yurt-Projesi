@@ -10,8 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check laundry schedule and dispatch FCM push notifications
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          response=$(curl -sS -w "\n%{http_code}" "https://www.yurtify.com.tr/api/cron/laundry-notifications")
+          response=$(curl -sS -w "\n%{http_code}" -H "Authorization: Bearer ${CRON_SECRET}" "https://www.yurtify.com.tr/api/cron/laundry-notifications")
           echo "$response"
           status=$(echo "$response" | tail -n1)
           if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then

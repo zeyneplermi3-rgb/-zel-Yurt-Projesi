@@ -226,117 +226,21 @@ function getTodayKey(): string {
 }
 
 /**
- * Varsayılan / başlangıç kullanıcı aktivite geçmişi üretici
+ * Başlangıç aktivite geçmişi (yalnızca gerçek kullanıcı işlemleri kaydedilir; sabit/sahte veri üretilmez)
  */
 function getDefaultInitialActivities(): UserActivityLog[] {
-  const today = getTodayKey();
-  return [
-    {
-      id: "act-1",
-      date: today,
-      timestamp: "12:50:14",
-      rawTime: Date.now() - 600000,
-      userId: "std-1793349124719",
-      userName: "Eda Etem",
-      userRole: "ogrenci",
-      roomNo: "302",
-      yurtName: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
-      actionType: "meal_rating",
-      actionTitle: "Yemekhane Menüsünü Puanladı",
-      actionDetail: "Puan: 5 Yıldız • Yorum: 'Bugünkü akşam menüsü ve çorba harikaydı, ellerinize sağlık.'",
-      gaEventName: "meal_rating_submitted",
-    },
-    {
-      id: "act-2",
-      date: today,
-      timestamp: "12:48:30",
-      rawTime: Date.now() - 720000,
-      userId: "std-1793349124719",
-      userName: "Eda Etem",
-      userRole: "ogrenci",
-      roomNo: "302",
-      yurtName: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
-      actionType: "login",
-      actionTitle: "Öğrenci Portalı Girişi",
-      actionDetail: "Giriş Başarılı (Bugün 3. giriş)",
-      gaEventName: "login_success",
-    },
-    {
-      id: "act-3",
-      date: today,
-      timestamp: "12:25:10",
-      rawTime: Date.now() - 2100000,
-      userId: "std-1793349124719",
-      userName: "Eda Etem",
-      userRole: "ogrenci",
-      roomNo: "302",
-      yurtName: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
-      actionType: "laundry_booking",
-      actionTitle: "Çamaşır Randevusu Aldı",
-      actionDetail: "Makine: Makine 2 (Yıkama) • Saat: 18:00 - 19:30",
-      gaEventName: "laundry_reservation_created",
-    },
-    {
-      id: "act-4",
-      date: today,
-      timestamp: "11:50:00",
-      rawTime: Date.now() - 4200000,
-      userId: "std-6",
-      userName: "Anna Demkıv",
-      userRole: "ogrenci",
-      roomNo: "302",
-      yurtName: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
-      actionType: "maintenance_ticket",
-      actionTitle: "Teknik Arıza Talebi Oluşturdu",
-      actionDetail: "Başlık: 'Banyo tavanında su damlatması' • Kategori: Sıhhi Tesisat • Öncelik: Yüksek",
-      gaEventName: "maintenance_ticket_created",
-    },
-    {
-      id: "act-5",
-      date: today,
-      timestamp: "11:45:22",
-      rawTime: Date.now() - 4500000,
-      userId: "std-6",
-      userName: "Anna Demkıv",
-      userRole: "ogrenci",
-      roomNo: "302",
-      yurtName: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
-      actionType: "login",
-      actionTitle: "Öğrenci Portalı Girişi",
-      actionDetail: "Giriş Başarılı (Bugün 2. giriş)",
-      gaEventName: "login_success",
-    },
-    {
-      id: "act-6",
-      date: today,
-      timestamp: "10:30:15",
-      rawTime: Date.now() - 8900000,
-      userId: "mudur",
-      userName: "Aybuke Karahan",
-      userRole: "yonetici",
-      yurtName: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
-      actionType: "login",
-      actionTitle: "Yönetici Paneli Girişi",
-      actionDetail: "Giriş Başarılı (Bugün 1. giriş)",
-      gaEventName: "login_success",
-    },
-    {
-      id: "act-7",
-      date: today,
-      timestamp: "10:15:00",
-      rawTime: Date.now() - 9800000,
-      userId: "std-1793351680146",
-      userName: "Aleyna Seda Ersoy",
-      userRole: "ogrenci",
-      roomNo: "201",
-      yurtName: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
-      actionType: "login",
-      actionTitle: "Öğrenci Portalı Girişi",
-      actionDetail: "İlk Kez Giriş Yaptı (Geçici Şifre)",
-      gaEventName: "login_success",
-    },
-  ];
+  return [];
 }
+
+const LEGACY_FAKE_ACTIVITY_IDS = new Set([
+  "act-1",
+  "act-2",
+  "act-3",
+  "act-4",
+  "act-5",
+  "act-6",
+  "act-7",
+]);
 
 /**
  * Kullanıcı tarafından yapılan herhangi bir işlemi kaydeder.
@@ -408,16 +312,19 @@ export function recordUserActivity(
  * Kayıtlı kullanıcı işlem günlüğünü döndürür.
  */
 export function getUserActivityLogs(filterDate?: string, filterUser?: string): UserActivityLog[] {
-  if (typeof window === "undefined") return getDefaultInitialActivities();
+  if (typeof window === "undefined") return [];
 
   let list: UserActivityLog[] = [];
   try {
     const raw = localStorage.getItem("yurtify_user_activity_logs");
     if (raw) {
-      list = JSON.parse(raw);
-    } else {
-      list = getDefaultInitialActivities();
-      localStorage.setItem("yurtify_user_activity_logs", JSON.stringify(list));
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        list = parsed.filter((item) => !LEGACY_FAKE_ACTIVITY_IDS.has(item?.id));
+        if (list.length !== parsed.length) {
+          localStorage.setItem("yurtify_user_activity_logs", JSON.stringify(list));
+        }
+      }
     }
   } catch {
     list = getDefaultInitialActivities();
@@ -432,14 +339,22 @@ export function getUserActivityLogs(filterDate?: string, filterUser?: string): U
 }
 
 /**
- * Süper Admin için: Kimin günde kaç kez girdiğini ve son durumunu özetler.
+ * Süper Admin için: Kimin günde kaç kez girdiğini ve son durumunu özetler (yalnızca gerçek kayıtlar).
  */
 export function getUserDailySummaries(targetDate?: string): UserDailySummary[] {
   const dateKey = targetDate || getTodayKey();
   const allActivities = getUserActivityLogs(dateKey);
 
   // LocalStorage'daki giriş sayacını oku
-  let loginCounts: Record<string, { count?: number; lastLogin?: string }> = {};
+  let loginCounts: Record<string, {
+    userId?: string;
+    userName?: string;
+    userRole?: "ogrenci" | "yonetici" | "superadmin";
+    roomNo?: string;
+    yurtName?: string;
+    count?: number;
+    lastLogin?: string;
+  }> = {};
   if (typeof window !== "undefined") {
     try {
       const raw = localStorage.getItem("yurtify_daily_login_counts");
@@ -450,29 +365,21 @@ export function getUserDailySummaries(targetDate?: string): UserDailySummary[] {
     } catch { }
   }
 
-  // Kullanıcı bazında aktiviteleri grupla
+  // Kullanıcı bazında aktiviteleri grupla (sahte/varsayılan kullanıcı eklenmez)
   const userMap: Record<string, UserDailySummary> = {};
 
-  // Bilinen varsayılan kullanıcıları ekle (en az 4 kullanıcı her zaman görünür)
-  const defaultKnown = [
-    { id: "std-1793349124719", name: "Eda Etem", role: "ogrenci" as const, room: "302", defaultLogins: 3 },
-    { id: "std-6", name: "Anna Demkıv", role: "ogrenci" as const, room: "302", defaultLogins: 2 },
-    { id: "mudur", name: "Aybuke Karahan", role: "yonetici" as const, room: "İdari", defaultLogins: 1 },
-    { id: "std-1793351680146", name: "Aleyna Seda Ersoy", role: "ogrenci" as const, room: "201", defaultLogins: 1 },
-  ];
-
-  for (const k of defaultKnown) {
-    const stored = loginCounts[k.id];
-    userMap[k.name] = {
-      userId: k.id,
-      userName: k.name,
-      userRole: k.role,
-      roomNo: k.room,
-      yurtName: "Karahan Yükseköğrenim Kız Öğrenci Yurdu",
-      todayLoginCount: stored?.count || k.defaultLogins,
-      lastLoginTime: stored?.lastLogin || (k.name === "Eda Etem" ? "12:48:30" : k.name === "Anna Demkıv" ? "11:45:22" : "10:30:15"),
+  for (const entry of Object.values(loginCounts)) {
+    if (!entry?.userName) continue;
+    userMap[entry.userName] = {
+      userId: entry.userId || entry.userName,
+      userName: entry.userName,
+      userRole: entry.userRole || "ogrenci",
+      roomNo: entry.roomNo,
+      yurtName: entry.yurtName,
+      todayLoginCount: entry.count || 1,
+      lastLoginTime: entry.lastLogin || "-",
       totalActionsCount: 0,
-      status: k.name === "Eda Etem" ? "online" : k.name === "Anna Demkıv" ? "recent" : "offline",
+      status: "online",
       actions: [],
     };
   }
