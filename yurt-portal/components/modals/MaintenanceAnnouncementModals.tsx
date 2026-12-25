@@ -185,24 +185,6 @@ export function AddAnnouncementModal({
           </div>
 
           <div>
-            <label className="text-stone-500 block mb-1">Öncelik</label>
-            <select
-              value={newAnnouncement.oncelik || "Normal"}
-              onChange={(e) =>
-                setNewAnnouncement({
-                  ...newAnnouncement,
-                  oncelik: e.target.value as "Normal" | "Önemli" | "Acil",
-                })
-              }
-              className="w-full min-h-[44px] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-[#0284C7]"
-            >
-              <option value="Normal">Normal</option>
-              <option value="Önemli">Önemli</option>
-              <option value="Acil">Acil</option>
-            </select>
-          </div>
-
-          <div>
             <label className="text-stone-500 block mb-1">Duyuru Metni *</label>
             <textarea
               rows={4}

@@ -4668,7 +4668,7 @@ export default function Home() {
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     const trimmedTitle = newAnnouncement.baslik.trim();
     const trimmedBody = newAnnouncement.icerik.trim();
-    const selectedPriority = newAnnouncement.oncelik || "Normal";
+    const selectedPriority = "Normal" as const;
 
     if (editingAnnouncementId) {
       const updated = announcements.map((a) =>
@@ -4745,7 +4745,7 @@ export default function Home() {
       yurtId: targetYurtId,
       targetRole: "ogrenci",
       category: "announcements",
-      title: created.oncelik === "Acil" ? `Acil Duyuru: ${created.baslik}` : `Yeni Duyuru: ${created.baslik}`,
+      title: `Yeni Duyuru: ${created.baslik}`,
       body: created.icerik.slice(0, 140),
       url: "/",
     });
@@ -6187,19 +6187,9 @@ export default function Home() {
                               key={a.id}
                               className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-2 hover:border-[#0284C7] transition-all"
                             >
-                              <div className="flex justify-between items-start">
-                                <span
-                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${a.oncelik === "Acil"
-                                      ? "bg-rose-50 text-rose-700 border-rose-200"
-                                      : a.oncelik === "Önemli"
-                                        ? "bg-[#F1F5F9] text-[#0284C7] border-[#E2E8F0]"
-                                        : "bg-white text-[#64748B] border-[#E2E8F0]"
-                                    }`}
-                                >
-                                  {a.oncelik}
-                                </span>
+                              <div className="flex justify-between items-center gap-2">
+                                <span className="text-[11px] font-medium text-[#64748B]">{a.tarih}</span>
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-[11px] text-[#64748B] mr-1">{a.tarih}</span>
                                   <button
                                     type="button"
                                     onClick={() => openEditAnnouncementModal(a)}
@@ -7724,19 +7714,9 @@ export default function Home() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {announcements.map((a) => (
                         <div key={a.id} className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl space-y-2 hover:border-[#0284C7] transition-all">
-                          <div className="flex justify-between items-start">
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${a.oncelik === "Acil"
-                                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                                  : a.oncelik === "Önemli"
-                                    ? "bg-[#F1F5F9] text-[#0284C7] border-[#E2E8F0]"
-                                    : "bg-white text-[#64748B] border-[#E2E8F0]"
-                                }`}
-                            >
-                              {a.oncelik}
-                            </span>
+                          <div className="flex justify-between items-center gap-2">
+                            <span className="text-[11px] font-medium text-[#64748B]">{a.tarih}</span>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] text-[#64748B] mr-1">{a.tarih}</span>
                               <button
                                 type="button"
                                 onClick={() => openEditAnnouncementModal(a)}
