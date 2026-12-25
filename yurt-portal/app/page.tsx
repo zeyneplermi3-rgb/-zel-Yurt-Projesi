@@ -33,6 +33,7 @@ import {
   parseSlotMinutes,
   normalizeDateStr,
   cleanMachineName,
+  resolveMachineName,
 } from "../lib/laundryUtils";
 import AddYurtModal from "../components/modals/AddYurtModal";
 import EditYurtModal from "../components/modals/EditYurtModal";
@@ -540,6 +541,7 @@ export default function Home() {
 
   // Çamaşırhane Sırası & Takvim State'leri
   const [laundrySlots, setLaundrySlots] = useState<LaundrySlot[]>([]);
+  const [laundryMachines, setLaundryMachines] = useState<LaundryMachine[]>([]);
   const [laundryNow, setLaundryNow] = useState<Date | undefined>(undefined);
 
   useEffect(() => {
@@ -555,11 +557,11 @@ export default function Home() {
       const dynamicStatus = slot.durum === "İptal" ? "İptal" : getDynamicSlotStatus(slot, laundryNow);
       return {
         ...slot,
-        makineNo: cleanMachineName(slot.makineNo),
+        makineNo: resolveMachineName(slot.makineNo, laundryMachines),
         durum: dynamicStatus,
       };
     });
-  }, [laundrySlots, laundryNow]);
+  }, [laundrySlots, laundryNow, laundryMachines]);
   const [selectedLaundryDate, setSelectedLaundryDate] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -702,7 +704,6 @@ export default function Home() {
     }, 2500);
   };
   const [settingsLaundryScope, setSettingsLaundryScope] = useState<"kisi" | "yurt">("kisi");
-  const [laundryMachines, setLaundryMachines] = useState<LaundryMachine[]>([]);
   const [newCustomMachine, setNewCustomMachine] = useState<{
     name: string;
     tur: "yikama" | "kurutma";
@@ -1177,8 +1178,9 @@ export default function Home() {
 
       // 6. Çamaşırhane Makineleri
       const machData = payload.laundryMachines || [];
+      let loadedMach: LaundryMachine[] = [];
       if (machData.length > 0) {
-        const mappedMach: LaundryMachine[] = machData.map((m) => ({
+        loadedMach = machData.map((m) => ({
           id: m.id,
           name: cleanMachineName(m.name || m.id),
           tip: m.tip,
@@ -1186,9 +1188,9 @@ export default function Home() {
           kapasiteKg: m.kapasite_kg || (m.tur === "kurutma" ? 10 : 9),
           yurtId: m.yurt_id,
         }));
-        setLaundryMachines(mappedMach);
+        setLaundryMachines(loadedMach);
         if (typeof window !== "undefined") {
-          localStorage.setItem(`yurtify_${curYurtId}_laundry_machines`, JSON.stringify(mappedMach));
+          localStorage.setItem(`yurtify_${curYurtId}_laundry_machines`, JSON.stringify(loadedMach));
         }
       } else {
         setLaundryMachines([]);
@@ -1206,7 +1208,7 @@ export default function Home() {
           id: s.id,
           ogrenciAd: s.ogrenci_ad,
           odaNo: s.oda_no,
-          makineNo: cleanMachineName(s.makine_no),
+          makineNo: resolveMachineName(s.makine_no, loadedMach),
           tarih: s.tarih,
           saatAraligi: formattedRange,
           program: s.program,
@@ -2866,11 +2868,13 @@ export default function Home() {
       return;
     }
 
+    const resolvedMachineName = resolveMachineName(newLaundry.makineNo, laundryMachines);
+
     const isConflict = laundrySlots.some(
       (s) =>
         s.tarih === newLaundry.tarih &&
         s.saatAraligi === newLaundry.saatAraligi &&
-        cleanMachineName(s.makineNo) === cleanMachineName(newLaundry.makineNo) &&
+        resolveMachineName(s.makineNo, laundryMachines) === resolvedMachineName &&
         s.durum !== "İptal" &&
         s.durum !== "Tamamlandı"
     );
@@ -2918,7 +2922,7 @@ export default function Home() {
       id: `lnd-${Date.now()}`,
       ogrenciAd: newLaundry.ogrenciAd.trim(),
       odaNo: newLaundry.odaNo.trim(),
-      makineNo: cleanMachineName(newLaundry.makineNo),
+      makineNo: resolvedMachineName,
       tarih: newLaundry.tarih,
       saatAraligi: formattedRange,
       program: newLaundry.program,
@@ -3148,13 +3152,14 @@ export default function Home() {
   };
 
   const openQuickAddLaundry = (machine: string, timeSlot: string, date: string) => {
+    const resolvedMachine = resolveMachineName(machine, laundryMachines);
     setNewLaundry({
       ogrenciAd: "",
       odaNo: "",
-      makineNo: machine,
+      makineNo: resolvedMachine,
       tarih: date,
       saatAraligi: timeSlot,
-      program: machine.includes("Kurutma") ? "Kurutma & Havalandırma" : "Renkli & Karışık",
+      program: resolvedMachine.includes("Kurutma") ? "Kurutma & Havalandırma" : "Renkli & Karışık",
       durum: "Sırada",
       not: "",
     });
@@ -3898,13 +3903,24 @@ export default function Home() {
     }
 
     const today = getTodayDateKey();
+    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     const sName = studentName || currentUser?.name || "Öğrenci";
-    const sKey = studentKey || currentUser?.details || currentUser?.name || "ogrenci";
+    const matchedStudent = students.find(
+      (s) => (s.adSoyad || "").trim().toLowerCase() === sName.trim().toLowerCase()
+    );
+    const sKey =
+      studentKey ||
+      (matchedStudent?.id ? `std:${matchedStudent.id}` : "") ||
+      (matchedStudent?.eposta || "").trim().toLowerCase() ||
+      (matchedStudent?.kullaniciAdi || "").trim().toLowerCase() ||
+      sName.trim().toLowerCase();
 
     let current = mealAttendance;
     if (typeof window !== "undefined") {
       try {
-        const raw = localStorage.getItem("yurtify_meal_attendance");
+        const raw =
+          localStorage.getItem(`yurtify_${targetYurtId}_meal_attendance`) ||
+          localStorage.getItem("yurtify_meal_attendance");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) current = parsed;
@@ -3933,7 +3949,6 @@ export default function Home() {
       updatedAt: timeStr,
     };
 
-    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     const updated = [newRecord, ...filtered];
     setMealAttendance(updated);
     if (typeof window !== "undefined") {
@@ -6855,7 +6870,13 @@ export default function Home() {
                   const waitingQueueList = currentDisplayedQueue.filter((s) => s.durum === "Sırada");
 
                   const freeMachinesList = laundryMachines.filter(
-                    (m) => !liveLaundrySlots.some((s) => s.makineNo === m.id && s.durum === "Yıkanıyor")
+                    (m) =>
+                      !liveLaundrySlots.some(
+                        (s) =>
+                          (resolveMachineName(s.makineNo, laundryMachines) === cleanMachineName(m.name || m.id) ||
+                            s.makineNo === m.id) &&
+                          s.durum === "Yıkanıyor"
+                      )
                   );
 
                   const allSortedLaundrySlots = [...liveLaundrySlots].sort((a, b) => {
@@ -6890,7 +6911,11 @@ export default function Home() {
                             <button
                               type="button"
                               onClick={() => {
-                                setNewLaundry((p) => ({ ...p, tarih: selectedLaundryDate, makineNo: laundryMachines[0]?.id || "Makine 1 (A-1)" }));
+                                setNewLaundry((p) => ({
+                                  ...p,
+                                  tarih: selectedLaundryDate,
+                                  makineNo: cleanMachineName(laundryMachines[0]?.name || laundryMachines[0]?.id || "Makine 1"),
+                                }));
                                 setIsAddLaundryModalOpen(true);
                               }}
                               className="px-3.5 py-1 bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer whitespace-nowrap active:scale-95 border border-[#0369A1] min-h-[36px]"
@@ -6931,7 +6956,7 @@ export default function Home() {
                                       <div className="min-w-0">
                                         <div className="flex items-center gap-1.5 flex-wrap">
                                           <span className="font-bold text-xs text-[#0F172A] dark:text-[#F1F5F9] truncate">
-                                            {cleanMachineName(slot.makineNo)}
+                                            {resolveMachineName(slot.makineNo, laundryMachines)}
                                           </span>
                                         </div>
                                         <p className="font-semibold text-xs text-[#0F172A] dark:text-[#F1F5F9] mt-0.5 truncate">
@@ -7031,7 +7056,10 @@ export default function Home() {
                               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                                 {freeMachinesList.map((m) => {
                                   const nextQueueSlot = liveLaundrySlots.find(
-                                    (s) => s.makineNo === m.id && s.durum === "Sırada"
+                                    (s) =>
+                                      (resolveMachineName(s.makineNo, laundryMachines) === cleanMachineName(m.name || m.id) ||
+                                        s.makineNo === m.id) &&
+                                      s.durum === "Sırada"
                                   );
 
                                   return (
@@ -7059,7 +7087,11 @@ export default function Home() {
                                       <button
                                         type="button"
                                         onClick={() => {
-                                          setNewLaundry((p) => ({ ...p, tarih: selectedLaundryDate, makineNo: m.id }));
+                                          setNewLaundry((p) => ({
+                                            ...p,
+                                            tarih: selectedLaundryDate,
+                                            makineNo: cleanMachineName(m.name || m.id),
+                                          }));
                                           setIsAddLaundryModalOpen(true);
                                         }}
                                         className="px-2.5 py-1.5 bg-[#F1F5F9] dark:bg-[#0F172A] hover:bg-[#0284C7] hover:text-white dark:hover:bg-[#0284C7] dark:hover:text-white text-[#0284C7] dark:text-sky-300 font-bold text-xs rounded-lg border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer shrink-0"
@@ -7362,7 +7394,7 @@ export default function Home() {
                                                       Oda {booking.odaNo}
                                                     </span>
                                                     <span className="text-[10px] px-2 py-0.5 rounded-lg bg-white font-bold border border-[#E2E8F0] text-[#64748B]">
-                                                      {cleanMachineName(booking.makineNo)}
+                                                      {resolveMachineName(booking.makineNo, laundryMachines)}
                                                     </span>
                                                   </div>
 
@@ -7427,7 +7459,7 @@ export default function Home() {
                                                 timeSlots.find((ts) => ts.startsWith(hourStr.slice(0, 2))) ||
                                                 `${hourStr} - ${parseInt(hourStr.slice(0, 2), 10) + 1}:30`;
                                               openQuickAddLaundry(
-                                                laundryMachines[0]?.id || "Makine 1 (A-1)",
+                                                cleanMachineName(laundryMachines[0]?.name || laundryMachines[0]?.id || "Makine 1"),
                                                 matchedTimeSlot,
                                                 selectedLaundryDate
                                               );
@@ -7513,7 +7545,7 @@ export default function Home() {
                                       Oda {slot.odaNo}
                                     </span>
                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0284C7] dark:text-sky-300">
-                                      {cleanMachineName(slot.makineNo)}
+                                      {resolveMachineName(slot.makineNo, laundryMachines)}
                                     </span>
                                     <span
                                       className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
@@ -8953,7 +8985,7 @@ export default function Home() {
               });
               const normalizedSlot = {
                 ...slot,
-                makineNo: cleanMachineName(slot.makineNo),
+                makineNo: resolveMachineName(slot.makineNo, laundryMachines),
                 saatAraligi: formattedRange,
                 durum: dynamicStatus,
               };

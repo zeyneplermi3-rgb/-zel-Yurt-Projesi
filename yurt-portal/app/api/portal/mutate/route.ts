@@ -536,6 +536,17 @@ export async function POST(req: NextRequest) {
         const row: Record<string, unknown> = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
         if (session.role === "ogrenci") {
           row.student_name = session.name;
+          const { data: matchedStd } = await supabase
+            .from("ogrenciler")
+            .select("id")
+            .eq("yurt_id", yurtId)
+            .ilike("ad_soyad", session.name.trim())
+            .limit(1)
+            .maybeSingle();
+          const uniqueKey = matchedStd?.id
+            ? `std:${matchedStd.id}`
+            : (session.identifier || session.name).trim().toLowerCase();
+          row.student_key = uniqueKey;
         }
         const { error } = await supabase
           .from("yemek_katilim")

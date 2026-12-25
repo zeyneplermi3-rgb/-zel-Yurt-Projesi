@@ -332,8 +332,10 @@ export default function StudentPortalView({
   const currentAttendance = mealAttendance?.find(
     (a) =>
       a.date === todayDateStr &&
-      ((Boolean(currentStudent?.eposta) &&
-        a.studentKey.toLowerCase() === currentStudent!.eposta!.toLowerCase()) ||
+      ((Boolean(currentStudent?.id) &&
+        a.studentKey.toLowerCase() === `std:${currentStudent!.id}`.toLowerCase()) ||
+        (Boolean(currentStudent?.eposta) &&
+          a.studentKey.toLowerCase() === currentStudent!.eposta!.toLowerCase()) ||
         a.studentKey.toLowerCase() === currentUser.name.toLowerCase() ||
         a.studentName.toLowerCase() === currentUser.name.toLowerCase())
   );
