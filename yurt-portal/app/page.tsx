@@ -555,7 +555,7 @@ export default function Home() {
     not: string;
   }>({
     ogrenciAd: "",
-    odaNo: "101",
+    odaNo: "",
     makineNo: "Makine 1 (A-1)",
     tarih: "",
     saatAraligi: "09:00 - 10:30",
@@ -3118,7 +3118,7 @@ export default function Home() {
     showToast(`${createdSlot.ogrenciAd} için çamaşırhane sırası oluşturuldu!`);
     setNewLaundry({
       ogrenciAd: "",
-      odaNo: "101",
+      odaNo: "",
       makineNo: "Makine 1 (A-1)",
       tarih: selectedLaundryDate,
       saatAraligi: "09:00 - 10:30",
@@ -3318,7 +3318,7 @@ export default function Home() {
   const openQuickAddLaundry = (machine: string, timeSlot: string, date: string) => {
     setNewLaundry({
       ogrenciAd: "",
-      odaNo: "101",
+      odaNo: "",
       makineNo: machine,
       tarih: date,
       saatAraligi: timeSlot,
@@ -9103,6 +9103,8 @@ export default function Home() {
               <AddLaundryModal
                 isOpen={isAddLaundryModalOpen}
                 laundryMachines={laundryMachines}
+                rooms={rooms}
+                students={students}
                 newLaundry={newLaundry}
                 setNewLaundry={setNewLaundry}
                 onClose={() => setIsAddLaundryModalOpen(false)}

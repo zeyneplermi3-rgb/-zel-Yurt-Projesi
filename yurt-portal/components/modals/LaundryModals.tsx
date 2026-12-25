@@ -45,7 +45,63 @@ export function AddLaundryModal({
   onClose,
   onSubmit,
 }: AddLaundryModalProps) {
+  const [showStudentSuggestions, setShowStudentSuggestions] = useState(false);
+
   if (!isOpen) return null;
+
+  const normalizeTr = (text: string) =>
+    (text || "")
+      .toLocaleLowerCase("tr-TR")
+      .replace(/ğ/g, "g")
+      .replace(/ü/g, "u")
+      .replace(/ş/g, "s")
+      .replace(/ı/g, "i")
+      .replace(/ö/g, "o")
+      .replace(/ç/g, "c")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const normalizedQuery = normalizeTr(newLaundry.ogrenciAd);
+  const matchingStudents =
+    normalizedQuery.length > 0
+      ? students
+          .filter((s) => normalizeTr(s.adSoyad).includes(normalizedQuery))
+          .sort((a, b) => {
+            const aStarts = normalizeTr(a.adSoyad).startsWith(normalizedQuery) ? 0 : 1;
+            const bStarts = normalizeTr(b.adSoyad).startsWith(normalizedQuery) ? 0 : 1;
+            if (aStarts !== bStarts) return aStarts - bStarts;
+            return (a.adSoyad || "").localeCompare(b.adSoyad || "", "tr");
+          })
+      : [];
+
+  const exactMatchedStudent = students.find(
+    (s) => normalizedQuery.length > 0 && normalizeTr(s.adSoyad) === normalizedQuery
+  );
+
+  const handleStudentNameChange = (value: string) => {
+    const q = normalizeTr(value);
+    const exactMatch = students.find((s) => q.length > 0 && normalizeTr(s.adSoyad) === q);
+    const prefixMatches =
+      q.length >= 2
+        ? students.filter((s) => normalizeTr(s.adSoyad).startsWith(q))
+        : [];
+    const containsMatches =
+      q.length >= 2
+        ? students.filter((s) => normalizeTr(s.adSoyad).includes(q))
+        : [];
+
+    const autoMatched =
+      exactMatch ||
+      (prefixMatches.length === 1 ? prefixMatches[0] : undefined) ||
+      (containsMatches.length === 1 ? containsMatches[0] : undefined);
+
+    setNewLaundry((prev) => ({
+      ...prev,
+      ogrenciAd: value,
+      odaNo: autoMatched?.odaNo ? autoMatched.odaNo.trim() : prev.odaNo,
+    }));
+    setShowStudentSuggestions(q.length > 0 && !exactMatch);
+  };
 
   const roomMap = new Map<string, string>();
   rooms.forEach((r) => {
@@ -104,15 +160,54 @@ export function AddLaundryModal({
         </div>
 
         <form onSubmit={onSubmit} className="space-y-3.5 text-xs">
-          <div>
-            <label className="text-[#64748B] font-semibold block mb-1">Öğrenci Adı Soyadı *</label>
+          <div className="relative">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="text-[#64748B] font-semibold">Öğrenci Adı Soyadı *</label>
+              {exactMatchedStudent?.odaNo && (
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  Oda {exactMatchedStudent.odaNo} otomatik seçildi
+                </span>
+              )}
+            </div>
             <input
               type="text"
               required
+              autoComplete="off"
+              placeholder="Öğrenci adını yazın..."
               value={newLaundry.ogrenciAd}
-              onChange={(e) => setNewLaundry({ ...newLaundry, ogrenciAd: e.target.value })}
+              onFocus={() => {
+                if (normalizedQuery.length > 0 && !exactMatchedStudent) {
+                  setShowStudentSuggestions(true);
+                }
+              }}
+              onChange={(e) => handleStudentNameChange(e.target.value)}
               className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2.5 text-[#0F172A] focus:outline-none focus:border-[#0284C7] focus:ring-2 focus:ring-[#0284C7]/25 font-medium transition-all min-h-[44px]"
             />
+
+            {showStudentSuggestions && matchingStudents.length > 0 && (
+              <div className="mt-1.5 rounded-xl border border-[#E2E8F0] bg-white shadow-md max-h-44 overflow-y-auto divide-y divide-[#F1F5F9]">
+                {matchingStudents.slice(0, 6).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setNewLaundry((prev) => ({
+                        ...prev,
+                        ogrenciAd: s.adSoyad,
+                        odaNo: (s.odaNo || "").trim() || prev.odaNo,
+                      }));
+                      setShowStudentSuggestions(false);
+                    }}
+                    className="w-full px-3 py-2 min-h-[44px] flex items-center justify-between gap-2 text-left hover:bg-[#F0F9FF] transition-colors cursor-pointer"
+                  >
+                    <span className="font-bold text-[#0F172A] truncate">{s.adSoyad}</span>
+                    <span className="text-[11px] font-bold text-[#0284C7] bg-[#F1F5F9] px-2 py-0.5 rounded-md shrink-0">
+                      Oda {s.odaNo}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
