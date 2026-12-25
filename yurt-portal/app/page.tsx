@@ -3883,11 +3883,11 @@ export default function Home() {
   };
 
   // Günlük yemek katılım tercihini kaydet (Öğrenci Varım / Yokum tercihi)
-  const handleSaveMealAttendance = (
+  const handleSaveMealAttendance = async (
     status: "var" | "yok",
     studentName?: string,
     studentKey?: string
-  ) => {
+  ): Promise<boolean> => {
     const isMenuPublished = Boolean(
       dailyMenu &&
       (dailyMenu.gorunumModu === "tek"
@@ -3899,7 +3899,7 @@ export default function Home() {
 
     if (!isMenuPublished) {
       showToast("Günün menüsü henüz yayınlanmadığı için katılım tercihi kaydedilemez.");
-      return;
+      return false;
     }
 
     const today = getTodayDateKey();
@@ -3955,7 +3955,7 @@ export default function Home() {
       localStorage.setItem(`yurtify_${targetYurtId}_meal_attendance`, JSON.stringify(updated));
     }
 
-    void portalMutate("meal_attendance_upsert", {
+    const res = await portalMutate("meal_attendance_upsert", {
       yurtId: targetYurtId,
       row: {
         id: newRecord.id,
@@ -3967,6 +3967,17 @@ export default function Home() {
         updated_at: newRecord.updatedAt,
       },
     });
+
+    if (!res.ok) {
+      setMealAttendance(current);
+      if (typeof window !== "undefined") {
+        localStorage.setItem(`yurtify_${targetYurtId}_meal_attendance`, JSON.stringify(current));
+      }
+      showToast(res.error || "Yemek katılım tercihi sunucuya kaydedilemedi. Lütfen sayfayı yenileyip tekrar deneyiniz.");
+      return false;
+    }
+
+    return true;
   };
 
   // Günün Yemek Menüsünü Puanlama & Yorum Kaydetme (Öğrenci)

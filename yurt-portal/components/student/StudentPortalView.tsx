@@ -75,7 +75,7 @@ interface StudentPortalViewProps {
     updates: { kullaniciAdi?: string; eposta?: string; sifre?: string }
   ) => void;
   mealAttendance?: MealAttendanceRecord[];
-  onSaveMealAttendance?: (status: "var" | "yok") => void;
+  onSaveMealAttendance?: (status: "var" | "yok") => void | boolean | Promise<boolean>;
   mealRatings?: MealRatingRecord[];
   onSaveMealRating?: (rating: number, comment: string) => void;
   onRateMaintenanceTicket?: (id: string, satisfaction: "evet" | "hayir") => void;
@@ -354,36 +354,45 @@ export default function StudentPortalView({
   const selectedAttendance = draftAttendance ?? currentAttendance?.status ?? null;
   const setSelectedAttendance = setDraftAttendance;
   const [justSaved, setJustSaved] = useState(false);
+  const [isSavingAttendance, setIsSavingAttendance] = useState(false);
 
-  const handleSelectAttendance = (status: "var" | "yok") => {
+  const handleSelectAttendance = async (status: "var" | "yok") => {
     if (!isMenuPublished) {
       showToast("Günün menüsü henüz yayınlanmadı. Menü yayınlandıktan sonra katılım bildirimi yapabilirsiniz.");
       return;
     }
+    if (isSavingAttendance) return;
     setSelectedAttendance(status);
-    if (currentAttendance?.status !== status) {
-      setJustSaved(false);
+    setJustSaved(false);
+    if (!onSaveMealAttendance) {
+      setJustSaved(true);
+      return;
+    }
+    setIsSavingAttendance(true);
+    try {
+      const result = await onSaveMealAttendance(status);
+      if (result === false) {
+        setDraftAttendance(null);
+        setJustSaved(false);
+        return;
+      }
+      setJustSaved(true);
+      showToast(
+        status === "var"
+          ? "Yemek tercihiniz 'Varım (Katılacağım)' olarak kaydedildi!"
+          : "Yemek tercihiniz 'Yokum (Katılmayacağım)' olarak kaydedildi!"
+      );
+    } finally {
+      setIsSavingAttendance(false);
     }
   };
 
-  const handleSaveAttendance = () => {
-    if (!isMenuPublished) {
-      showToast("Günün menüsü henüz yayınlanmadığı için katılım tercihi kaydedilemez.");
-      return;
-    }
+  const handleSaveAttendance = async () => {
     if (!selectedAttendance) {
       showToast("Lütfen 'Varım' veya 'Yokum' seçeneklerinden birini işaretleyiniz.");
       return;
     }
-    setJustSaved(true);
-    if (onSaveMealAttendance) {
-      onSaveMealAttendance(selectedAttendance);
-    }
-    showToast(
-      selectedAttendance === "var"
-        ? "Yemek tercihiniz 'Varım (Katılacağım)' olarak kaydedildi!"
-        : "Yemek tercihiniz 'Yokum (Katılmayacağım)' olarak kaydedildi!"
-    );
+    await handleSelectAttendance(selectedAttendance);
   };
 
   let katDisplay: string | number = "-";
@@ -871,8 +880,16 @@ export default function StudentPortalView({
                         Yokum
                       </button>
 
-                      {/* Kaydet / Kaydedildi / Güncelle Butonu */}
-                      {isSaved ? (
+                      {/* Kaydet / Kaydedildi / Kaydediliyor Butonu */}
+                      {isSavingAttendance ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="px-4 py-2 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[#0284C7] dark:text-sky-300 font-bold text-xs sm:text-sm rounded-xl shadow-xs min-h-[44px] flex items-center justify-center gap-1.5 cursor-wait"
+                        >
+                          <span>Kaydediliyor...</span>
+                        </button>
+                      ) : isSaved ? (
                         <button
                           type="button"
                           disabled
