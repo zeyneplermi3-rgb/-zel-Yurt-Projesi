@@ -77,7 +77,6 @@ export interface Announcement {
   id: string;
   baslik: string;
   icerik: string;
-  oncelik: "Normal" | "Önemli" | "Acil";
   tarih: string;
   yurtId?: string;
 }

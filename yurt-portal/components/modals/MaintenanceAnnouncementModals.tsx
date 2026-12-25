@@ -129,13 +129,11 @@ interface AddAnnouncementModalProps {
   newAnnouncement: {
     baslik: string;
     icerik: string;
-    oncelik?: "Normal" | "Önemli" | "Acil";
   };
   setNewAnnouncement: React.Dispatch<
     React.SetStateAction<{
       baslik: string;
       icerik: string;
-      oncelik?: "Normal" | "Önemli" | "Acil";
     }>
   >;
   onClose: () => void;

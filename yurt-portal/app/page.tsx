@@ -139,7 +139,6 @@ interface DbAnnouncementRow {
   id: string;
   baslik: string;
   icerik: string;
-  oncelik: Announcement["oncelik"];
   tarih?: string | null;
   created_at?: string | null;
   yurt_id?: string;
@@ -740,11 +739,9 @@ export default function Home() {
   const [newAnnouncement, setNewAnnouncement] = useState<{
     baslik: string;
     icerik: string;
-    oncelik?: "Normal" | "Önemli" | "Acil";
   }>({
     baslik: "",
     icerik: "",
-    oncelik: "Normal",
   });
 
   // Yemekhane Menüsü (Yönetici öğünler, saat tarifeleri ve kalori gösterimini seçebilir)
@@ -1167,7 +1164,6 @@ export default function Home() {
         id: a.id,
         baslik: a.baslik,
         icerik: a.icerik,
-        oncelik: a.oncelik,
         tarih: a.tarih || new Date(a.created_at || Date.now()).toLocaleDateString("tr-TR"),
         yurtId: a.yurt_id,
       }));
@@ -4643,7 +4639,7 @@ export default function Home() {
 
   const openNewAnnouncementModal = () => {
     setEditingAnnouncementId(null);
-    setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
+    setNewAnnouncement({ baslik: "", icerik: "" });
     setIsAddAnnouncementModalOpen(true);
   };
 
@@ -4652,7 +4648,6 @@ export default function Home() {
     setNewAnnouncement({
       baslik: announcement.baslik,
       icerik: announcement.icerik,
-      oncelik: announcement.oncelik || "Normal",
     });
     setIsAddAnnouncementModalOpen(true);
   };
@@ -4668,7 +4663,6 @@ export default function Home() {
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     const trimmedTitle = newAnnouncement.baslik.trim();
     const trimmedBody = newAnnouncement.icerik.trim();
-    const selectedPriority = "Normal" as const;
 
     if (editingAnnouncementId) {
       const updated = announcements.map((a) =>
@@ -4677,7 +4671,6 @@ export default function Home() {
               ...a,
               baslik: trimmedTitle,
               icerik: trimmedBody,
-              oncelik: selectedPriority,
             }
           : a
       );
@@ -4693,13 +4686,12 @@ export default function Home() {
         fields: {
           baslik: trimmedTitle,
           icerik: trimmedBody,
-          oncelik: selectedPriority,
         },
       });
 
       setIsAddAnnouncementModalOpen(false);
       setEditingAnnouncementId(null);
-      setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
+      setNewAnnouncement({ baslik: "", icerik: "" });
 
       if (!res.ok) {
         showToast(`Duyuru güncellenemedi: ${res.error || "Sunucu hatası"}`);
@@ -4714,7 +4706,6 @@ export default function Home() {
       id: "anc-" + Date.now(),
       baslik: trimmedTitle,
       icerik: trimmedBody,
-      oncelik: selectedPriority,
       tarih: new Date().toLocaleDateString("tr-TR"),
     };
 
@@ -4733,13 +4724,12 @@ export default function Home() {
         yurt_id: targetYurtId,
         baslik: created.baslik,
         icerik: created.icerik,
-        oncelik: created.oncelik,
         tarih: created.tarih,
       },
     });
 
     setIsAddAnnouncementModalOpen(false);
-    setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
+    setNewAnnouncement({ baslik: "", icerik: "" });
     showToast("Yeni duyuru panoya asıldı!");
     sendPushNotification({
       yurtId: targetYurtId,
@@ -8935,7 +8925,7 @@ export default function Home() {
                 onClose={() => {
                   setIsAddAnnouncementModalOpen(false);
                   setEditingAnnouncementId(null);
-                  setNewAnnouncement({ baslik: "", icerik: "", oncelik: "Normal" });
+                  setNewAnnouncement({ baslik: "", icerik: "" });
                 }}
                 onSubmit={handleAddAnnouncement}
               />

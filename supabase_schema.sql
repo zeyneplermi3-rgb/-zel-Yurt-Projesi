@@ -73,7 +73,6 @@ CREATE TABLE IF NOT EXISTS public.duyurular (
     yurt_id UUID REFERENCES public.yurtlar(id) ON DELETE CASCADE,
     baslik VARCHAR(255) NOT NULL,
     icerik TEXT NOT NULL,
-    oncelik VARCHAR(20) DEFAULT 'Normal', -- 'Normal', 'Önemli', 'Acil'
     tarih DATE DEFAULT CURRENT_DATE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
