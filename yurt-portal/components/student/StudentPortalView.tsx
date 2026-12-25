@@ -356,43 +356,48 @@ export default function StudentPortalView({
   const [justSaved, setJustSaved] = useState(false);
   const [isSavingAttendance, setIsSavingAttendance] = useState(false);
 
-  const handleSelectAttendance = async (status: "var" | "yok") => {
+  const handleSelectAttendance = (status: "var" | "yok") => {
     if (!isMenuPublished) {
       showToast("Günün menüsü henüz yayınlanmadı. Menü yayınlandıktan sonra katılım bildirimi yapabilirsiniz.");
       return;
     }
     if (isSavingAttendance) return;
     setSelectedAttendance(status);
-    setJustSaved(false);
+    if (currentAttendance?.status !== status) {
+      setJustSaved(false);
+    }
+  };
+
+  const handleSaveAttendance = async () => {
+    if (!isMenuPublished) {
+      showToast("Günün menüsü henüz yayınlanmadığı için katılım tercihi kaydedilemez.");
+      return;
+    }
+    if (!selectedAttendance) {
+      showToast("Lütfen 'Varım' veya 'Yokum' seçeneklerinden birini işaretleyiniz.");
+      return;
+    }
+    if (isSavingAttendance) return;
     if (!onSaveMealAttendance) {
       setJustSaved(true);
       return;
     }
     setIsSavingAttendance(true);
     try {
-      const result = await onSaveMealAttendance(status);
+      const result = await onSaveMealAttendance(selectedAttendance);
       if (result === false) {
-        setDraftAttendance(null);
         setJustSaved(false);
         return;
       }
       setJustSaved(true);
       showToast(
-        status === "var"
+        selectedAttendance === "var"
           ? "Yemek tercihiniz 'Varım (Katılacağım)' olarak kaydedildi!"
           : "Yemek tercihiniz 'Yokum (Katılmayacağım)' olarak kaydedildi!"
       );
     } finally {
       setIsSavingAttendance(false);
     }
-  };
-
-  const handleSaveAttendance = async () => {
-    if (!selectedAttendance) {
-      showToast("Lütfen 'Varım' veya 'Yokum' seçeneklerinden birini işaretleyiniz.");
-      return;
-    }
-    await handleSelectAttendance(selectedAttendance);
   };
 
   let katDisplay: string | number = "-";
