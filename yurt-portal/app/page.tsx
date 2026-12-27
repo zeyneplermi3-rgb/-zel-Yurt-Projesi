@@ -5485,10 +5485,10 @@ export default function Home() {
     },
     {
       id: "camasirhane",
-      label: `Çamaşırhane (${liveLaundrySlots.filter(s => normalizeDateStr(s.tarih) === selectedLaundryDate && s.durum !== "Tamamlandı" && s.durum !== "İptal").length})`,
+      label: `Çamaşırhane (${liveLaundrySlots.filter((s) => s.durum === "Yıkanıyor" || s.durum === "Sırada").length})`,
       name: "Çamaşırhane",
       shortName: "Çamaşır",
-      badge: `${liveLaundrySlots.filter(s => normalizeDateStr(s.tarih) === selectedLaundryDate && s.durum !== "Tamamlandı" && s.durum !== "İptal").length} Aktif`,
+      badge: `${liveLaundrySlots.filter((s) => s.durum === "Yıkanıyor" || s.durum === "Sırada").length} Aktif`,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4h16v16H4V4zm8 12a4 4 0 100-8 4 4 0 000 8zm-5-9h.01M10 7h.01" />
@@ -6165,10 +6165,10 @@ export default function Home() {
                         <div className="mt-2 sm:mt-2.5">
                           <div className="flex items-baseline gap-1">
                             <span className="text-lg sm:text-2xl font-black text-[#0F172A]">
-                              {liveLaundrySlots.filter((s) => normalizeDateStr(s.tarih) === selectedLaundryDate && s.durum === "Yıkanıyor").length}
+                              {liveLaundrySlots.filter((s) => s.durum === "Yıkanıyor").length}
                             </span>
                             <span className="text-[11px] sm:text-xs text-[#64748B]">
-                              Çalışıyor • {liveLaundrySlots.filter((s) => normalizeDateStr(s.tarih) === selectedLaundryDate && s.durum === "Sırada").length} Sırada
+                              Çalışıyor • {liveLaundrySlots.filter((s) => s.durum === "Sırada").length} Sırada
                             </span>
                           </div>
                         </div>
