@@ -306,45 +306,7 @@ export default function KitchenAiPlanner({
 
   return (
     <div className="w-full space-y-4">
-      {/* 1. KRİTİK STOK ALARMI BANNERI */}
-      {lowStockItems.length > 0 && (
-        <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 p-4 rounded-2xl space-y-3 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0 mt-0.5">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                  />
-                </svg>
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-xs sm:text-sm font-black text-rose-900 dark:text-rose-200">
-                  Stok Alarmı: {lowStockItems.length} Malzeme Kritik Seviyede
-                </h4>
-                <p className="text-[11.5px] text-rose-700 dark:text-rose-300 leading-relaxed">
-                  {lowStockItems
-                    .map((i) => `${i.malzemeAdi} (${i.miktar} ${i.birim} / Eşik: ${i.kritikEsik} ${i.birim})`)
-                    .join(" • ")}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={isGenerating}
-              onClick={() => handleGeneratePlan("low_stock_rescue")}
-              className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors shrink-0 shadow-xs"
-            >
-              {isGenerating ? "Hesaplanıyor..." : "Azalan Stoka Göre AI Menü Çıkar"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 2. YAPAY ZEKA MENÜ, TARİF VE KATILIM BAZLI GİDER PLANLAYICI */}
+      {/* 1. YAPAY ZEKA MENÜ, TARİF VE KATILIM BAZLI GİDER PLANLAYICI */}
       <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs">
         <button
           type="button"
@@ -353,22 +315,11 @@ export default function KitchenAiPlanner({
           className="w-full p-4 sm:p-6 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#F8FAFC]/60 dark:hover:bg-[#0F172A]/40 transition-colors"
         >
           <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm sm:text-base font-black text-[#0F172A] dark:text-[#F1F5F9]">
-                Yapay Zeka Menü, Tarif ve Maliyet Planlayıcı
-              </h3>
-              <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/50 text-[#0284C7] dark:text-[#38BDF8] border border-sky-200 dark:border-sky-800/50">
-                AI Stok Entegrasyonu
-              </span>
-            </div>
-            <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">
-              Stoktaki malzemelere göre en uygun yemekleri, aşçı tariflerini ve öğrenci katılımına göre net gideri hesaplar.
-            </p>
+            <h3 className="text-sm sm:text-base font-black text-[#0F172A] dark:text-[#F1F5F9]">
+              Yapay Zeka Menü, Tarif ve Maliyet Planlayıcı
+            </h3>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-xs font-bold text-[#0284C7] dark:text-[#38BDF8]">
-              {isPlannerOpen ? "Kapat" : "Aç"}
-            </span>
+          <div className="flex items-center shrink-0">
             <div
               className={`w-8 h-8 rounded-xl flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] transition-transform duration-200 ${
                 isPlannerOpen ? "rotate-180" : ""
@@ -388,16 +339,9 @@ export default function KitchenAiPlanner({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {/* Katılım Sayısı & Hızlı Seçimler */}
           <div className="md:col-span-2 p-3.5 bg-[#F8FAFC] dark:bg-[#0F172A] rounded-2xl border border-[#E2E8F0] dark:border-[#334155] space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                Katılacak Tahmini Öğrenci Sayısı
-              </label>
-              <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                Bugün Varım: <strong className="text-[#0284C7]">{todayVarCount}</strong> • Ortalama:{" "}
-                <strong className="text-[#0F172A] dark:text-[#F1F5F9]">{avgAttendanceCount}</strong> • Kapasite:{" "}
-                <strong className="text-[#0F172A] dark:text-[#F1F5F9]">{totalStudents || 20}</strong>
-              </span>
-            </div>
+            <label className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9] block">
+              Katılacak Tahmini Öğrenci Sayısı
+            </label>
 
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -411,6 +355,20 @@ export default function KitchenAiPlanner({
                 }}
                 className="w-24 min-h-[44px] bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 text-sm font-black text-[#0F172A] dark:text-[#F1F5F9] text-center focus:outline-none focus:border-[#0284C7]"
               />
+              <button
+                type="button"
+                onClick={() => {
+                  if (todayVarCount <= 0) {
+                    showToast("Bugün henüz katılım işaretleyen öğrenci bulunmuyor.");
+                    return;
+                  }
+                  hasManualAttendeeEditRef.current = true;
+                  setAttendeeCount(todayVarCount);
+                }}
+                className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-[11px] font-bold bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#0284C7] cursor-pointer transition-colors"
+              >
+                Bugünkü Katılım ({todayVarCount})
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -462,7 +420,7 @@ export default function KitchenAiPlanner({
             type="text"
             value={customNote}
             onChange={(e) => setCustomNote(e.target.value)}
-            placeholder="İsteğe bağlı not (örn: Yarın bütçe dostu ve hafif olsun)..."
+            placeholder="İsteğe bağlı not..."
             className="flex-1 min-h-[44px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3.5 text-xs sm:text-sm text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0284C7]"
           />
           <button
@@ -711,6 +669,33 @@ export default function KitchenAiPlanner({
         )}
       </div>
 
+      {/* 2. KRİTİK STOK UYARISI BANNERI */}
+      {lowStockItems.length > 0 && (
+        <div className="bg-amber-50/90 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/50 p-4 rounded-2xl shadow-xs">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
+              </svg>
+            </div>
+            <div className="space-y-1 min-w-0">
+              <h4 className="text-xs sm:text-sm font-black text-amber-900 dark:text-amber-200">
+                Stok Uyarısı: {lowStockItems.length} Malzeme Kritik Seviyede
+              </h4>
+              <p className="text-[11.5px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                {lowStockItems
+                  .map((i) => `${i.malzemeAdi} (${i.miktar} ${i.birim} / Eşik: ${i.kritikEsik} ${i.birim})`)
+                  .join(" • ")}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 3. MUTFAK STOK TAKİP KARTI */}
       <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs">
         <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-[#334155]">
@@ -765,7 +750,7 @@ export default function KitchenAiPlanner({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                    Yeni Malzeme Ekle (Art arda ürün ekleyebilirsiniz)
+                    Yeni Malzeme Ekle
                   </span>
                   <button
                     type="button"
