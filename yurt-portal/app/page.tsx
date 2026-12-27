@@ -20,6 +20,7 @@ import type {
   StockUnit,
 } from "../types";
 import { defaultDailyMenu } from "../lib/initialData";
+import { DEFAULT_KITCHEN_STOCK_ITEMS } from "../lib/defaultKitchenStock";
 import {
   getTodayDateKey,
   getMsUntilMidnight,
@@ -4065,87 +4066,213 @@ export default function Home() {
   };
 
   // Mutfak Stok Yönetimi (Yapay Zeka Menü & Maliyet Planlayıcı)
-  const persistKitchenStock = (nextItems: KitchenStockItem[]) => {
-    setKitchenStock(nextItems);
-  };
+  const sortKitchenStock = (items: KitchenStockItem[]) =>
+    [...items].sort((a, b) => a.malzemeAdi.localeCompare(b.malzemeAdi, "tr-TR"));
+
+  const getTargetStockYurtId = () =>
+    currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+
+  const toDbStockRow = (item: KitchenStockItem, yurtId: string) => ({
+    id: item.id,
+    yurt_id: yurtId,
+    malzeme_adi: item.malzemeAdi,
+    kategori: item.kategori,
+    miktar: item.miktar,
+    birim: item.birim,
+    kritik_esik: item.kritikEsik,
+    birim_fiyat: item.birimFiyat,
+    son_guncelleme: item.sonGuncelleme || new Date().toISOString(),
+  });
 
   const handleAddKitchenStock = async (
     item: Omit<KitchenStockItem, "id" | "yurtId" | "sonGuncelleme">
-  ) => {
-    const targetYurtId =
-      currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-    const newItem: KitchenStockItem = {
-      ...item,
-      id: createEntityId("stk", true),
-      yurtId: targetYurtId,
-      sonGuncelleme: new Date().toISOString(),
-    };
-    const nextList = [...kitchenStock, newItem].sort((a, b) =>
-      a.malzemeAdi.localeCompare(b.malzemeAdi, "tr-TR")
+  ): Promise<{ ok: boolean; error?: string; mode?: "created" | "updated" }> => {
+    const targetYurtId = getTargetStockYurtId();
+    const nowIso = new Date().toISOString();
+    const normalizedName = item.malzemeAdi.trim().toLocaleLowerCase("tr-TR");
+    const existingItem = kitchenStock.find(
+      (s) => s.malzemeAdi.trim().toLocaleLowerCase("tr-TR") === normalizedName
     );
-    persistKitchenStock(nextList);
 
-    await portalMutate("stock_upsert", {
-      yurtId: targetYurtId,
-      row: {
-        id: newItem.id,
-        yurt_id: targetYurtId,
-        malzeme_adi: newItem.malzemeAdi,
-        kategori: newItem.kategori,
-        miktar: newItem.miktar,
-        birim: newItem.birim,
-        kritik_esik: newItem.kritikEsik,
-        birim_fiyat: newItem.birimFiyat,
-        son_guncelleme: newItem.sonGuncelleme,
-      },
+    const savedItem: KitchenStockItem = existingItem
+      ? {
+          ...existingItem,
+          kategori: item.kategori,
+          miktar: Math.round((existingItem.miktar + item.miktar) * 100) / 100,
+          birim: item.birim,
+          kritikEsik: item.kritikEsik,
+          birimFiyat: item.birimFiyat,
+          sonGuncelleme: nowIso,
+        }
+      : {
+          ...item,
+          id: createEntityId("stk", true),
+          yurtId: targetYurtId,
+          sonGuncelleme: nowIso,
+        };
+
+    setKitchenStock((prev) => {
+      const filtered = prev.filter((s) => s.id !== savedItem.id);
+      return sortKitchenStock([...filtered, savedItem]);
     });
+
+    const res = await portalMutate("stock_upsert", {
+      yurtId: targetYurtId,
+      row: toDbStockRow(savedItem, targetYurtId),
+    });
+
+    if (!res.ok) {
+      setKitchenStock((prev) => {
+        const withoutSaved = prev.filter((s) => s.id !== savedItem.id);
+        return existingItem ? sortKitchenStock([...withoutSaved, existingItem]) : withoutSaved;
+      });
+      return { ok: false, error: res.error || "Malzeme veritabanına kaydedilemedi." };
+    }
+
+    return { ok: true, mode: existingItem ? "updated" : "created" };
+  };
+
+  const handleUpdateKitchenStock = async (
+    updatedItem: KitchenStockItem
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const targetYurtId = getTargetStockYurtId();
+    const nowIso = new Date().toISOString();
+    const prevSnapshot = kitchenStock.find((s) => s.id === updatedItem.id);
+    const itemToSave: KitchenStockItem = {
+      ...updatedItem,
+      yurtId: targetYurtId,
+      sonGuncelleme: nowIso,
+    };
+
+    setKitchenStock((prev) =>
+      sortKitchenStock(prev.map((s) => (s.id === itemToSave.id ? itemToSave : s)))
+    );
+
+    const res = await portalMutate("stock_upsert", {
+      yurtId: targetYurtId,
+      row: toDbStockRow(itemToSave, targetYurtId),
+    });
+
+    if (!res.ok) {
+      if (prevSnapshot) {
+        setKitchenStock((prev) =>
+          sortKitchenStock(prev.map((s) => (s.id === prevSnapshot.id ? prevSnapshot : s)))
+        );
+      }
+      return { ok: false, error: res.error || "Malzeme güncellenemedi." };
+    }
+
+    if (itemToSave.miktar <= itemToSave.kritikEsik) {
+      showToast(
+        `Stok Alarmı: ${itemToSave.malzemeAdi} kritik seviyede (${itemToSave.miktar} ${itemToSave.birim}).`
+      );
+    }
+
+    return { ok: true };
+  };
+
+  const handleSeedDefaultKitchenStock = async (): Promise<{
+    ok: boolean;
+    addedCount: number;
+    error?: string;
+  }> => {
+    const targetYurtId = getTargetStockYurtId();
+    const nowIso = new Date().toISOString();
+    const existingNames = new Set(
+      kitchenStock.map((s) => s.malzemeAdi.trim().toLocaleLowerCase("tr-TR"))
+    );
+
+    const newItems: KitchenStockItem[] = DEFAULT_KITCHEN_STOCK_ITEMS.filter(
+      (tpl) => !existingNames.has(tpl.malzemeAdi.trim().toLocaleLowerCase("tr-TR"))
+    ).map((tpl, idx) => ({
+      id: `${createEntityId("stk", true)}-${idx}`,
+      yurtId: targetYurtId,
+      malzemeAdi: tpl.malzemeAdi,
+      kategori: tpl.kategori,
+      miktar: tpl.miktar,
+      birim: tpl.birim,
+      kritikEsik: tpl.kritikEsik,
+      birimFiyat: tpl.birimFiyat,
+      sonGuncelleme: nowIso,
+    }));
+
+    if (newItems.length === 0) {
+      return { ok: true, addedCount: 0 };
+    }
+
+    const addedIds = new Set(newItems.map((i) => i.id));
+    setKitchenStock((prev) => sortKitchenStock([...prev, ...newItems]));
+
+    const res = await portalMutate("stock_upsert_bulk", {
+      yurtId: targetYurtId,
+      rows: newItems.map((item) => toDbStockRow(item, targetYurtId)),
+    });
+
+    if (!res.ok) {
+      setKitchenStock((prev) => prev.filter((s) => !addedIds.has(s.id)));
+      return {
+        ok: false,
+        addedCount: 0,
+        error: res.error || "Temel mutfak stokları yüklenemedi.",
+      };
+    }
+
+    return { ok: true, addedCount: newItems.length };
   };
 
   const handleUpdateKitchenStockQuantity = async (id: string, nextQuantity: number) => {
     const nowIso = new Date().toISOString();
-    const nextList = kitchenStock.map((s) =>
-      s.id === id ? { ...s, miktar: nextQuantity, sonGuncelleme: nowIso } : s
-    );
-    persistKitchenStock(nextList);
+    const prevSnapshot = kitchenStock.find((s) => s.id === id);
 
-    const updatedItem = nextList.find((s) => s.id === id);
-    if (updatedItem && updatedItem.miktar <= updatedItem.kritikEsik) {
+    setKitchenStock((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, miktar: nextQuantity, sonGuncelleme: nowIso } : s))
+    );
+
+    if (prevSnapshot && nextQuantity <= prevSnapshot.kritikEsik) {
       showToast(
-        `Stok Alarmı: ${updatedItem.malzemeAdi} kritik seviyeye düştü (${updatedItem.miktar} ${updatedItem.birim}).`
+        `Stok Alarmı: ${prevSnapshot.malzemeAdi} kritik seviyeye düştü (${nextQuantity} ${prevSnapshot.birim}).`
       );
     }
 
-    const targetYurtId =
-      currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-    await portalMutate("stock_update_qty", {
+    const targetYurtId = getTargetStockYurtId();
+    const res = await portalMutate("stock_update_qty", {
       yurtId: targetYurtId,
       id,
       miktar: nextQuantity,
       son_guncelleme: nowIso,
     });
+
+    if (!res.ok && prevSnapshot) {
+      setKitchenStock((prev) => prev.map((s) => (s.id === id ? prevSnapshot : s)));
+      showToast(res.error || "Stok miktarı güncellenemedi.");
+    }
   };
 
   const handleDeleteKitchenStock = async (id: string) => {
-    const nextList = kitchenStock.filter((s) => s.id !== id);
-    persistKitchenStock(nextList);
-    showToast("Malzeme stoktan kaldırıldı.");
+    const prevSnapshot = kitchenStock.find((s) => s.id === id);
+    setKitchenStock((prev) => prev.filter((s) => s.id !== id));
 
-    const targetYurtId =
-      currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-    await portalMutate("stock_delete", { yurtId: targetYurtId, id });
+    const targetYurtId = getTargetStockYurtId();
+    const res = await portalMutate("stock_delete", { yurtId: targetYurtId, id });
+    if (!res.ok && prevSnapshot) {
+      setKitchenStock((prev) => sortKitchenStock([...prev, prevSnapshot]));
+      showToast(res.error || "Malzeme silinemedi.");
+      return;
+    }
+    showToast("Malzeme stoktan kaldırıldı.");
   };
 
   const handleDeductKitchenStockBulk = async (
     usages: Array<{ stokId: string; amount: number }>
   ) => {
-    const targetYurtId =
-      currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
+    const targetYurtId = getTargetStockYurtId();
     const nowIso = new Date().toISOString();
     const usageMap = new Map<string, number>();
     usages.forEach((u) => {
       usageMap.set(u.stokId, (usageMap.get(u.stokId) || 0) + u.amount);
     });
 
+    const prevSnapshot = kitchenStock;
     const newlyCritical: KitchenStockItem[] = [];
     const nextList = kitchenStock.map((item) => {
       const deduct = usageMap.get(item.id);
@@ -4157,7 +4284,7 @@ export default function Home() {
       return { ...item, miktar: nextMiktar, sonGuncelleme: nowIso };
     });
 
-    persistKitchenStock(nextList);
+    setKitchenStock(nextList);
 
     const bulkUpdates = nextList
       .filter((item) => usageMap.has(item.id))
@@ -4167,10 +4294,15 @@ export default function Home() {
         son_guncelleme: nowIso,
       }));
     if (bulkUpdates.length > 0) {
-      await portalMutate("stock_deduct_bulk", {
+      const res = await portalMutate("stock_deduct_bulk", {
         yurtId: targetYurtId,
         updates: bulkUpdates,
       });
+      if (!res.ok) {
+        setKitchenStock(prevSnapshot);
+        showToast(res.error || "Stok düşümü kaydedilemedi.");
+        return;
+      }
     }
 
     if (newlyCritical.length > 0) {
@@ -6553,6 +6685,8 @@ export default function Home() {
                     <KitchenAiPlanner
                       stockItems={kitchenStock}
                       onAddStockItem={handleAddKitchenStock}
+                      onUpdateStockItem={handleUpdateKitchenStock}
+                      onSeedDefaultStock={handleSeedDefaultKitchenStock}
                       onUpdateStockQuantity={handleUpdateKitchenStockQuantity}
                       onDeleteStockItem={handleDeleteKitchenStock}
                       onDeductStockBulk={handleDeductKitchenStockBulk}

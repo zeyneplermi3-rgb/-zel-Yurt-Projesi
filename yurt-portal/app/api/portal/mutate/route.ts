@@ -32,6 +32,7 @@ const MANAGER_OR_SUPERADMIN_ACTIONS = new Set([
   "past_menu_update",
   "past_menu_delete",
   "stock_upsert",
+  "stock_upsert_bulk",
   "stock_update_qty",
   "stock_delete",
   "stock_deduct_bulk",
@@ -556,8 +557,31 @@ export async function POST(req: NextRequest) {
       }
 
       case "stock_upsert": {
-        const row = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
+        const rawRow = (p.row || {}) as Record<string, unknown>;
+        const name = String(rawRow.malzeme_adi || "").trim();
+        if (!name) {
+          return NextResponse.json({ ok: false, error: "Malzeme adı zorunludur." }, { status: 400 });
+        }
+        const row = { ...rawRow, malzeme_adi: name, yurt_id: yurtId };
         const { error } = await supabase.from("mutfak_stok").upsert(row);
+        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        return NextResponse.json({ ok: true });
+      }
+
+      case "stock_upsert_bulk": {
+        const rawRows = Array.isArray(p.rows) ? (p.rows as Array<Record<string, unknown>>) : [];
+        const rows = rawRows
+          .map((r) => ({
+            ...r,
+            id: String(r.id || "").trim(),
+            malzeme_adi: String(r.malzeme_adi || "").trim(),
+            yurt_id: yurtId,
+          }))
+          .filter((r) => Boolean(r.id) && Boolean(r.malzeme_adi));
+        if (rows.length === 0) {
+          return NextResponse.json({ ok: true });
+        }
+        const { error } = await supabase.from("mutfak_stok").upsert(rows);
         if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
         return NextResponse.json({ ok: true });
       }
@@ -587,11 +611,12 @@ export async function POST(req: NextRequest) {
       case "stock_deduct_bulk": {
         const updates = Array.isArray(p.updates) ? (p.updates as Array<{ id: string; miktar: number; son_guncelleme: string }>) : [];
         for (const u of updates) {
-          await supabase
+          const { error } = await supabase
             .from("mutfak_stok")
             .update({ miktar: u.miktar, son_guncelleme: u.son_guncelleme })
             .eq("id", u.id)
             .eq("yurt_id", yurtId);
+          if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
         }
         return NextResponse.json({ ok: true });
       }

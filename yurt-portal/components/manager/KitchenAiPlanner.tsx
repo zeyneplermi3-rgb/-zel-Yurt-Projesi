@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import {
   AiMenuPlanResult,
   KitchenStockItem,
@@ -9,9 +9,21 @@ import {
   StockUnit,
 } from "../../types";
 
+interface StockMutationResult {
+  ok: boolean;
+  error?: string;
+  mode?: "created" | "updated";
+}
+
 interface KitchenAiPlannerProps {
   stockItems: KitchenStockItem[];
-  onAddStockItem: (item: Omit<KitchenStockItem, "id" | "yurtId" | "sonGuncelleme">) => Promise<void> | void;
+  onAddStockItem: (
+    item: Omit<KitchenStockItem, "id" | "yurtId" | "sonGuncelleme">
+  ) => Promise<StockMutationResult | void> | StockMutationResult | void;
+  onUpdateStockItem?: (
+    item: KitchenStockItem
+  ) => Promise<StockMutationResult | void> | StockMutationResult | void;
+  onSeedDefaultStock?: () => Promise<{ ok: boolean; addedCount: number; error?: string }> | void;
   onUpdateStockQuantity: (id: string, nextQuantity: number) => Promise<void> | void;
   onDeleteStockItem: (id: string) => Promise<void> | void;
   onDeductStockBulk: (usages: Array<{ stokId: string; amount: number }>) => Promise<void> | void;
@@ -20,6 +32,13 @@ interface KitchenAiPlannerProps {
   todayVarCount: number;
   totalStudents: number;
   showToast: (msg: string) => void;
+}
+
+function parseDecimalInput(raw: string): number {
+  const normalized = String(raw || "").trim().replace(",", ".");
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) return 0;
+  return Math.round(parsed * 100) / 100;
 }
 
 const CATEGORIES: StockCategory[] = [
@@ -36,6 +55,8 @@ const UNITS: StockUnit[] = ["kg", "lt", "adet", "paket"];
 export default function KitchenAiPlanner({
   stockItems,
   onAddStockItem,
+  onUpdateStockItem,
+  onSeedDefaultStock,
   onUpdateStockQuantity,
   onDeleteStockItem,
   onDeductStockBulk,
@@ -55,25 +76,49 @@ export default function KitchenAiPlanner({
   const [newUnit, setNewUnit] = useState<StockUnit>("kg");
   const [newThreshold, setNewThreshold] = useState("3");
   const [newPrice, setNewPrice] = useState("65");
+  const [isSavingStock, setIsSavingStock] = useState(false);
+  const [isSeedingStock, setIsSeedingStock] = useState(false);
+  const [stockSearch, setStockSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<"Tümü" | StockCategory>("Tümü");
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState<StockCategory>("Bakliyat & Tahıl");
+  const [editQty, setEditQty] = useState("0");
+  const [editUnit, setEditUnit] = useState<StockUnit>("kg");
+  const [editThreshold, setEditThreshold] = useState("0");
+  const [editPrice, setEditPrice] = useState("0");
+  const [isUpdatingItem, setIsUpdatingItem] = useState(false);
+  const newNameInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Ortalama günlük öğrenci katılım hesabı (veritabanındaki geçmiş "var" kayıtlarının gün ortalaması)
+  // Ortalama günlük öğrenci katılım hesabı (yurt mevcudunun ~%65'i taban alınarak gerçek kayıtlarla desteklenir)
   const avgAttendanceCount = useMemo(() => {
+    const baselineExpected = Math.max(13, Math.round((totalStudents || 20) * 0.65));
     const varRecords = mealAttendance.filter((a) => a.status === "var");
+    let meaningfulAvg = 0;
     if (varRecords.length > 0) {
       const byDate = new Map<string, number>();
       for (const r of varRecords) {
         byDate.set(r.date, (byDate.get(r.date) || 0) + 1);
       }
-      const avg = Math.round(varRecords.length / Math.max(1, byDate.size));
-      if (avg > 0) return avg;
+      const counts = Array.from(byDate.values()).sort((a, b) => b - a);
+      const topCounts = counts.slice(0, Math.min(5, counts.length));
+      meaningfulAvg = Math.round(
+        topCounts.reduce((sum, c) => sum + c, 0) / Math.max(1, topCounts.length)
+      );
     }
-    if (todayVarCount > 0) return todayVarCount;
-    return Math.max(1, totalStudents || 20);
+    return Math.max(baselineExpected, meaningfulAvg, todayVarCount);
   }, [mealAttendance, todayVarCount, totalStudents]);
 
   const [attendeeCount, setAttendeeCount] = useState<number>(() =>
-    todayVarCount > 0 ? todayVarCount : avgAttendanceCount
+    Math.max(todayVarCount, avgAttendanceCount)
   );
+  const hasManualAttendeeEditRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasManualAttendeeEditRef.current) {
+      setAttendeeCount(Math.max(todayVarCount, avgAttendanceCount));
+    }
+  }, [todayVarCount, avgAttendanceCount]);
   const [mealType, setMealType] = useState<"aksam" | "kahvalti">("aksam");
   const [customNote, setCustomNote] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -91,26 +136,110 @@ export default function KitchenAiPlanner({
     [stockItems]
   );
 
+  const filteredStockItems = useMemo(() => {
+    const q = stockSearch.trim().toLocaleLowerCase("tr-TR");
+    return stockItems.filter((item) => {
+      if (selectedCategory !== "Tümü" && item.kategori !== selectedCategory) return false;
+      if (!q) return true;
+      return (
+        item.malzemeAdi.toLocaleLowerCase("tr-TR").includes(q) ||
+        item.kategori.toLocaleLowerCase("tr-TR").includes(q)
+      );
+    });
+  }, [stockItems, stockSearch, selectedCategory]);
+
   const handleCreateStock = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingStock) return;
     if (!newName.trim()) {
       showToast("Lütfen malzeme adını giriniz.");
       return;
     }
-    await onAddStockItem({
-      malzemeAdi: newName.trim(),
-      kategori: newCategory,
-      miktar: Math.max(0, Number(newQty) || 0),
-      birim: newUnit,
-      kritikEsik: Math.max(0, Number(newThreshold) || 0),
-      birimFiyat: Math.max(0, Number(newPrice) || 0),
-    });
-    setNewName("");
-    setNewQty("10");
-    setNewThreshold("3");
-    setNewPrice("65");
-    setShowAddForm(false);
-    showToast("Malzeme mutfak stoğuna eklendi.");
+    setIsSavingStock(true);
+    try {
+      const result = await onAddStockItem({
+        malzemeAdi: newName.trim(),
+        kategori: newCategory,
+        miktar: parseDecimalInput(newQty),
+        birim: newUnit,
+        kritikEsik: parseDecimalInput(newThreshold),
+        birimFiyat: parseDecimalInput(newPrice),
+      });
+      if (result && !result.ok) {
+        showToast(result.error || "Malzeme stoğa eklenemedi.");
+        return;
+      }
+      setNewName("");
+      setNewQty("10");
+      setNewThreshold("3");
+      setNewPrice("65");
+      newNameInputRef.current?.focus();
+      showToast(
+        result?.mode === "updated"
+          ? "Aynı isimdeki malzeme stoğu güncellendi."
+          : "Malzeme mutfak stoğuna eklendi. Yeni ürün eklemeye devam edebilirsiniz."
+      );
+    } finally {
+      setIsSavingStock(false);
+    }
+  };
+
+  const handleStartEdit = (item: KitchenStockItem) => {
+    setEditingItemId(item.id);
+    setEditName(item.malzemeAdi);
+    setEditCategory(item.kategori);
+    setEditQty(String(item.miktar));
+    setEditUnit(item.birim);
+    setEditThreshold(String(item.kritikEsik));
+    setEditPrice(String(item.birimFiyat));
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent, item: KitchenStockItem) => {
+    e.preventDefault();
+    if (!onUpdateStockItem || isUpdatingItem) return;
+    if (!editName.trim()) {
+      showToast("Malzeme adı boş bırakılamaz.");
+      return;
+    }
+    setIsUpdatingItem(true);
+    try {
+      const res = await onUpdateStockItem({
+        ...item,
+        malzemeAdi: editName.trim(),
+        kategori: editCategory,
+        miktar: parseDecimalInput(editQty),
+        birim: editUnit,
+        kritikEsik: parseDecimalInput(editThreshold),
+        birimFiyat: parseDecimalInput(editPrice),
+      });
+      if (res && !res.ok) {
+        showToast(res.error || "Malzeme güncellenemedi.");
+        return;
+      }
+      setEditingItemId(null);
+      showToast("Malzeme bilgileri güncellendi.");
+    } finally {
+      setIsUpdatingItem(false);
+    }
+  };
+
+  const handleSeedDefaults = async () => {
+    if (!onSeedDefaultStock || isSeedingStock) return;
+    setIsSeedingStock(true);
+    try {
+      const res = await onSeedDefaultStock();
+      if (res && !res.ok) {
+        showToast(res.error || "Temel stoklar yüklenemedi.");
+        return;
+      }
+      if (res && res.addedCount === 0) {
+        showToast("Tüm temel mutfak malzemeleri zaten stok listenizde mevcut.");
+      } else {
+        showToast(`${res?.addedCount || 0} temel mutfak malzemesi stoğa eklendi.`);
+      }
+    } finally {
+      setIsSeedingStock(false);
+    }
   };
 
   const handleGeneratePlan = async (mode: "normal" | "low_stock_rescue") => {
@@ -265,7 +394,8 @@ export default function KitchenAiPlanner({
               </label>
               <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                 Bugün Varım: <strong className="text-[#0284C7]">{todayVarCount}</strong> • Ortalama:{" "}
-                <strong className="text-[#0F172A] dark:text-[#F1F5F9]">{avgAttendanceCount}</strong>
+                <strong className="text-[#0F172A] dark:text-[#F1F5F9]">{avgAttendanceCount}</strong> • Kapasite:{" "}
+                <strong className="text-[#0F172A] dark:text-[#F1F5F9]">{totalStudents || 20}</strong>
               </span>
             </div>
 
@@ -275,29 +405,21 @@ export default function KitchenAiPlanner({
                 min={1}
                 max={500}
                 value={attendeeCount}
-                onChange={(e) => setAttendeeCount(Math.max(1, Number(e.target.value) || 1))}
+                onChange={(e) => {
+                  hasManualAttendeeEditRef.current = true;
+                  setAttendeeCount(Math.max(1, Number(e.target.value) || 1));
+                }}
                 className="w-24 min-h-[44px] bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 text-sm font-black text-[#0F172A] dark:text-[#F1F5F9] text-center focus:outline-none focus:border-[#0284C7]"
               />
               <button
                 type="button"
-                onClick={() => setAttendeeCount(Math.max(1, todayVarCount || avgAttendanceCount))}
-                className="min-h-[44px] px-3 py-1.5 rounded-xl text-[11px] font-bold bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#0284C7] cursor-pointer transition-colors"
-              >
-                Bugünkü Varım ({todayVarCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setAttendeeCount(avgAttendanceCount)}
-                className="min-h-[44px] px-3 py-1.5 rounded-xl text-[11px] font-bold bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#0284C7] cursor-pointer transition-colors"
+                onClick={() => {
+                  hasManualAttendeeEditRef.current = false;
+                  setAttendeeCount(avgAttendanceCount);
+                }}
+                className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-[11px] font-bold bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#0284C7] cursor-pointer transition-colors"
               >
                 Ortalama Katılım ({avgAttendanceCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setAttendeeCount(Math.max(1, totalStudents || 20))}
-                className="min-h-[44px] px-3 py-1.5 rounded-xl text-[11px] font-bold bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#0284C7] cursor-pointer transition-colors"
-              >
-                Tam Kapasite ({totalStudents || 20})
               </button>
             </div>
           </div>
@@ -347,17 +469,9 @@ export default function KitchenAiPlanner({
             type="button"
             disabled={isGenerating}
             onClick={() => handleGeneratePlan("normal")}
-            className="min-h-[44px] px-4 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-60 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors shrink-0 shadow-xs"
+            className="min-h-[44px] px-5 py-2.5 bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-60 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors shrink-0 shadow-xs"
           >
             {isGenerating ? "AI Hesaplıyor..." : "Stokla Menü & Tarif Öner"}
-          </button>
-          <button
-            type="button"
-            disabled={isGenerating}
-            onClick={() => handleGeneratePlan("low_stock_rescue")}
-            className="min-h-[44px] px-4 py-2.5 bg-[#0F172A] hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 disabled:opacity-60 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors shrink-0"
-          >
-            Azalan Stoka Göre Çıkar
           </button>
         </div>
 
@@ -630,13 +744,6 @@ export default function KitchenAiPlanner({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsStockSectionOpen((p) => !p)}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-[#F8FAFC] dark:bg-[#0F172A] hover:border-[#0284C7] text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] cursor-pointer transition-colors"
-            >
-              {isStockSectionOpen ? "Kapat" : "Aç"}
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 setIsStockSectionOpen(true);
                 setShowAddForm((p) => !p);
@@ -656,12 +763,25 @@ export default function KitchenAiPlanner({
                 onSubmit={handleCreateStock}
                 className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] space-y-3"
               >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                    Yeni Malzeme Ekle (Art arda ürün ekleyebilirsiniz)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddForm(false)}
+                    className="text-[11px] font-bold text-[#64748B] hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:text-[#F1F5F9] px-2 py-1 cursor-pointer"
+                  >
+                    Kapat
+                  </button>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                   <div>
                     <label className="font-bold text-[#64748B] dark:text-[#94A3B8] block mb-1">
                       Malzeme Adı
                     </label>
                     <input
+                      ref={newNameInputRef}
                       type="text"
                       value={newName}
                       onChange={(e) => setNewName(e.target.value)}
@@ -692,7 +812,7 @@ export default function KitchenAiPlanner({
                       </label>
                       <input
                         type="number"
-                        step="0.5"
+                        step="any"
                         min={0}
                         value={newQty}
                         onChange={(e) => setNewQty(e.target.value)}
@@ -722,7 +842,7 @@ export default function KitchenAiPlanner({
                     </label>
                     <input
                       type="number"
-                      step="0.5"
+                      step="any"
                       min={0}
                       value={newPrice}
                       onChange={(e) => setNewPrice(e.target.value)}
@@ -735,7 +855,7 @@ export default function KitchenAiPlanner({
                     </label>
                     <input
                       type="number"
-                      step="0.5"
+                      step="any"
                       min={0}
                       value={newThreshold}
                       onChange={(e) => setNewThreshold(e.target.value)}
@@ -745,24 +865,182 @@ export default function KitchenAiPlanner({
                   <div className="flex items-end">
                     <button
                       type="submit"
-                      className="w-full min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl cursor-pointer transition-colors"
+                      disabled={isSavingStock}
+                      className="w-full min-h-[44px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold rounded-xl cursor-pointer transition-colors"
                     >
-                      Stoğa Kaydet
+                      {isSavingStock ? "Kaydediliyor..." : "Stoğa Kaydet"}
                     </button>
                   </div>
                 </div>
               </form>
             )}
 
+            {/* Arama ve Kategori Filtresi */}
+            {stockItems.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input
+                  type="text"
+                  value={stockSearch}
+                  onChange={(e) => setStockSearch(e.target.value)}
+                  placeholder="Stok içinde malzeme ara..."
+                  className="sm:col-span-2 w-full min-h-[44px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3.5 text-xs sm:text-sm text-[#0F172A] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#0284C7]"
+                />
+                <select
+                  aria-label="Kategori filtresi"
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value as "Tümü" | StockCategory)}
+                  className="w-full min-h-[44px] bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9] focus:outline-none focus:border-[#0284C7]"
+                >
+                  {(["Tümü", ...CATEGORIES] as const).map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat === "Tümü" ? "Tüm Kategoriler" : cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             {/* Stok Listesi (Mobil Kart / Masaüstü Grid) */}
             {stockItems.length === 0 ? (
+              <div className="text-center py-4 space-y-3">
+                <p className="text-xs text-[#64748B] dark:text-[#94A3B8] italic">
+                  Veritabanında henüz mutfak stoğu kaydı bulunmuyor. Gerçek stok verilerinizi girmek için &quot;+ Malzeme Ekle&quot; butonunu kullanabilirsiniz.
+                </p>
+                {onSeedDefaultStock && (
+                  <button
+                    type="button"
+                    disabled={isSeedingStock}
+                    onClick={handleSeedDefaults}
+                    className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer transition-colors disabled:opacity-60"
+                  >
+                    {isSeedingStock ? "Yükleniyor..." : "Temel Yurt Stoklarını Yükle"}
+                  </button>
+                )}
+              </div>
+            ) : filteredStockItems.length === 0 ? (
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] italic text-center py-4">
-                Veritabanında henüz mutfak stoğu kaydı bulunmuyor. Gerçek stok verilerinizi girmek için &quot;+ Malzeme Ekle&quot; butonunu kullanabilirsiniz.
+                Arama veya kategori filtresine uygun malzeme bulunamadı.
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {stockItems.map((item) => {
+                {filteredStockItems.map((item) => {
                   const isLow = item.miktar <= item.kritikEsik;
+                  const isEditing = editingItemId === item.id;
+                  if (isEditing) {
+                    return (
+                      <form
+                        key={item.id}
+                        onSubmit={(e) => handleSaveEdit(e, item)}
+                        className="p-3.5 rounded-2xl border border-[#0284C7] bg-[#F8FAFC] dark:bg-[#0F172A] space-y-2.5 text-xs"
+                      >
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <label className="font-bold text-[#64748B] dark:text-[#94A3B8] block mb-1">
+                              Malzeme Adı
+                            </label>
+                            <input
+                              type="text"
+                              value={editName}
+                              onChange={(e) => setEditName(e.target.value)}
+                              className="w-full min-h-[44px] bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 text-[#0F172A] dark:text-[#F1F5F9]"
+                            />
+                          </div>
+                          <div>
+                            <label className="font-bold text-[#64748B] dark:text-[#94A3B8] block mb-1">
+                              Kategori
+                            </label>
+                            <select
+                              value={editCategory}
+                              onChange={(e) => setEditCategory(e.target.value as StockCategory)}
+                              className="w-full min-h-[44px] bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 text-[#0F172A] dark:text-[#F1F5F9]"
+                            >
+                              {CATEGORIES.map((c) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="font-bold text-[#64748B] dark:text-[#94A3B8] block mb-1">
+                                Miktar
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                min={0}
+                                value={editQty}
+                                onChange={(e) => setEditQty(e.target.value)}
+                                className="w-full min-h-[44px] bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 text-[#0F172A] dark:text-[#F1F5F9]"
+                              />
+                            </div>
+                            <div>
+                              <label className="font-bold text-[#64748B] dark:text-[#94A3B8] block mb-1">
+                                Birim
+                              </label>
+                              <select
+                                value={editUnit}
+                                onChange={(e) => setEditUnit(e.target.value as StockUnit)}
+                                className="w-full min-h-[44px] bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 text-[#0F172A] dark:text-[#F1F5F9]"
+                              >
+                                {UNITS.map((u) => (
+                                  <option key={u} value={u}>
+                                    {u}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="font-bold text-[#64748B] dark:text-[#94A3B8] block mb-1">
+                                Birim Fiyat
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                min={0}
+                                value={editPrice}
+                                onChange={(e) => setEditPrice(e.target.value)}
+                                className="w-full min-h-[44px] bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 text-[#0F172A] dark:text-[#F1F5F9]"
+                              />
+                            </div>
+                            <div>
+                              <label className="font-bold text-[#64748B] dark:text-[#94A3B8] block mb-1">
+                                Kritik Eşik
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                min={0}
+                                value={editThreshold}
+                                onChange={(e) => setEditThreshold(e.target.value)}
+                                className="w-full min-h-[44px] bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-xl px-3 text-[#0F172A] dark:text-[#F1F5F9]"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingItemId(null)}
+                            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#64748B] dark:text-[#94A3B8] font-bold cursor-pointer"
+                          >
+                            İptal
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={isUpdatingItem}
+                            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-60 text-white font-bold cursor-pointer"
+                          >
+                            {isUpdatingItem ? "Kaydediliyor..." : "Kaydet"}
+                          </button>
+                        </div>
+                      </form>
+                    );
+                  }
+
                   return (
                     <div
                       key={item.id}
@@ -789,7 +1067,7 @@ export default function KitchenAiPlanner({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() =>
@@ -800,7 +1078,7 @@ export default function KitchenAiPlanner({
                         >
                           -
                         </button>
-                        <span className="min-w-[68px] text-center text-xs sm:text-sm font-black text-[#0F172A] dark:text-[#F1F5F9]">
+                        <span className="min-w-[64px] text-center text-xs sm:text-sm font-black text-[#0F172A] dark:text-[#F1F5F9]">
                           {item.miktar} {item.birim}
                         </span>
                         <button
@@ -813,11 +1091,21 @@ export default function KitchenAiPlanner({
                         >
                           +
                         </button>
+                        {onUpdateStockItem && (
+                          <button
+                            type="button"
+                            onClick={() => handleStartEdit(item)}
+                            aria-label={`${item.malzemeAdi} düzenle`}
+                            className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[11px] font-bold text-[#0284C7] dark:text-[#38BDF8] cursor-pointer hover:border-[#0284C7]"
+                          >
+                            Düzenle
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onDeleteStockItem(item.id)}
                           aria-label={`${item.malzemeAdi} sil`}
-                          className="min-w-[44px] min-h-[44px] rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[11px] font-bold text-rose-600 dark:text-rose-400 cursor-pointer hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[11px] font-bold text-rose-600 dark:text-rose-400 cursor-pointer hover:bg-rose-50 dark:hover:bg-rose-950/40"
                         >
                           Sil
                         </button>
