@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { portalMutate } from "../../lib/portalClient";
+import { getTabAuthHeaders, portalMutate } from "../../lib/portalClient";
 import { getTodayDateKey } from "../../lib/menuUtils";
 
 interface DbPastMenuRow {
@@ -104,7 +104,13 @@ export default function PastMenusPanel({
       try {
         const res = await fetch(
           `/api/portal/data?scope=past-menus&yurtId=${encodeURIComponent(targetYurtId)}`,
-          { credentials: "include" }
+          {
+            credentials: "include",
+            cache: "no-store",
+            headers: {
+              ...getTabAuthHeaders(),
+            },
+          }
         );
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;

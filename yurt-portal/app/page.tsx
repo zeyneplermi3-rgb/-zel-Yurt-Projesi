@@ -61,6 +61,7 @@ import { trackGAEvent, trackGAPageView, recordUserActivity } from "../lib/analyt
 import GoogleAnalyticsLivePanel from "../components/GoogleAnalyticsLivePanel";
 import SuperAdminAnalyticsView from "../components/superadmin/SuperAdminAnalyticsView";
 import KitchenAiPlanner from "../components/manager/KitchenAiPlanner";
+import PastMenusPanel from "../components/manager/PastMenusPanel";
 import NotificationPermissionCard from "../components/NotificationPermissionCard";
 import { subscribeForegroundMessages } from "../lib/firebaseClient";
 import {
@@ -772,6 +773,7 @@ export default function Home() {
 
   // Yemekhane Menüsü (Yönetici öğünler, saat tarifeleri ve kalori gösterimini seçebilir)
   const [dailyMenu, setDailyMenu] = useState<DailyMenuType>(defaultDailyMenu);
+  const [pastMenusRefreshKey, setPastMenusRefreshKey] = useState<number>(0);
   const [isCalculatingCalories, setIsCalculatingCalories] = useState(false);
   const autoCalorieTimersRef = useRef<{
     kahvalti?: ReturnType<typeof setTimeout>;
@@ -3946,6 +3948,7 @@ export default function Home() {
       showToast(res.error || "Yemek menüsü veritabanına kaydedilemedi.");
       return false;
     }
+    setPastMenusRefreshKey((prev) => prev + 1);
     broadcastPortalSync(targetYurtId);
     return true;
   };
@@ -7068,6 +7071,34 @@ export default function Home() {
                       })()}
                     </div>
                     )}
+
+                    {/* Geçmiş Yemek Menüleri Panosu */}
+                    <PastMenusPanel
+                      yurtId={currentUser?.selectedYurtId || yurtlar[0]?.id}
+                      refreshKey={pastMenusRefreshKey}
+                      onStatusToast={showToast}
+                      onMenuChanged={({ id, tarih, kahvalti, aksam, deleted }) => {
+                        const todayKey = getTodayDateKey();
+                        const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
+                        if (tarih === todayKey && !id.includes("_arsiv_")) {
+                          const nextMenu = deleted
+                            ? getResetDailyMenu(dailyMenu)
+                            : {
+                                ...dailyMenu,
+                                kahvalti,
+                                aksam,
+                              };
+                          setDailyMenu(nextMenu);
+                          if (typeof window !== "undefined") {
+                            localStorage.setItem("yurtify_menu", JSON.stringify(nextMenu));
+                            if (targetYurtId) {
+                              localStorage.setItem(`yurtify_${targetYurtId}_menu`, JSON.stringify(nextMenu));
+                            }
+                          }
+                        }
+                        broadcastPortalSync(targetYurtId);
+                      }}
+                    />
                   </div>
                 )}
 
