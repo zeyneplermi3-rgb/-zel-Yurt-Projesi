@@ -6962,6 +6962,34 @@ export default function Home() {
                       </div>
                     </div>
 
+                    {/* Geçmiş Yemek Menüleri Panosu */}
+                    <PastMenusPanel
+                      yurtId={currentUser?.selectedYurtId || yurtlar[0]?.id}
+                      refreshKey={pastMenusRefreshKey}
+                      onStatusToast={showToast}
+                      onMenuChanged={({ id, tarih, kahvalti, aksam, deleted }) => {
+                        const todayKey = getTodayDateKey();
+                        const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
+                        if (tarih === todayKey && !id.includes("_arsiv_")) {
+                          const nextMenu = deleted
+                            ? getResetDailyMenu(dailyMenu)
+                            : {
+                                ...dailyMenu,
+                                kahvalti,
+                                aksam,
+                              };
+                          setDailyMenu(nextMenu);
+                          if (typeof window !== "undefined") {
+                            localStorage.setItem("yurtify_menu", JSON.stringify(nextMenu));
+                            if (targetYurtId) {
+                              localStorage.setItem(`yurtify_${targetYurtId}_menu`, JSON.stringify(nextMenu));
+                            }
+                          }
+                        }
+                        broadcastPortalSync(targetYurtId);
+                      }}
+                    />
+
                     {/* Yapay Zeka Mutfak Stok, Tarif & Katılım Bazlı Gider Planlayıcı */}
                     <KitchenAiPlanner
                       stockItems={kitchenStock}
@@ -7071,34 +7099,6 @@ export default function Home() {
                       })()}
                     </div>
                     )}
-
-                    {/* Geçmiş Yemek Menüleri Panosu */}
-                    <PastMenusPanel
-                      yurtId={currentUser?.selectedYurtId || yurtlar[0]?.id}
-                      refreshKey={pastMenusRefreshKey}
-                      onStatusToast={showToast}
-                      onMenuChanged={({ id, tarih, kahvalti, aksam, deleted }) => {
-                        const todayKey = getTodayDateKey();
-                        const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
-                        if (tarih === todayKey && !id.includes("_arsiv_")) {
-                          const nextMenu = deleted
-                            ? getResetDailyMenu(dailyMenu)
-                            : {
-                                ...dailyMenu,
-                                kahvalti,
-                                aksam,
-                              };
-                          setDailyMenu(nextMenu);
-                          if (typeof window !== "undefined") {
-                            localStorage.setItem("yurtify_menu", JSON.stringify(nextMenu));
-                            if (targetYurtId) {
-                              localStorage.setItem(`yurtify_${targetYurtId}_menu`, JSON.stringify(nextMenu));
-                            }
-                          }
-                        }
-                        broadcastPortalSync(targetYurtId);
-                      }}
-                    />
                   </div>
                 )}
 

@@ -94,6 +94,7 @@ export default function PastMenusPanel({
   const [editKahvalti, setEditKahvalti] = useState<string>("");
   const [editAksam, setEditAksam] = useState<string>("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState<boolean>(false);
 
   const loadPastMenusData = useCallback(
     async (targetYurtId?: string): Promise<{ items: PastMenuItem[]; errorText: string | null }> => {
@@ -327,8 +328,13 @@ export default function PastMenusPanel({
 
   return (
     <section className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden transition-colors">
-      {/* Üst Başlık */}
-      <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-[#E2E8F0] dark:border-[#334155] flex items-center justify-between gap-3">
+      {/* Üst Başlık (Açılır / Kapanır) */}
+      <div
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`px-4 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#F8FAFC]/60 dark:hover:bg-[#0F172A]/40 transition-colors ${
+          isOpen ? "border-b border-[#E2E8F0] dark:border-[#334155]" : ""
+        }`}
+      >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200/70 dark:border-sky-800/50 text-[#0284C7] dark:text-[#38BDF8] flex items-center justify-center shrink-0">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -349,30 +355,56 @@ export default function PastMenusPanel({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchPastMenus}
-          disabled={isLoading}
-          aria-label="Geçmiş menüleri yenile"
-          title="Yenile"
-          className="w-11 h-11 rounded-xl flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-slate-800 text-[#64748B] dark:text-[#94A3B8] hover:text-[#0284C7] dark:hover:text-[#38BDF8] border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer disabled:opacity-60 shrink-0"
-        >
-          <svg
-            className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`}
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
+        <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            onClick={() => {
+              if (!isOpen) setIsOpen(true);
+              void fetchPastMenus();
+            }}
+            disabled={isLoading}
+            aria-label="Geçmiş menüleri yenile"
+            title="Yenile"
+            className="w-11 h-11 rounded-xl flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-slate-800 text-[#64748B] dark:text-[#94A3B8] hover:text-[#0284C7] dark:hover:text-[#38BDF8] border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer disabled:opacity-60 shrink-0"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-            />
-          </svg>
-        </button>
+            <svg
+              className={`w-4 h-4 ${isLoading ? "animate-spin" : ""}`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+              />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsOpen((prev) => !prev)}
+            aria-expanded={isOpen}
+            aria-label={isOpen ? "Geçmiş menüleri kapat" : "Geçmiş menüleri aç"}
+            title={isOpen ? "Kapat" : "Aç"}
+            className="w-11 h-11 rounded-xl flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer shrink-0"
+          >
+            <svg
+              className={`w-4 h-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2.5}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+        </div>
       </div>
 
+      {isOpen && (
+      <>
       {/* Arama ve Filtre Çubuğu */}
       <div className="px-4 py-3 sm:px-6 bg-[#F8FAFC]/70 dark:bg-[#0F172A]/40 border-b border-[#E2E8F0] dark:border-[#334155] flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1 min-w-0">
@@ -658,6 +690,8 @@ export default function PastMenusPanel({
           </div>
         )}
       </div>
+      </>
+      )}
     </section>
   );
 }

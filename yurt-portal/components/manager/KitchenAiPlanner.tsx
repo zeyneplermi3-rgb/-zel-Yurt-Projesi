@@ -68,7 +68,7 @@ export default function KitchenAiPlanner({
   showToast,
 }: KitchenAiPlannerProps) {
   const [isPlannerOpen, setIsPlannerOpen] = useState(true);
-  const [isStockSectionOpen, setIsStockSectionOpen] = useState(true);
+  const [isStockSectionOpen, setIsStockSectionOpen] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
 
   const [newName, setNewName] = useState("");
@@ -699,13 +699,14 @@ export default function KitchenAiPlanner({
 
       {/* 3. MUTFAK STOK TAKİP KARTI */}
       <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs">
-        <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-[#334155]">
-          <button
-            type="button"
-            onClick={() => setIsStockSectionOpen((p) => !p)}
-            className="flex items-center gap-2.5 text-left cursor-pointer min-h-[44px]"
-          >
-            <div>
+        <div
+          onClick={() => setIsStockSectionOpen((p) => !p)}
+          className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-[#F8FAFC]/60 dark:hover:bg-[#0F172A]/40 transition-colors ${
+            isStockSectionOpen ? "border-b border-[#E2E8F0] dark:border-[#334155]" : ""
+          }`}
+        >
+          <div className="flex items-center gap-2.5 text-left min-h-[44px] min-w-0">
+            <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-black text-[#0F172A] dark:text-[#F1F5F9]">
                 Mutfak Stok Envanteri ({stockItems.length} Ürün)
               </h3>
@@ -719,15 +720,18 @@ export default function KitchenAiPlanner({
                   TL
                 </strong>
                 {lowStockItems.length > 0 && (
-                  <span className="text-rose-600 dark:text-rose-400 font-bold ml-2">
-                    ({lowStockItems.length} Kritik Alarm)
+                  <span className="text-amber-600 dark:text-amber-400 font-bold ml-2">
+                    ({lowStockItems.length} Kritik Uyarı)
                   </span>
                 )}
               </p>
             </div>
-          </button>
+          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="flex items-center justify-between sm:justify-end gap-2 shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               type="button"
               onClick={() => {
@@ -737,6 +741,26 @@ export default function KitchenAiPlanner({
               className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-[#0284C7] hover:bg-[#0369A1] text-white cursor-pointer transition-colors"
             >
               {showAddForm ? "Formu Kapat" : "+ Malzeme Ekle"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsStockSectionOpen((p) => !p)}
+              aria-expanded={isStockSectionOpen}
+              aria-label={isStockSectionOpen ? "Stok envanterini kapat" : "Stok envanterini aç"}
+              title={isStockSectionOpen ? "Kapat" : "Aç"}
+              className="w-11 h-11 rounded-xl flex items-center justify-center bg-[#F8FAFC] dark:bg-[#0F172A] hover:bg-[#F1F5F9] dark:hover:bg-slate-800 text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] transition-colors cursor-pointer shrink-0"
+            >
+              <svg
+                className={`w-4 h-4 transition-transform duration-200 ${
+                  isStockSectionOpen ? "rotate-180" : ""
+                }`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
             </button>
           </div>
         </div>
