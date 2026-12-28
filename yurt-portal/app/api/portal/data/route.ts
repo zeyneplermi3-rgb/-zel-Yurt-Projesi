@@ -172,20 +172,27 @@ export async function GET(req: NextRequest) {
       return copy;
     });
 
-    return NextResponse.json({
-      ok: true,
-      curYurtId,
-      yurtlar: sanitizedYurtlar,
-      students: sanitizedStudents,
-      rooms: roomRes.data || [],
-      maintenanceTickets: mntRes.data || [],
-      announcements: ancRes.data || [],
-      laundryMachines: machRes.data || [],
-      laundrySlots: slotRes.data || [],
-      menuRows: menuRes.data || [],
-      mealAttendance: attRes.data || [],
-      kitchenStock: session.role === "ogrenci" ? [] : stockRes.data || [],
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        curYurtId,
+        yurtlar: sanitizedYurtlar,
+        students: sanitizedStudents,
+        rooms: roomRes.data || [],
+        maintenanceTickets: mntRes.data || [],
+        announcements: ancRes.data || [],
+        laundryMachines: machRes.data || [],
+        laundrySlots: slotRes.data || [],
+        menuRows: menuRes.data || [],
+        mealAttendance: attRes.data || [],
+        kitchenStock: session.role === "ogrenci" ? [] : stockRes.data || [],
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+        },
+      }
+    );
   } catch (err) {
     console.error("portal/data error:", err);
     return NextResponse.json(

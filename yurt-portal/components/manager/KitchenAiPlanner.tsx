@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
+import { getTabAuthHeaders } from "../../lib/portalClient";
 import {
   AiMenuPlanResult,
   KitchenStockItem,
@@ -256,7 +257,7 @@ export default function KitchenAiPlanner({
     try {
       const res = await fetch("/api/ai/menu-planner", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getTabAuthHeaders() },
         credentials: "include",
         body: JSON.stringify({
           stockItems,

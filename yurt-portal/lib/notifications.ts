@@ -1,6 +1,7 @@
 "use client";
 
 import { isIosNonStandalone, requestNotificationPermissionAndGetToken } from "./firebaseClient";
+import { getTabAuthHeaders } from "./portalClient";
 import { Role } from "../types";
 
 const FCM_TOKEN_STORAGE_KEY = "yurtify_fcm_token";
@@ -78,7 +79,7 @@ export async function saveNotificationPreferences(
   try {
     const res = await fetch("/api/notifications/token", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getTabAuthHeaders() },
       credentials: "include",
       body: JSON.stringify({
         action: "save_prefs",
@@ -118,7 +119,7 @@ export async function registerDevicePushToken(input: RegisterTokenInput): Promis
       try {
         return await fetch("/api/notifications/token", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...getTabAuthHeaders() },
           credentials: "include",
           signal: controller.signal,
           body: JSON.stringify({
@@ -183,7 +184,7 @@ export async function deactivateCurrentPushToken(options?: { explicitOptOut?: bo
   try {
     await fetch("/api/notifications/token", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getTabAuthHeaders() },
       credentials: "include",
       body: JSON.stringify({
         action: "deactivate",
@@ -213,7 +214,7 @@ export async function sendPushNotification(params: {
   try {
     await fetch("/api/notifications/send", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getTabAuthHeaders() },
       credentials: "include",
       body: JSON.stringify(params),
     });

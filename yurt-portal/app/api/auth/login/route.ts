@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceSupabaseClient } from "../../../../lib/pushServer";
 import {
   AuthRole,
+  createSignedSessionToken,
   getClientIp,
   setSessionCookie,
 } from "../../../../lib/serverAuth";
@@ -160,8 +161,9 @@ export async function POST(req: NextRequest) {
         rememberMe,
       };
 
-      const res = NextResponse.json({ ok: true, user: userPayload });
-      setSessionCookie(res, userPayload);
+      const tabToken = createSignedSessionToken(userPayload);
+      const res = NextResponse.json({ ok: true, user: userPayload, tabToken });
+      setSessionCookie(res, userPayload, tabToken);
       return res;
     }
 
@@ -247,8 +249,9 @@ export async function POST(req: NextRequest) {
         rememberMe,
       };
 
-      const res = NextResponse.json({ ok: true, user: userPayload });
-      setSessionCookie(res, userPayload);
+      const tabToken = createSignedSessionToken(userPayload);
+      const res = NextResponse.json({ ok: true, user: userPayload, tabToken });
+      setSessionCookie(res, userPayload, tabToken);
       return res;
     }
 

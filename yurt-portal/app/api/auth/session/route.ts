@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "../../../../lib/serverAuth";
+import { createSignedSessionToken, getServerSession } from "../../../../lib/serverAuth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,17 +13,28 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({
-    ok: true,
-    authenticated: true,
-    user: {
-      role: session.role,
-      name: session.name,
-      details: session.details,
-      identifier: session.identifier,
-      selectedYurtId: session.selectedYurtId,
-      selectedYurtName: session.selectedYurtName,
-      rememberMe: session.rememberMe,
+  const user = {
+    role: session.role,
+    name: session.name,
+    details: session.details,
+    identifier: session.identifier,
+    selectedYurtId: session.selectedYurtId,
+    selectedYurtName: session.selectedYurtName,
+    rememberMe: session.rememberMe,
+  };
+  const tabToken = createSignedSessionToken(user);
+
+  return NextResponse.json(
+    {
+      ok: true,
+      authenticated: true,
+      tabToken,
+      user,
     },
-  });
+    {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
+    }
+  );
 }

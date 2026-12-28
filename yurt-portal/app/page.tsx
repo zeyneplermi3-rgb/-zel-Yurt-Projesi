@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { portalMutate } from "../lib/portalClient";
+import { getTabAuthHeaders, portalMutate, setTabAuthToken } from "../lib/portalClient";
+import { createClient as createSupabaseBrowserClient } from "../lib/supabaseClient";
 
 import type {
   Role,
@@ -91,6 +92,8 @@ interface DbYurtRow {
   gecici_sifre_son_kullanma?: string | null;
   camasirhane_gunluk_limit?: number | null;
   camasirhane_yurt_gunluk_limit?: number | null;
+  yemek_katilim_aktif?: boolean | null;
+  yemek_degerlendirme_aktif?: boolean | null;
 }
 
 interface DbStudentRow {
@@ -201,6 +204,19 @@ function createSessionToken(): string {
 function createEntityId(prefix: string, withRandomSuffix = false): string {
   const base = `${prefix}-${Date.now()}`;
   return withRandomSuffix ? `${base}-${Math.random().toString(36).substring(2, 7)}` : base;
+}
+
+function broadcastPortalSync(yurtId?: string) {
+  if (typeof window === "undefined") return;
+  try {
+    if (typeof BroadcastChannel !== "undefined") {
+      const ch = new BroadcastChannel("yurtify_portal_sync");
+      ch.postMessage({ yurtId: yurtId || "", ts: Date.now() });
+      ch.close();
+    }
+  } catch {
+    // Tarayıcı BroadcastChannel desteklemiyorsa sessizce geç
+  }
 }
 
 function persistSession(userObj: CurrentUser, persistToLocal?: boolean) {
@@ -629,6 +645,9 @@ export default function Home() {
     void portalMutate("yurt_update_limits", {
       yurtId: targetYurtId,
       camasirhane_gunluk_limit: newLimit,
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Limit güncellenemedi.");
     });
   };
 
@@ -668,6 +687,9 @@ export default function Home() {
     void portalMutate("yurt_update_limits", {
       yurtId: targetYurtId,
       camasirhane_yurt_gunluk_limit: newLimit,
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Yurt limiti güncellenemedi.");
     });
   };
 
@@ -696,6 +718,9 @@ export default function Home() {
         yurtId: targetYurtId,
         camasirhane_gunluk_limit: dailyLaundryLimit,
         camasirhane_yurt_gunluk_limit: dailyDormLaundryLimit,
+      }).then((res) => {
+        if (res.ok) broadcastPortalSync(targetYurtId);
+        else showToast(res.error || "Çamaşırhane limitleri kaydedilemedi.");
       });
     }
     setLaundryLimitSaved(true);
@@ -989,6 +1014,11 @@ export default function Home() {
     selectedYurtIdRef.current = currentUser?.selectedYurtId;
   }, [currentUser?.selectedYurtId]);
 
+  const currentUserRef = useRef<CurrentUser | null>(null);
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
   const yurtlarRefIdRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     yurtlarRefIdRef.current = yurtlar[0]?.id;
@@ -999,7 +1029,13 @@ export default function Home() {
     try {
       const targetParam = forcedYurtId || selectedYurtIdRef.current || "";
       const query = targetParam ? `?yurtId=${encodeURIComponent(targetParam)}` : "";
-      const res = await fetch(`/api/portal/data${query}`, { credentials: "include" });
+      const res = await fetch(`/api/portal/data${query}`, {
+        credentials: "include",
+        cache: "no-store",
+        headers: {
+          ...getTabAuthHeaders(),
+        },
+      });
       if (res.status === 401 || res.status === 403) {
         return;
       }
@@ -1069,20 +1105,37 @@ export default function Home() {
       const curYurtObj = currentYurtList.find((y) => y.id === curYurtId) || currentYurtList[0];
 
       if (curYurtObj) {
-        setYurtSettings((prev) => ({
-          ...prev,
-          ad: curYurtObj.ad || prev.ad,
-          yetkiliAd: curYurtObj.yetkiliAd || prev.yetkiliAd,
-          kapasite: curYurtObj.kapasite || prev.kapasite,
-          sehir: curYurtObj.sehir || prev.sehir,
-          ilce: curYurtObj.ilce || prev.ilce,
-          adres: curYurtObj.adres || prev.adres,
-          adminEposta: rawCurYurt.yetkili_eposta || prev.adminEposta,
-          adminKullaniciAdi: rawCurYurt.admin_kullanici_adi || rawCurYurt.yetkili_eposta || prev.adminKullaniciAdi,
-          adminSifre: rawCurYurt.admin_sifre || prev.adminSifre,
-          camasirhaneGunlukLimit: rawCurYurt.camasirhane_gunluk_limit ?? prev.camasirhaneGunlukLimit,
-          camasirhaneYurtGunlukLimit: rawCurYurt.camasirhane_yurt_gunluk_limit ?? prev.camasirhaneYurtGunlukLimit,
-        }));
+        setYurtSettings((prev) => {
+          const syncedSettings = {
+            ...prev,
+            ad: curYurtObj.ad || prev.ad,
+            yetkiliAd: curYurtObj.yetkiliAd || prev.yetkiliAd,
+            kapasite: curYurtObj.kapasite || prev.kapasite,
+            sehir: curYurtObj.sehir || prev.sehir,
+            ilce: curYurtObj.ilce || prev.ilce,
+            adres: curYurtObj.adres || prev.adres,
+            adminEposta: rawCurYurt.yetkili_eposta || prev.adminEposta,
+            adminKullaniciAdi: rawCurYurt.admin_kullanici_adi || rawCurYurt.yetkili_eposta || prev.adminKullaniciAdi,
+            adminSifre: rawCurYurt.admin_sifre || prev.adminSifre,
+            camasirhaneGunlukLimit: rawCurYurt.camasirhane_gunluk_limit ?? prev.camasirhaneGunlukLimit,
+            camasirhaneYurtGunlukLimit: rawCurYurt.camasirhane_yurt_gunluk_limit ?? prev.camasirhaneYurtGunlukLimit,
+            yemekKatilimAktif:
+              rawCurYurt.yemek_katilim_aktif !== undefined && rawCurYurt.yemek_katilim_aktif !== null
+                ? rawCurYurt.yemek_katilim_aktif
+                : prev.yemekKatilimAktif,
+            yemekDegerlendirmeAktif:
+              rawCurYurt.yemek_degerlendirme_aktif !== undefined && rawCurYurt.yemek_degerlendirme_aktif !== null
+                ? rawCurYurt.yemek_degerlendirme_aktif
+                : prev.yemekDegerlendirmeAktif,
+          };
+          if (typeof window !== "undefined") {
+            try {
+              localStorage.setItem(`yurtify_${curYurtId}_settings`, JSON.stringify(syncedSettings));
+              localStorage.setItem("yurtify_settings", JSON.stringify(syncedSettings));
+            } catch { }
+          }
+          return syncedSettings;
+        });
         if (rawCurYurt.camasirhane_gunluk_limit !== undefined && rawCurYurt.camasirhane_gunluk_limit !== null) {
           setDailyLaundryLimit(Number(rawCurYurt.camasirhane_gunluk_limit));
         }
@@ -1729,11 +1782,18 @@ export default function Home() {
               setCurrentUser(refreshedUser);
               persistSession(refreshedUser);
               document.documentElement.classList.add("has-session");
-              // Sunucu taraflı imzalı httpOnly oturum çerezini doğrula (istemci manipülasyonunu engelle)
-              void fetch("/api/auth/session", { credentials: "include" })
+              // Sunucu taraflı imzalı oturum belirtecini doğrula (istemci manipülasyonunu engelle)
+              void fetch("/api/auth/session", {
+                credentials: "include",
+                cache: "no-store",
+                headers: {
+                  ...getTabAuthHeaders(),
+                },
+              })
                 .then(async (res) => {
                   if (cancelled) return;
                   if (res.status === 401) {
+                    setTabAuthToken(null);
                     sessionStorage.removeItem("yurtify_session");
                     localStorage.removeItem("yurtify_session");
                     document.documentElement.classList.remove("has-session");
@@ -1743,6 +1803,7 @@ export default function Home() {
                   if (res.ok) {
                     const data = (await res.json()) as {
                       authenticated?: boolean;
+                      tabToken?: string;
                       user?: {
                         role?: Role;
                         name?: string;
@@ -1752,9 +1813,16 @@ export default function Home() {
                       };
                     };
                     if (data?.authenticated && data.user?.role) {
+                      if (data.tabToken && !getTabAuthHeaders()["x-yurtify-tab-token"]) {
+                        setTabAuthToken(data.tabToken);
+                      }
                       setCurrentUser((prev) => {
                         if (!prev) return prev;
                         const serverRole = data.user!.role!;
+                        // Süper Admin sekme içi panel geçişi yaptıysa rolünü koru
+                        if (prev.role === "yonetici" && serverRole === "superadmin") {
+                          return prev;
+                        }
                         const verifiedYurtId =
                           serverRole === "superadmin"
                             ? prev.selectedYurtId || data.user!.selectedYurtId
@@ -1785,6 +1853,7 @@ export default function Home() {
                 })
                 .catch(() => {});
             } else {
+              setTabAuthToken(null);
               sessionStorage.removeItem("yurtify_session");
               localStorage.removeItem("yurtify_session");
               document.documentElement.classList.remove("has-session");
@@ -1794,11 +1863,15 @@ export default function Home() {
             document.documentElement.classList.remove("has-session");
             setCurrentUser(null);
             // Yerel önbellekte oturum yoksa bile 30 günlük Beni Hatırla httpOnly çerezinden oturumu kurtar
-            void fetch("/api/auth/session", { credentials: "include" })
+            void fetch("/api/auth/session", {
+              credentials: "include",
+              cache: "no-store",
+            })
               .then(async (res) => {
                 if (cancelled || !res.ok) return;
                 const data = (await res.json()) as {
                   authenticated?: boolean;
+                  tabToken?: string;
                   user?: {
                     role?: Role;
                     name?: string;
@@ -1809,6 +1882,9 @@ export default function Home() {
                   };
                 };
                 if (data?.authenticated && data.user?.role && data.user.rememberMe) {
+                  if (data.tabToken) {
+                    setTabAuthToken(data.tabToken);
+                  }
                   const restoredUser: CurrentUser = {
                     role: data.user.role,
                     name: data.user.name || "Kullanıcı",
@@ -2014,19 +2090,99 @@ export default function Home() {
         setIsAuthChecking(false);
       }
 
-      // B. Oturum varsa veritabanından en güncel verileri çek ve periyodik senkronizasyonu başlat
+      // B. Oturum varsa veritabanından en güncel verileri çek ve anlık senkronizasyonu başlat
       void fetchDbData();
       setRealtimeActive(true);
-      pollTimer = setInterval(() => {
-        if (!cancelled && selectedYurtIdRef.current) {
-          void fetchDbData(selectedYurtIdRef.current);
+
+      let syncDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+      const triggerSyncedFetch = () => {
+        if (cancelled || !currentUserRef.current) return;
+        const activeId = selectedYurtIdRef.current || yurtlarRefIdRef.current;
+        if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+        syncDebounceTimer = setTimeout(() => {
+          if (!cancelled && currentUserRef.current) {
+            void fetchDbData(activeId);
+          }
+        }, 250);
+      };
+
+      // Supabase Realtime: duyurular, yurtlar, menü, arızalar, çamaşırhane, odalar, öğrenciler vb. değiştiğinde anında güncelle
+      const supabaseRealtime = createSupabaseBrowserClient();
+      const realtimeTables = [
+        "duyurular",
+        "yurtlar",
+        "yemekhane_menu",
+        "arizalar",
+        "camasirhane_randevular",
+        "camasirhane_makineler",
+        "odalar",
+        "ogrenciler",
+        "yemek_katilim",
+        "mutfak_stok",
+      ];
+      let realtimeChannel = supabaseRealtime.channel("yurtify-portal-realtime");
+      for (const tableName of realtimeTables) {
+        realtimeChannel = realtimeChannel.on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: tableName },
+          () => {
+            triggerSyncedFetch();
+          }
+        );
+      }
+      realtimeChannel.subscribe();
+
+      // Aynı tarayıcıdaki farklı sekmeler arasında anlık senkronizasyon
+      let syncChannel: BroadcastChannel | null = null;
+      try {
+        if (typeof BroadcastChannel !== "undefined") {
+          syncChannel = new BroadcastChannel("yurtify_portal_sync");
+          syncChannel.onmessage = () => {
+            triggerSyncedFetch();
+          };
         }
-      }, 30000);
+      } catch {
+        // Yoksay
+      }
+
+      const handleFocusOrVisible = () => {
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+        triggerSyncedFetch();
+      };
+      if (typeof window !== "undefined") {
+        window.addEventListener("focus", handleFocusOrVisible);
+        window.addEventListener("online", handleFocusOrVisible);
+        document.addEventListener("visibilitychange", handleFocusOrVisible);
+      }
+
+      pollTimer = setInterval(() => {
+        if (!cancelled && currentUserRef.current) {
+          const activeId = selectedYurtIdRef.current || yurtlarRefIdRef.current;
+          void fetchDbData(activeId);
+        }
+      }, 10000);
+
+      cleanupSync = () => {
+        if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+        if (syncChannel) {
+          try {
+            syncChannel.close();
+          } catch { }
+        }
+        if (typeof window !== "undefined") {
+          window.removeEventListener("focus", handleFocusOrVisible);
+          window.removeEventListener("online", handleFocusOrVisible);
+          document.removeEventListener("visibilitychange", handleFocusOrVisible);
+        }
+        void supabaseRealtime.removeChannel(realtimeChannel);
+      };
     });
 
+    let cleanupSync: (() => void) | null = null;
     return () => {
       cancelled = true;
       if (pollTimer) clearInterval(pollTimer);
+      if (cleanupSync) cleanupSync();
     };
   }, [fetchDbData]);
 
@@ -2466,6 +2622,7 @@ export default function Home() {
       const loginData = (await loginRes.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
+        tabToken?: string;
         user?: {
           role: Role;
           name: string;
@@ -2479,6 +2636,10 @@ export default function Home() {
         recordFailedAttempt(loginData?.error || "Hatalı kullanıcı adı veya şifre.");
         setIsLoading(false);
         return;
+      }
+
+      if (loginData.tabToken) {
+        setTabAuthToken(loginData.tabToken);
       }
 
       setFailedLoginAttempts(0);
@@ -2626,6 +2787,7 @@ export default function Home() {
     setPassword("");
     setErrorMessage("");
     if (typeof window !== "undefined") {
+      setTabAuthToken(null);
       sessionStorage.removeItem("yurtify_session");
       localStorage.removeItem("yurtify_session");
       document.documentElement.classList.remove("has-session");
@@ -2849,8 +3011,10 @@ export default function Home() {
       });
       if (!res.ok) {
         console.error("Yurt güncelleme hatası:", res.error);
+        showToast(`Yurt bilgileri kaydedilemedi: ${res.error || "Sunucu hatası"}`);
       } else {
-        await fetchDbData();
+        broadcastPortalSync(updatedData.id);
+        await fetchDbData(updatedData.id);
       }
     } catch (err: unknown) {
       console.error("Yurt güncelleme işleminde hata:", err);
@@ -2952,6 +3116,9 @@ export default function Home() {
         durum: createdSlot.durum,
         not_bilgisi: createdSlot.not || null,
       },
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Randevu kaydedilemedi.");
     });
 
     setIsAddLaundryModalOpen(false);
@@ -3010,6 +3177,9 @@ export default function Home() {
       yurtId: resolvedYurtId,
       id,
       durum: newStatus,
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(resolvedYurtId);
+      else showToast(res.error || "Randevu durumu güncellenemedi.");
     });
 
     if (targetSlot?.ogrenciAd && !targetSlot.not?.includes("Yedek")) {
@@ -3327,6 +3497,9 @@ export default function Home() {
         kapasite_kg: createdMachine.kapasiteKg,
         blok: cleanBlok || null,
       },
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Makine veritabanına eklenemedi.");
     });
 
     setNewCustomMachine({ name: "", tur: "yikama", kapasiteKg: "", blok: "" });
@@ -3344,7 +3517,10 @@ export default function Home() {
       localStorage.setItem("yurtify_laundry_machines", JSON.stringify(updated));
     }
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-    void portalMutate("machine_delete", { yurtId: targetYurtId, id });
+    void portalMutate("machine_delete", { yurtId: targetYurtId, id }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Makine silinemedi.");
+    });
     showToast("Makine sistemden kaldırıldı.");
   };
 
@@ -3457,6 +3633,9 @@ export default function Home() {
         yatak_no: createdStudent.yatakNo,
         kayit_tarihi: new Date().toISOString().split("T")[0],
       },
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Öğrenci veritabanına kaydedilemedi.");
     });
 
     // Oda doluluğunu 1 artır
@@ -3536,6 +3715,9 @@ export default function Home() {
         veli_ad: sanitizedStudent.veliAd || null,
         veli_tel: sanitizedStudent.veliTel || null,
       },
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Öğrenci güncellenemedi.");
     });
 
     // Eğer oda değiştiyse odaların doluluklarını senkronize et
@@ -3569,6 +3751,9 @@ export default function Home() {
       yurtId: targetYurtId,
       id,
       mevcut_ogrenci: Math.max(0, updated.length),
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Öğrenci silinemedi.");
     });
 
     // Odanın doluluk sayısını 1 düşür
@@ -3609,6 +3794,9 @@ export default function Home() {
       void portalMutate("yurt_update_capacity", {
         yurtId: targetYurtId,
         kapasite: finalCap,
+      }).then((res) => {
+        if (res.ok) broadcastPortalSync(targetYurtId);
+        else showToast(res.error || "Kapasite güncellenemedi.");
       });
     }
 
@@ -3664,6 +3852,9 @@ export default function Home() {
         oda_tipi: createdRoom.odaTipi,
         durum: createdRoom.durum,
       },
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Oda veritabanına kaydedilemedi.");
     });
 
     setIsAddRoomModalOpen(false);
@@ -3694,6 +3885,9 @@ export default function Home() {
         oda_tipi: editingRoom.odaTipi,
         durum: editingRoom.durum,
       },
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Oda güncellenemedi.");
     });
 
     setEditingRoom(null);
@@ -3716,7 +3910,10 @@ export default function Home() {
     }
 
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-    void portalMutate("room_delete", { yurtId: targetYurtId, id });
+    void portalMutate("room_delete", { yurtId: targetYurtId, id }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Oda silinemedi.");
+    });
     showToast(`Oda ${odaNo} silindi.`);
   };
 
@@ -3726,7 +3923,7 @@ export default function Home() {
   const syncMenuToDb = async (menuToSync: DailyMenuType) => {
     const todayKey = getTodayDateKey();
     const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-    await portalMutate("menu_upsert", {
+    const res = await portalMutate("menu_upsert", {
       yurtId: targetYurtId,
       row: {
         id: `menu_${targetYurtId}_${todayKey}`,
@@ -3745,6 +3942,12 @@ export default function Home() {
         saatler: menuToSync.saatler,
       },
     });
+    if (!res.ok) {
+      showToast(res.error || "Yemek menüsü veritabanına kaydedilemedi.");
+      return false;
+    }
+    broadcastPortalSync(targetYurtId);
+    return true;
   };
 
   const requestMenuCalories = async (
@@ -4398,20 +4601,39 @@ export default function Home() {
     showToast(`Yemek saati tarifesi seçildi: ${tipLabels[tip]}`);
   };
 
-  const handleToggleYemekSetting = (key: "yemekKatilimAktif" | "yemekDegerlendirmeAktif") => {
-    const nextVal = yurtSettings[key] === false ? true : false;
+  const handleToggleYemekSetting = async (key: "yemekKatilimAktif" | "yemekDegerlendirmeAktif") => {
+    const prevVal = yurtSettings[key] !== false;
+    const nextVal = !prevVal;
     const updated = {
       ...yurtSettings,
       [key]: nextVal,
     };
     setYurtSettings(updated);
+    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     if (typeof window !== "undefined") {
       localStorage.setItem("yurtify_settings", JSON.stringify(updated));
-      const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id;
-      if (targetYurtId) {
-        localStorage.setItem(`yurtify_${targetYurtId}_settings`, JSON.stringify(updated));
-      }
+      localStorage.setItem(`yurtify_${targetYurtId}_settings`, JSON.stringify(updated));
     }
+
+    const dbField = key === "yemekKatilimAktif" ? "yemek_katilim_aktif" : "yemek_degerlendirme_aktif";
+    const res = await portalMutate("yurt_update", {
+      id: targetYurtId,
+      yurtId: targetYurtId,
+      fields: { [dbField]: nextVal },
+    });
+
+    if (!res.ok) {
+      const reverted = { ...updated, [key]: prevVal };
+      setYurtSettings(reverted);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("yurtify_settings", JSON.stringify(reverted));
+        localStorage.setItem(`yurtify_${targetYurtId}_settings`, JSON.stringify(reverted));
+      }
+      showToast(res.error || "Ayar sunucuya kaydedilemedi.");
+      return;
+    }
+
+    broadcastPortalSync(targetYurtId);
     const label = key === "yemekKatilimAktif" ? "Katılım bildirimi" : "Yemek değerlendirme sistemi";
     const statusLabel = nextVal ? "açıldı" : "kapatıldı";
     showToast(`${label} ${statusLabel}.`);
@@ -4646,6 +4868,9 @@ export default function Home() {
       yurtId: targetYurtId,
       id,
       durum: targetedNextDurum,
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Arıza durumu güncellenemedi.");
     });
 
     if (targetTicket?.bildiren && (targetedNextDurum === "İnceleniyor" || targetedNextDurum === "Çözüldü")) {
@@ -4672,7 +4897,10 @@ export default function Home() {
       localStorage.setItem(`yurtify_${targetYurtId}_maintenance`, JSON.stringify(updated));
     }
 
-    void portalMutate("maintenance_delete", { yurtId: targetYurtId, id });
+    void portalMutate("maintenance_delete", { yurtId: targetYurtId, id }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Arıza kaydı silinemedi.");
+    });
   };
 
 // 6.c. Arıza Hizmet Memnuniyeti Belirtme (Öğrenci)
@@ -4709,6 +4937,9 @@ export default function Home() {
       yurtId: targetYurtId,
       id,
       durum: statusWithFeedback,
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Memnuniyet değerlendirmesi kaydedilemedi.");
     });
   };
   // 7. Yeni Arıza Talebi Ekle
@@ -4771,6 +5002,9 @@ export default function Home() {
         bildiren: created.bildiren,
         tarih: created.tarih,
       },
+    }).then((res) => {
+      if (res.ok) broadcastPortalSync(targetYurtId);
+      else showToast(res.error || "Arıza kaydı veritabanına kaydedilemedi.");
     });
 
     setIsAddMaintenanceModalOpen(false);
@@ -4836,9 +5070,12 @@ export default function Home() {
 
       if (!res.ok) {
         showToast(`Duyuru güncellenemedi: ${res.error || "Sunucu hatası"}`);
+        void fetchDbData(targetYurtId);
         return;
       }
 
+      broadcastPortalSync(targetYurtId);
+      void fetchDbData(targetYurtId);
       showToast("Duyuru güncellendi.");
       return;
     }
@@ -4848,17 +5085,18 @@ export default function Home() {
       baslik: trimmedTitle,
       icerik: trimmedBody,
       tarih: new Date().toLocaleDateString("tr-TR"),
+      yurtId: targetYurtId,
     };
 
-    created.yurtId = targetYurtId;
-
+    const prevAnnouncements = announcements;
     const updated = [created, ...announcements];
     setAnnouncements(updated);
     if (typeof window !== "undefined") {
       localStorage.setItem(`yurtify_${targetYurtId}_announcements`, JSON.stringify(updated));
+      localStorage.setItem("yurtify_announcements", JSON.stringify(updated));
     }
 
-    void portalMutate("announcement_add", {
+    const res = await portalMutate("announcement_add", {
       yurtId: targetYurtId,
       row: {
         id: created.id,
@@ -4869,8 +5107,20 @@ export default function Home() {
       },
     });
 
+    if (!res.ok) {
+      setAnnouncements(prevAnnouncements);
+      if (typeof window !== "undefined") {
+        localStorage.setItem(`yurtify_${targetYurtId}_announcements`, JSON.stringify(prevAnnouncements));
+        localStorage.setItem("yurtify_announcements", JSON.stringify(prevAnnouncements));
+      }
+      showToast(`Duyuru yayınlanamadı: ${res.error || "Sunucu hatası"}`);
+      return;
+    }
+
     setIsAddAnnouncementModalOpen(false);
     setNewAnnouncement({ baslik: "", icerik: "" });
+    broadcastPortalSync(targetYurtId);
+    void fetchDbData(targetYurtId);
     showToast("Yeni duyuru panoya asıldı!");
     sendPushNotification({
       yurtId: targetYurtId,
@@ -4883,14 +5133,27 @@ export default function Home() {
   };
 
   // 9. Duyuru Sil
-  const handleDeleteAnnouncement = (id: string) => {
+  const handleDeleteAnnouncement = async (id: string) => {
+    const prevAnnouncements = announcements;
     const updated = announcements.filter((a) => a.id !== id);
+    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
     setAnnouncements(updated);
     if (typeof window !== "undefined") {
+      localStorage.setItem(`yurtify_${targetYurtId}_announcements`, JSON.stringify(updated));
       localStorage.setItem("yurtify_announcements", JSON.stringify(updated));
     }
-    const targetYurtId = currentUser?.selectedYurtId || yurtlar[0]?.id || "af81f031-1988-401e-84af-42ac75b4d409";
-    void portalMutate("announcement_delete", { yurtId: targetYurtId, id });
+    const res = await portalMutate("announcement_delete", { yurtId: targetYurtId, id });
+    if (!res.ok) {
+      setAnnouncements(prevAnnouncements);
+      if (typeof window !== "undefined") {
+        localStorage.setItem(`yurtify_${targetYurtId}_announcements`, JSON.stringify(prevAnnouncements));
+        localStorage.setItem("yurtify_announcements", JSON.stringify(prevAnnouncements));
+      }
+      showToast(`Duyuru silinemedi: ${res.error || "Sunucu hatası"}`);
+      return;
+    }
+    broadcastPortalSync(targetYurtId);
+    void fetchDbData(targetYurtId);
     showToast("Duyuru kaldırıldı.");
   };
 

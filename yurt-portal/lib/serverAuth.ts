@@ -17,6 +17,7 @@ export interface ServerSessionPayload {
 }
 
 export const AUTH_COOKIE_NAME = "yurtify_auth_token";
+export const TAB_AUTH_HEADER = "x-yurtify-tab-token";
 
 const SHORT_SESSION_SECONDS = 8 * 60 * 60; // 8 saat
 const REMEMBER_SESSION_SECONDS = 30 * 24 * 60 * 60; // 30 gun
@@ -142,9 +143,10 @@ export function verifySignedSessionToken(
 
 export function setSessionCookie(
   res: NextResponse,
-  payload: Omit<ServerSessionPayload, "iat" | "exp">
-): void {
-  const token = createSignedSessionToken(payload);
+  payload: Omit<ServerSessionPayload, "iat" | "exp">,
+  existingToken?: string
+): string {
+  const token = existingToken || createSignedSessionToken(payload);
 
   res.cookies.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
@@ -153,6 +155,8 @@ export function setSessionCookie(
     path: "/",
     ...(payload.rememberMe ? { maxAge: REMEMBER_SESSION_SECONDS } : {}),
   });
+
+  return token;
 }
 
 export function clearSessionCookie(res: NextResponse): void {
@@ -169,6 +173,11 @@ export async function getServerSession(
   req?: NextRequest
 ): Promise<ServerSessionPayload | null> {
   if (req) {
+    const tabToken = req.headers.get(TAB_AUTH_HEADER)?.trim();
+    if (tabToken) {
+      const tabSession = verifySignedSessionToken(tabToken);
+      if (tabSession) return tabSession;
+    }
     const token = req.cookies.get(AUTH_COOKIE_NAME)?.value;
     return verifySignedSessionToken(token);
   }
