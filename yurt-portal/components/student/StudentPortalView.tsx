@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getTodayDateKey } from "../../lib/menuUtils";
 import { cleanMachineName, getDynamicSlotStatus, parseSlotMinutes, normalizeDateStr, resolveMachineName } from "../../lib/laundryUtils";
 import NotificationPermissionCard from "../NotificationPermissionCard";
@@ -176,13 +176,17 @@ export default function StudentPortalView({
   const ratingComment = draftComment ?? todayUserRating?.comment ?? "";
   const setRatingComment = setDraftComment;
 
-  // Seçili makine dolu ise otomatik olarak ilk boş makineye geçiş yap
+  // Sayfa ilk yüklendiğinde varsayılan makine doluysa yalnızca bir kez ilk boş makineyi seç; öğrencinin manuel seçimini asla ezme
+  const hasPickedInitialMachineRef = useRef(false);
   useEffect(() => {
+    if (hasPickedInitialMachineRef.current) return;
+    if (laundryMachines.length === 0 || laundrySlots.length === 0) return;
+
+    hasPickedInitialMachineRef.current = true;
+
     const todayDate = getTodayDateKey();
     const isToday = normalizeDateStr(selectedLaundryDate) === todayDate;
     if (!isToday) return;
-
-    const list = laundryMachines;
 
     const isCurrentBusy = laundrySlots.some((slot) => {
       const slotClean = cleanMachineName(slot.makineNo);
@@ -195,7 +199,7 @@ export default function StudentPortalView({
     });
 
     if (isCurrentBusy) {
-      const firstFree = list.find((m) => {
+      const firstFree = laundryMachines.find((m) => {
         const cleanName = cleanMachineName(m.name || m.id);
         return !laundrySlots.some((slot) => {
           const slotClean = cleanMachineName(slot.makineNo);
@@ -1240,7 +1244,10 @@ export default function StudentPortalView({
                         <label className="text-stone-600 dark:text-[#94A3B8] block mb-1 font-semibold">Makine Seçimi</label>
                         <select
                           value={selectedMachine}
-                          onChange={(e) => setSelectedMachine(e.target.value)}
+                          onChange={(e) => {
+                            hasPickedInitialMachineRef.current = true;
+                            setSelectedMachine(e.target.value);
+                          }}
                           className={`w-full bg-[#F8FAFC] dark:bg-[#0F172A] border rounded-xl p-2.5 text-stone-900 dark:text-[#F1F5F9] font-medium focus:outline-none transition-colors ${isSelectedMachineBusy
                               ? "border-amber-400 dark:border-amber-600"
                               : "border-[#E2E8F0] dark:border-[#334155] focus:border-[#0284C7]"
