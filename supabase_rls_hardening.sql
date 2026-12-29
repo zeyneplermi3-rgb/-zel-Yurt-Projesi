@@ -26,6 +26,14 @@ DROP POLICY IF EXISTS "camasirhane_randevular_tum" ON public.camasirhane_randevu
 DROP POLICY IF EXISTS "camasirhane_makineler_tum" ON public.camasirhane_makineler;
 DROP POLICY IF EXISTS "yemekhane_menu_tum" ON public.yemekhane_menu;
 DROP POLICY IF EXISTS "yemek_katilim_tum" ON public.yemek_katilim;
+DROP POLICY IF EXISTS "arizalar_all" ON public.arizalar;
+DROP POLICY IF EXISTS "camasirhane_makineler_all" ON public.camasirhane_makineler;
+DROP POLICY IF EXISTS "camasirhane_randevular_all" ON public.camasirhane_randevular;
+DROP POLICY IF EXISTS "duyurular_all" ON public.duyurular;
+DROP POLICY IF EXISTS "odalar_all" ON public.odalar;
+DROP POLICY IF EXISTS "ogrenciler_all" ON public.ogrenciler;
+DROP POLICY IF EXISTS "yemek_katilim_all" ON public.yemek_katilim;
+DROP POLICY IF EXISTS "yemekhane_menu_all" ON public.yemekhane_menu;
 
 -- 2. Tum tablolarda RLS aktif oldugunu garanti et
 ALTER TABLE public.yurtlar ENABLE ROW LEVEL SECURITY;
@@ -38,20 +46,20 @@ ALTER TABLE public.mutfak_stok ENABLE ROW LEVEL SECURITY;
 
 -- 3. Varsayilan olarak `anon` ve `authenticated` istemci rollerini engelle
 -- (Tum veri erisimi Next.js sunucu API rotalari uzerinden service_role ile yapilir)
-REVOKE ALL ON TABLE public.yurtlar FROM anon;
-REVOKE ALL ON TABLE public.ogrenciler FROM anon;
-REVOKE ALL ON TABLE public.odalar FROM anon;
-REVOKE ALL ON TABLE public.arizalar FROM anon;
-REVOKE ALL ON TABLE public.duyurular FROM anon;
-REVOKE ALL ON TABLE public.push_tokens FROM anon;
-REVOKE ALL ON TABLE public.mutfak_stok FROM anon;
+REVOKE ALL ON TABLE public.yurtlar FROM anon, authenticated;
+REVOKE ALL ON TABLE public.ogrenciler FROM anon, authenticated;
+REVOKE ALL ON TABLE public.odalar FROM anon, authenticated;
+REVOKE ALL ON TABLE public.arizalar FROM anon, authenticated;
+REVOKE ALL ON TABLE public.duyurular FROM anon, authenticated;
+REVOKE ALL ON TABLE public.push_tokens FROM anon, authenticated;
+REVOKE ALL ON TABLE public.mutfak_stok FROM anon, authenticated;
 
 DO $$
 BEGIN
-  EXECUTE 'REVOKE ALL ON TABLE public.camasirhane_randevular FROM anon';
-  EXECUTE 'REVOKE ALL ON TABLE public.camasirhane_makineler FROM anon';
-  EXECUTE 'REVOKE ALL ON TABLE public.yemekhane_menu FROM anon';
-  EXECUTE 'REVOKE ALL ON TABLE public.yemek_katilim FROM anon';
+  EXECUTE 'REVOKE ALL ON TABLE public.camasirhane_randevular FROM anon, authenticated';
+  EXECUTE 'REVOKE ALL ON TABLE public.camasirhane_makineler FROM anon, authenticated';
+  EXECUTE 'REVOKE ALL ON TABLE public.yemekhane_menu FROM anon, authenticated';
+  EXECUTE 'REVOKE ALL ON TABLE public.yemek_katilim FROM anon, authenticated';
 EXCEPTION WHEN undefined_table THEN
   NULL;
 END $$;

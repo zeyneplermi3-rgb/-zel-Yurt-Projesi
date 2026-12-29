@@ -10,9 +10,6 @@ export interface NewStudentData {
   sifre?: string;
   odaNo: string;
   yatakNo: string;
-  telefon?: string;
-  veliAd?: string;
-  veliTel?: string;
 }
 
 interface AddStudentModalProps {

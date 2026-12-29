@@ -20,7 +20,6 @@ export interface Yurt {
   kapasite: number;
   mevcutOgrenci: number;
   yetkiliAd: string;
-  yetkiliTel: string;
   yetkiliEposta: string;
   durum: "aktif" | "askida" | "deneme";
   yurtTuru: string;
@@ -35,15 +34,12 @@ export interface Student {
   id: string;
   adSoyad: string;
   kullaniciAdi?: string;
-  telefon?: string;
   eposta?: string;
   sifre?: string;
   geciciSifreMi?: boolean;
   geciciSifreSonKullanma?: string | null;
   odaNo: string;
   yatakNo: string;
-  veliAd?: string;
-  veliTel?: string;
   kayitTarihi?: string;
   yurtId?: string;
 }

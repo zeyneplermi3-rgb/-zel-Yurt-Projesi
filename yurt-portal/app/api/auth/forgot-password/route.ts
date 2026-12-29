@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isMailerConfigured, sendEmail } from "../../../../lib/mailer";
+import { getClientIp, hashPassword } from "../../../../lib/serverAuth";
 
 export const runtime = "nodejs";
 
@@ -76,14 +77,6 @@ function generateTemporaryPassword(length = 8): string {
   }
 
   return chars.join("");
-}
-
-function getClientIp(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0].trim();
-  }
-  return req.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 function buildResetEmail(params: {
@@ -233,6 +226,7 @@ export async function POST(req: NextRequest) {
 
     const supabase = createClient(supabaseUrl, serviceRoleKey);
     const tempPassword = generateTemporaryPassword(8);
+    const hashedTempPassword = hashPassword(tempPassword);
     const expiresAt = new Date(
       now + TEMP_PASSWORD_TTL_MINUTES * 60 * 1000
     ).toISOString();
@@ -244,8 +238,9 @@ export async function POST(req: NextRequest) {
         .ilike("eposta", escapeLike(cleanEmail));
 
       if (queryError) {
+        console.error("forgot-password student query error:", queryError);
         return NextResponse.json(
-          { ok: false, error: `Hesap sorgulama hatası: ${queryError.message}` },
+          { ok: false, error: "Hesap sorgulama sırasında bir hata oluştu." },
           { status: 500 }
         );
       }
@@ -267,15 +262,16 @@ export async function POST(req: NextRequest) {
       const { error: updateError } = await supabase
         .from("ogrenciler")
         .update({
-          sifre: tempPassword,
+          sifre: hashedTempPassword,
           gecici_sifre_mi: true,
           gecici_sifre_son_kullanma: expiresAt,
         })
         .in("id", targetIds);
 
       if (updateError) {
+        console.error("forgot-password student update error:", updateError);
         return NextResponse.json(
-          { ok: false, error: `Şifre güncellenemedi: ${updateError.message}` },
+          { ok: false, error: "Şifre güncellenemedi. Lütfen tekrar deneyiniz." },
           { status: 500 }
         );
       }
@@ -334,8 +330,9 @@ export async function POST(req: NextRequest) {
       .ilike("yetkili_eposta", escapeLike(cleanEmail));
 
     if (yurtQueryErr) {
+      console.error("forgot-password yurt query error:", yurtQueryErr);
       return NextResponse.json(
-        { ok: false, error: `Hesap sorgulama hatası: ${yurtQueryErr.message}` },
+        { ok: false, error: "Hesap sorgulama sırasında bir hata oluştu." },
         { status: 500 }
       );
     }
@@ -357,15 +354,16 @@ export async function POST(req: NextRequest) {
     const { error: yurtUpdateErr } = await supabase
       .from("yurtlar")
       .update({
-        admin_sifre: tempPassword,
+        admin_sifre: hashedTempPassword,
         gecici_sifre_mi: true,
         gecici_sifre_son_kullanma: expiresAt,
       })
       .in("id", yurtIds);
 
     if (yurtUpdateErr) {
+      console.error("forgot-password yurt update error:", yurtUpdateErr);
       return NextResponse.json(
-        { ok: false, error: `Şifre güncellenemedi: ${yurtUpdateErr.message}` },
+        { ok: false, error: "Şifre güncellenemedi. Lütfen tekrar deneyiniz." },
         { status: 500 }
       );
     }

@@ -4,7 +4,9 @@ import {
   AuthRole,
   createSignedSessionToken,
   getClientIp,
+  hashPassword,
   setSessionCookie,
+  verifyPassword,
 } from "../../../../lib/serverAuth";
 
 export const runtime = "nodejs";
@@ -44,17 +46,19 @@ const LOGIN_WINDOW_MS = 5 * 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 25;
 const loginAttemptsByIp = new Map<string, { count: number; resetAt: number }>();
 
-function normalizeIdentifier(str: string): string {
+function normalizeUsername(str: string): string {
   return str
-    .toLowerCase()
     .trim()
+    .toLocaleLowerCase("tr-TR")
+    .normalize("NFKD")
+    .replace(/\u0307/g, "")
     .replace(/ğ/g, "g")
     .replace(/ü/g, "u")
     .replace(/ş/g, "s")
     .replace(/ı/g, "i")
     .replace(/ö/g, "o")
     .replace(/ç/g, "c")
-    .replace(/[^a-z0-9]/g, "");
+    .replace(/[\u0300-\u036f]/g, "");
 }
 
 export async function POST(req: NextRequest) {
@@ -205,22 +209,22 @@ export async function POST(req: NextRequest) {
         );
       });
 
-      if (!matchedYurt) {
+      const managerPassCheck = matchedYurt
+        ? verifyPassword(enteredPassword, matchedYurt.admin_sifre)
+        : { valid: false, needsRehash: false };
+
+      if (!matchedYurt || !managerPassCheck.valid) {
         return NextResponse.json(
-          {
-            ok: false,
-            error:
-              "Bu kullanıcı adı veya e-posta ile kayıtlı yurt yöneticisi bulunamadı.",
-          },
+          { ok: false, error: "Hatalı yönetici kullanıcı adı veya şifresi." },
           { status: 401 }
         );
       }
 
-      if (!matchedYurt.admin_sifre || enteredPassword !== matchedYurt.admin_sifre) {
-        return NextResponse.json(
-          { ok: false, error: "Hatalı yönetici şifresi." },
-          { status: 401 }
-        );
+      if (managerPassCheck.needsRehash) {
+        void supabase
+          .from("yurtlar")
+          .update({ admin_sifre: hashPassword(enteredPassword) })
+          .eq("id", matchedYurt.id);
       }
 
       if (
@@ -239,6 +243,7 @@ export async function POST(req: NextRequest) {
       }
 
       const userPayload = {
+        userId: matchedYurt.id,
         role: "yonetici" as const,
         name: matchedYurt.yetkili_ad || "Yurt Müdürü",
         details: matchedYurt.yetkili_eposta || "mudur@yurt.com",
@@ -255,7 +260,19 @@ export async function POST(req: NextRequest) {
       return res;
     }
 
-    // C. OGRENCI GIRISI
+    // C. OGRENCI GIRISI (Kullanici adi veya e-posta ile giris yapilabilir; ad soyad kabul edilmez)
+    const rawStudentIdentifier = (body?.identifier || "").trim();
+    if (/\s/.test(rawStudentIdentifier)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Giriş için ad soyad kullanılamaz. Lütfen öğrenci e-posta adresinizi veya kullanıcı adınızı giriniz.",
+        },
+        { status: 401 }
+      );
+    }
+
     const { data: studentRows, error: stdErr } = await supabase
       .from("ogrenciler")
       .select(
@@ -269,79 +286,49 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const identifierPrefix = enteredIdentifier.includes("@")
-      ? enteredIdentifier.split("@")[0].trim()
-      : enteredIdentifier;
-    const normalizedIdentifier = normalizeIdentifier(enteredIdentifier);
-    const normalizedPrefix = normalizeIdentifier(identifierPrefix);
+    const isEmailInput = rawStudentIdentifier.includes("@");
+    const enteredEmailLower = rawStudentIdentifier.toLowerCase();
+    const enteredTrLower = rawStudentIdentifier.toLocaleLowerCase("tr-TR");
+    const enteredNormalizedUsername = normalizeUsername(rawStudentIdentifier);
 
     const matchedStudent = ((studentRows || []) as StudentLoginRow[]).find(
       (s) => {
-        const sEmail = (s.eposta || "").trim().toLowerCase();
-        const sUsername = (
-          s.kullanici_adi || (sEmail ? sEmail.split("@")[0] : "")
-        )
-          .trim()
-          .toLowerCase();
-        const sFullName = (s.ad_soyad || "").trim().toLowerCase();
-        const sEmailPrefix = sEmail.includes("@")
-          ? sEmail.split("@")[0].trim()
-          : sEmail;
+        if (isEmailInput) {
+          const sEmail = (s.eposta || "").trim().toLowerCase();
+          return Boolean(sEmail && sEmail === enteredEmailLower);
+        }
 
-        if (
-          (sEmail && sEmail === enteredIdentifier) ||
-          (sUsername && sUsername === enteredIdentifier) ||
-          (sFullName && sFullName === enteredIdentifier)
-        ) {
+        const rawDbUsername = (s.kullanici_adi || "").trim();
+        if (!rawDbUsername) return false;
+
+        const dbTrLower = rawDbUsername.toLocaleLowerCase("tr-TR");
+        if (dbTrLower === enteredTrLower) {
           return true;
         }
 
-        if (
-          sEmailPrefix &&
-          (sEmailPrefix === identifierPrefix ||
-            sEmailPrefix === enteredIdentifier ||
-            sEmail === identifierPrefix ||
-            sUsername === identifierPrefix)
-        ) {
-          return true;
-        }
-
-        const normEmail = normalizeIdentifier(sEmail);
-        const normUsername = normalizeIdentifier(sUsername);
-        const normFullName = normalizeIdentifier(sFullName);
-        const normEmailPrefix = normalizeIdentifier(sEmailPrefix);
-
-        if (
-          (normEmail && normEmail === normalizedIdentifier) ||
-          (normUsername && normUsername === normalizedIdentifier) ||
-          (normFullName && normFullName === normalizedIdentifier) ||
-          (normEmailPrefix &&
-            (normEmailPrefix === normalizedPrefix ||
-              normEmailPrefix === normalizedIdentifier))
-        ) {
-          return true;
-        }
-
-        return false;
+        const dbNormalized = normalizeUsername(rawDbUsername);
+        return Boolean(
+          dbNormalized && dbNormalized === enteredNormalizedUsername
+        );
       }
     );
 
-    if (!matchedStudent) {
+    const studentPassCheck = matchedStudent
+      ? verifyPassword(enteredPassword, matchedStudent.sifre)
+      : { valid: false, needsRehash: false };
+
+    if (!matchedStudent || !studentPassCheck.valid) {
       return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "Bu kullanıcı adı, e-posta veya isimle kayıtlı öğrenci bulunamadı.",
-        },
+        { ok: false, error: "Hatalı kullanıcı adı veya şifre." },
         { status: 401 }
       );
     }
 
-    if (!matchedStudent.sifre || enteredPassword !== matchedStudent.sifre) {
-      return NextResponse.json(
-        { ok: false, error: "Hatalı öğrenci şifresi." },
-        { status: 401 }
-      );
+    if (studentPassCheck.needsRehash) {
+      void supabase
+        .from("ogrenciler")
+        .update({ sifre: hashPassword(enteredPassword) })
+        .eq("id", matchedStudent.id);
     }
 
     if (
@@ -372,6 +359,7 @@ export async function POST(req: NextRequest) {
     }
 
     const userPayload = {
+      userId: matchedStudent.id,
       role: "ogrenci" as const,
       name: matchedStudent.ad_soyad,
       details: `Oda ${matchedStudent.oda_no || ""} • ${matchedStudent.eposta || ""}`,

@@ -9,7 +9,6 @@ interface AddYurtModalProps {
     adres: string;
     kapasite: number;
     yetkiliAd: string;
-    yetkiliTel: string;
     yetkiliEposta: string;
     yurtTuru: string;
   };
@@ -21,7 +20,6 @@ interface AddYurtModalProps {
       adres: string;
       kapasite: number;
       yetkiliAd: string;
-      yetkiliTel: string;
       yetkiliEposta: string;
       yurtTuru: string;
     }>

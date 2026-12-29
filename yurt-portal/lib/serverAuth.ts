@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 export type AuthRole = "ogrenci" | "yonetici" | "superadmin";
 
 export interface ServerSessionPayload {
+  userId?: string;
   role: AuthRole;
   name: string;
   details: string;
@@ -126,6 +127,7 @@ export function verifySignedSessionToken(
     }
 
     return {
+      ...(decoded.userId ? { userId: String(decoded.userId) } : {}),
       role: decoded.role,
       name: String(decoded.name || ""),
       details: String(decoded.details || ""),
@@ -218,9 +220,78 @@ export async function requireAuth(
 }
 
 export function getClientIp(req: NextRequest): string {
+  const vercelIp = req.headers.get("x-vercel-forwarded-for");
+  if (vercelIp) {
+    const first = vercelIp.split(",")[0]?.trim();
+    if (first) return first;
+  }
+
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
-    return forwarded.split(",")[0].trim();
+    const parts = forwarded
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
   }
-  return req.headers.get("x-real-ip")?.trim() || "unknown";
+  return "unknown";
+}
+
+const SCRYPT_PREFIX = "scrypt";
+const SCRYPT_KEYLEN = 32;
+
+export function isPasswordHash(value: string | null | undefined): boolean {
+  if (!value || typeof value !== "string") return false;
+  const parts = value.split("$");
+  return parts.length === 3 && parts[0] === SCRYPT_PREFIX && parts[1].length > 0 && parts[2].length > 0;
+}
+
+export function hashPassword(plain: string): string {
+  if (isPasswordHash(plain)) return plain;
+  const salt = crypto.randomBytes(16);
+  const derived = crypto.scryptSync(plain, salt, SCRYPT_KEYLEN);
+  return `${SCRYPT_PREFIX}$${toBase64Url(salt)}$${toBase64Url(derived)}`;
+}
+
+export function verifyPassword(
+  plain: string | null | undefined,
+  stored: string | null | undefined
+): { valid: boolean; needsRehash: boolean } {
+  if (!plain || !stored) {
+    return { valid: false, needsRehash: false };
+  }
+
+  if (isPasswordHash(stored)) {
+    try {
+      const [, saltB64, hashB64] = stored.split("$");
+      const salt = fromBase64Url(saltB64);
+      const expected = fromBase64Url(hashB64);
+      if (salt.length === 0 || expected.length === 0) {
+        return { valid: false, needsRehash: false };
+      }
+      const actual = crypto.scryptSync(plain, salt, expected.length);
+      if (actual.length !== expected.length) {
+        return { valid: false, needsRehash: false };
+      }
+      return {
+        valid: crypto.timingSafeEqual(actual, expected),
+        needsRehash: false,
+      };
+    } catch {
+      return { valid: false, needsRehash: false };
+    }
+  }
+
+  const plainDigest = crypto.createHash("sha256").update(plain, "utf8").digest();
+  const storedDigest = crypto.createHash("sha256").update(stored, "utf8").digest();
+  const matches = crypto.timingSafeEqual(plainDigest, storedDigest);
+  return { valid: matches, needsRehash: matches };
 }

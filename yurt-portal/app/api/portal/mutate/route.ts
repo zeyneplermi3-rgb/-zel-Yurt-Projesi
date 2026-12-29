@@ -1,6 +1,12 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceSupabaseClient } from "../../../../lib/pushServer";
-import { requireAuth } from "../../../../lib/serverAuth";
+import {
+  hashPassword,
+  requireAuth,
+  ServerSessionPayload,
+  verifyPassword,
+} from "../../../../lib/serverAuth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,6 +62,92 @@ const STUDENT_ALLOWED_ACTIONS = new Set([
   "student_update_profile",
 ]);
 
+const YURT_UPDATE_ALLOWED_FIELDS = new Set([
+  "ad",
+  "sehir",
+  "ilce",
+  "adres",
+  "yurt_turu",
+  "yetkili_ad",
+  "yetkili_eposta",
+  "admin_kullanici_adi",
+  "yemek_katilim_aktif",
+  "yemek_degerlendirme_aktif",
+]);
+
+const STUDENT_UPDATE_ALLOWED_FIELDS = new Set([
+  "ad_soyad",
+  "kullanici_adi",
+  "eposta",
+  "oda_no",
+  "yatak_no",
+  "kayit_tarihi",
+]);
+
+const ROOM_UPDATE_ALLOWED_FIELDS = new Set([
+  "oda_no",
+  "blok",
+  "kat",
+  "kapasite",
+  "dolu_yatak",
+  "oda_tipi",
+  "durum",
+]);
+
+const PAST_MENU_UPDATE_ALLOWED_FIELDS = new Set([
+  "kahvalti_menu",
+  "aksam_menu",
+  "kahvalti_saat",
+  "aksam_saat",
+  "gorunum_modu",
+  "aktif_ogun",
+  "tarih",
+  "saatler",
+]);
+
+const ANNOUNCEMENT_UPDATE_ALLOWED_FIELDS = new Set([
+  "baslik",
+  "icerik",
+  "tarih",
+]);
+
+function pickAllowedFields(
+  source: Record<string, unknown>,
+  allowed: Set<string>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(source)) {
+    if (allowed.has(key) && val !== undefined) {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function normalizeUsernameKey(str: string): string {
+  return str
+    .trim()
+    .toLocaleLowerCase("tr-TR")
+    .normalize("NFKD")
+    .replace(/\u0307/g, "")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ı/g, "i")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function dbErrorResponse(
+  action: string,
+  error: { message?: string } | unknown,
+  fallbackMessage = "İşlem gerçekleştirilemedi. Lütfen bilgileri kontrol edip tekrar deneyiniz."
+): NextResponse {
+  console.error(`portal/mutate [${action}] db error:`, error);
+  return NextResponse.json({ ok: false, error: fallbackMessage }, { status: 400 });
+}
+
 function resolveScopedYurtId(
   sessionRole: "ogrenci" | "yonetici" | "superadmin",
   sessionYurtId: string,
@@ -65,6 +157,103 @@ function resolveScopedYurtId(
     return payloadYurtId.trim();
   }
   return sessionYurtId || "af81f031-1988-401e-84af-42ac75b4d409";
+}
+
+interface ResolvedStudentRow {
+  id: string;
+  ad_soyad: string;
+  oda_no: string | null;
+  kullanici_adi: string | null;
+  eposta: string | null;
+}
+
+async function resolveAuthenticatedStudent(
+  supabase: ReturnType<typeof createServiceSupabaseClient>,
+  yurtId: string,
+  session: ServerSessionPayload
+): Promise<ResolvedStudentRow | null> {
+  if (session.userId) {
+    const { data } = await supabase
+      .from("ogrenciler")
+      .select("id, ad_soyad, oda_no, kullanici_adi, eposta")
+      .eq("id", session.userId)
+      .eq("yurt_id", yurtId)
+      .maybeSingle();
+    if (data) return data as ResolvedStudentRow;
+  }
+
+  const { data: rows } = await supabase
+    .from("ogrenciler")
+    .select("id, ad_soyad, oda_no, kullanici_adi, eposta")
+    .eq("yurt_id", yurtId);
+
+  const list = (rows || []) as ResolvedStudentRow[];
+  const identLower = (session.identifier || "").trim().toLowerCase();
+  const identNorm = normalizeUsernameKey(identLower);
+  if (identLower) {
+    const byIdent = list.find((r) => {
+      const email = (r.eposta || "").trim().toLowerCase();
+      const uname = (r.kullanici_adi || "").trim();
+      return (
+        (email && email === identLower) ||
+        (uname && normalizeUsernameKey(uname) === identNorm)
+      );
+    });
+    if (byIdent) return byIdent;
+  }
+
+  const nameLower = session.name.trim().toLocaleLowerCase("tr-TR");
+  return (
+    list.find(
+      (r) => (r.ad_soyad || "").trim().toLocaleLowerCase("tr-TR") === nameLower
+    ) || null
+  );
+}
+
+async function checkStudentCredentialConflict(
+  supabase: ReturnType<typeof createServiceSupabaseClient>,
+  excludeStudentId: string | null,
+  nextUsername?: string | null,
+  nextEmail?: string | null
+): Promise<string | null> {
+  const cleanUser = (nextUsername || "").trim();
+  const cleanEmail = (nextEmail || "").trim().toLowerCase();
+
+  if (cleanUser) {
+    if (/\s/.test(cleanUser) || cleanUser.includes("@")) {
+      return "Kullanıcı adı boşluk veya '@' karakteri içeremez.";
+    }
+  }
+
+  if (!cleanUser && !cleanEmail) return null;
+
+  const { data: allStudents } = await supabase
+    .from("ogrenciler")
+    .select("id, kullanici_adi, eposta");
+
+  const normNextUser = cleanUser ? normalizeUsernameKey(cleanUser) : "";
+
+  for (const row of (allStudents || []) as Array<{
+    id: string;
+    kullanici_adi: string | null;
+    eposta: string | null;
+  }>) {
+    if (excludeStudentId && row.id === excludeStudentId) continue;
+
+    if (normNextUser && row.kullanici_adi) {
+      if (normalizeUsernameKey(row.kullanici_adi) === normNextUser) {
+        return "Bu kullanıcı adı başka bir öğrenci tarafından kullanılıyor.";
+      }
+    }
+
+    if (cleanEmail && row.eposta) {
+      if (row.eposta.trim().toLowerCase() === cleanEmail) {
+        return "Bu e-posta adresi başka bir öğrenci tarafından kullanılıyor.";
+      }
+    }
+  }
+
+  return null;
 }
 
 export async function POST(req: NextRequest) {
@@ -111,7 +300,7 @@ export async function POST(req: NextRequest) {
       !STUDENT_ALLOWED_ACTIONS.has(action)
     ) {
       return NextResponse.json(
-        { ok: false, error: `Tanımsız işlem: ${action}` },
+        { ok: false, error: "Tanımsız işlem türü." },
         { status: 400 }
       );
     }
@@ -122,13 +311,21 @@ export async function POST(req: NextRequest) {
     switch (action) {
       // --- YURT ISLEMLERI ---
       case "yurt_create": {
-        const insertPayload = (p.yurt || {}) as Record<string, unknown>;
+        const rawYurt = (p.yurt || {}) as Record<string, unknown>;
+        const rawAdminPass =
+          typeof rawYurt.admin_sifre === "string" && rawYurt.admin_sifre.trim()
+            ? rawYurt.admin_sifre.trim()
+            : "mudur123456";
+        const insertPayload: Record<string, unknown> = {
+          ...rawYurt,
+          admin_sifre: hashPassword(rawAdminPass),
+        };
         const { data, error } = await supabase
           .from("yurtlar")
           .insert([insertPayload])
           .select();
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Yurt kaydı oluşturulamadı.");
         }
         const createdYurtId = String(insertPayload.id || data?.[0]?.id || "");
         if (createdYurtId) {
@@ -140,7 +337,12 @@ export async function POST(req: NextRequest) {
             await supabase.from("yemekhane_menu").insert([p.defaultMenu as Record<string, unknown>]);
           }
         }
-        return NextResponse.json({ ok: true, data });
+        const safeData = (data || []).map((row: Record<string, unknown>) => {
+          const copy = { ...row };
+          delete copy.admin_sifre;
+          return copy;
+        });
+        return NextResponse.json({ ok: true, data: safeData });
       }
 
       case "yurt_delete": {
@@ -161,7 +363,7 @@ export async function POST(req: NextRequest) {
         ]);
         const { error } = await supabase.from("yurtlar").delete().eq("id", targetId);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Yurt silinemedi.");
         }
         return NextResponse.json({ ok: true });
       }
@@ -171,13 +373,21 @@ export async function POST(req: NextRequest) {
           session.role === "superadmin" && typeof p.id === "string" && p.id.trim()
             ? p.id.trim()
             : yurtId;
-        const fields = (p.fields || {}) as Record<string, unknown>;
+        const rawFields = (p.fields || {}) as Record<string, unknown>;
+        const allowedSet = new Set(YURT_UPDATE_ALLOWED_FIELDS);
+        if (session.role === "superadmin") {
+          allowedSet.add("durum");
+        }
+        const safeFields = pickAllowedFields(rawFields, allowedSet);
+        if (Object.keys(safeFields).length === 0) {
+          return NextResponse.json({ ok: true });
+        }
         const { error } = await supabase
           .from("yurtlar")
-          .update(fields)
+          .update(safeFields)
           .eq("id", targetId);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Yurt bilgileri güncellenemedi.");
         }
         return NextResponse.json({ ok: true });
       }
@@ -185,14 +395,14 @@ export async function POST(req: NextRequest) {
       case "yurt_update_limits": {
         const fields: Record<string, unknown> = {};
         if (p.camasirhane_gunluk_limit !== undefined) {
-          fields.camasirhane_gunluk_limit = Number(p.camasirhane_gunluk_limit);
+          fields.camasirhane_gunluk_limit = Math.max(1, Number(p.camasirhane_gunluk_limit) || 1);
         }
         if (p.camasirhane_yurt_gunluk_limit !== undefined) {
-          fields.camasirhane_yurt_gunluk_limit = Number(p.camasirhane_yurt_gunluk_limit);
+          fields.camasirhane_yurt_gunluk_limit = Math.max(1, Number(p.camasirhane_yurt_gunluk_limit) || 1);
         }
         const { error } = await supabase.from("yurtlar").update(fields).eq("id", yurtId);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Çamaşırhane limitleri güncellenemedi.");
         }
         return NextResponse.json({ ok: true });
       }
@@ -203,7 +413,7 @@ export async function POST(req: NextRequest) {
           .update({ kapasite: Math.max(0, Number(p.kapasite) || 0) })
           .eq("id", yurtId);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Kapasite güncellenemedi.");
         }
         return NextResponse.json({ ok: true });
       }
@@ -213,6 +423,13 @@ export async function POST(req: NextRequest) {
         const newPass = typeof p.newPassword === "string" ? p.newPassword.trim() : "";
         const username = typeof p.admin_kullanici_adi === "string" ? p.admin_kullanici_adi.trim() : "";
         const email = typeof p.yetkili_eposta === "string" ? p.yetkili_eposta.trim() : "";
+
+        if (username && /\s/.test(username)) {
+          return NextResponse.json(
+            { ok: false, error: "Yönetici kullanıcı adı boşluk içeremez." },
+            { status: 400 }
+          );
+        }
 
         const { data: yurtRow, error: fetchErr } = await supabase
           .from("yurtlar")
@@ -230,20 +447,27 @@ export async function POST(req: NextRequest) {
         };
 
         if (newPass) {
-          if (!currentPass || currentPass !== String((yurtRow as { admin_sifre?: string }).admin_sifre || "")) {
+          if (newPass.length < 6) {
+            return NextResponse.json(
+              { ok: false, error: "Yeni şifre en az 6 karakter olmalıdır." },
+              { status: 400 }
+            );
+          }
+          const storedPass = String((yurtRow as { admin_sifre?: string }).admin_sifre || "");
+          if (!currentPass || !verifyPassword(currentPass, storedPass).valid) {
             return NextResponse.json(
               { ok: false, error: "Mevcut şifrenizi hatalı girdiniz." },
               { status: 400 }
             );
           }
-          updateFields.admin_sifre = newPass;
+          updateFields.admin_sifre = hashPassword(newPass);
           updateFields.gecici_sifre_mi = false;
           updateFields.gecici_sifre_son_kullanma = null;
         }
 
         const { error } = await supabase.from("yurtlar").update(updateFields).eq("id", yurtId);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Yönetici güvenlik bilgileri güncellenemedi.");
         }
         return NextResponse.json({ ok: true });
       }
@@ -253,31 +477,80 @@ export async function POST(req: NextRequest) {
         if (newPass.length < 6) {
           return NextResponse.json({ ok: false, error: "Yeni şifre en az 6 karakter olmalıdır." }, { status: 400 });
         }
+
+        const { data: yurtRow } = await supabase
+          .from("yurtlar")
+          .select("admin_sifre")
+          .eq("id", yurtId)
+          .maybeSingle();
+
+        const storedPass = String((yurtRow as { admin_sifre?: string } | null)?.admin_sifre || "");
+        if (
+          newPass.toLowerCase() === "mudur123456" ||
+          (storedPass && verifyPassword(newPass, storedPass).valid)
+        ) {
+          return NextResponse.json(
+            { ok: false, error: "Yeni şifreniz mevcut geçici şifrenizle aynı olamaz." },
+            { status: 400 }
+          );
+        }
+
         const { error } = await supabase
           .from("yurtlar")
           .update({
-            admin_sifre: newPass,
+            admin_sifre: hashPassword(newPass),
             gecici_sifre_mi: false,
             gecici_sifre_son_kullanma: null,
           })
           .eq("id", yurtId);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Şifre güncellenemedi.");
         }
         return NextResponse.json({ ok: true });
       }
 
       // --- OGRENCI ISLEMLERI ---
       case "student_add": {
-        const row = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
+        const rawRow = (p.row || {}) as Record<string, unknown>;
+        const nextUsername = typeof rawRow.kullanici_adi === "string" ? rawRow.kullanici_adi.trim() : "";
+        const nextEmail = typeof rawRow.eposta === "string" ? rawRow.eposta.trim().toLowerCase() : null;
+
+        const conflictErr = await checkStudentCredentialConflict(
+          supabase,
+          null,
+          nextUsername,
+          nextEmail
+        );
+        if (conflictErr) {
+          return NextResponse.json({ ok: false, error: conflictErr }, { status: 400 });
+        }
+
+        const rawPlainPass =
+          typeof rawRow.sifre === "string" && rawRow.sifre.trim()
+            ? rawRow.sifre.trim()
+            : "ogrenci123";
+
+        const row: Record<string, unknown> = {
+          id: String(rawRow.id || `std-${Date.now()}`).trim(),
+          yurt_id: yurtId,
+          ad_soyad: String(rawRow.ad_soyad || "").trim(),
+          kullanici_adi: nextUsername || null,
+          eposta: nextEmail || null,
+          sifre: hashPassword(rawPlainPass),
+          gecici_sifre_mi: rawRow.gecici_sifre_mi ?? true,
+          oda_no: String(rawRow.oda_no || "").trim(),
+          yatak_no: String(rawRow.yatak_no || "1").trim(),
+          ...(rawRow.kayit_tarihi ? { kayit_tarihi: rawRow.kayit_tarihi } : {}),
+        };
+
         const { error } = await supabase.from("ogrenciler").insert(row);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Öğrenci kaydı eklenemedi.");
         }
         if (p.mevcut_ogrenci !== undefined) {
           await supabase
             .from("yurtlar")
-            .update({ mevcut_ogrenci: Number(p.mevcut_ogrenci) })
+            .update({ mevcut_ogrenci: Math.max(0, Number(p.mevcut_ogrenci) || 0) })
             .eq("id", yurtId);
         }
         return NextResponse.json({ ok: true });
@@ -285,16 +558,34 @@ export async function POST(req: NextRequest) {
 
       case "student_update": {
         const id = String(p.id || "").trim();
-        const fields = { ...(p.fields as Record<string, unknown>) };
-        delete fields.sifre;
-        delete fields.yurt_id;
+        if (!id) {
+          return NextResponse.json({ ok: false, error: "Öğrenci ID zorunludur." }, { status: 400 });
+        }
+        const rawFields = (p.fields || {}) as Record<string, unknown>;
+        const safeFields = pickAllowedFields(rawFields, STUDENT_UPDATE_ALLOWED_FIELDS);
+
+        const nextUsername =
+          typeof safeFields.kullanici_adi === "string" ? safeFields.kullanici_adi.trim() : null;
+        const nextEmail =
+          typeof safeFields.eposta === "string" ? safeFields.eposta.trim().toLowerCase() : null;
+
+        const conflictErr = await checkStudentCredentialConflict(
+          supabase,
+          id,
+          nextUsername,
+          nextEmail
+        );
+        if (conflictErr) {
+          return NextResponse.json({ ok: false, error: conflictErr }, { status: 400 });
+        }
+
         const { error } = await supabase
           .from("ogrenciler")
-          .update(fields)
+          .update(safeFields)
           .eq("id", id)
           .eq("yurt_id", yurtId);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Öğrenci bilgileri güncellenemedi.");
         }
         return NextResponse.json({ ok: true });
       }
@@ -307,7 +598,7 @@ export async function POST(req: NextRequest) {
           .eq("id", id)
           .eq("yurt_id", yurtId);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Öğrenci kaydı silinemedi.");
         }
         if (p.mevcut_ogrenci !== undefined) {
           await supabase
@@ -320,30 +611,92 @@ export async function POST(req: NextRequest) {
 
       case "student_update_password":
       case "student_update_profile": {
-        const targetStudentName =
-          session.role === "ogrenci"
-            ? session.name.trim()
-            : String(p.studentName || session.name).trim();
+        let targetStudentId = "";
+
+        if (session.role === "ogrenci") {
+          const selfRow = await resolveAuthenticatedStudent(supabase, yurtId, session);
+          if (!selfRow) {
+            return NextResponse.json(
+              { ok: false, error: "Öğrenci kaydı doğrulanamadı." },
+              { status: 404 }
+            );
+          }
+          targetStudentId = selfRow.id;
+        } else {
+          const requestedId = typeof p.id === "string" ? p.id.trim() : "";
+          if (requestedId) {
+            targetStudentId = requestedId;
+          } else {
+            const targetName = String(p.studentName || session.name).trim();
+            const { data: foundRow } = await supabase
+              .from("ogrenciler")
+              .select("id")
+              .eq("yurt_id", yurtId)
+              .ilike("ad_soyad", targetName)
+              .limit(1)
+              .maybeSingle();
+            targetStudentId = String((foundRow as { id?: string } | null)?.id || "");
+          }
+        }
+
+        if (!targetStudentId) {
+          return NextResponse.json(
+            { ok: false, error: "Güncellenecek öğrenci bulunamadı." },
+            { status: 404 }
+          );
+        }
+
         const fields = (p.fields || {}) as Record<string, unknown>;
         const safeFields: Record<string, unknown> = {};
-        if (typeof fields.kullanici_adi === "string" && fields.kullanici_adi.trim()) {
-          safeFields.kullanici_adi = fields.kullanici_adi.trim();
+        const nextUsername =
+          typeof fields.kullanici_adi === "string" && fields.kullanici_adi.trim()
+            ? fields.kullanici_adi.trim()
+            : null;
+        const nextEmail =
+          typeof fields.eposta === "string" && fields.eposta.trim()
+            ? fields.eposta.trim().toLowerCase()
+            : null;
+
+        const conflictErr = await checkStudentCredentialConflict(
+          supabase,
+          targetStudentId,
+          nextUsername,
+          nextEmail
+        );
+        if (conflictErr) {
+          return NextResponse.json({ ok: false, error: conflictErr }, { status: 400 });
         }
-        if (typeof fields.eposta === "string" && fields.eposta.trim()) {
-          safeFields.eposta = fields.eposta.trim().toLowerCase();
+
+        if (nextUsername) {
+          safeFields.kullanici_adi = nextUsername;
+        }
+        if (nextEmail) {
+          safeFields.eposta = nextEmail;
         }
         if (typeof fields.sifre === "string" && fields.sifre.trim()) {
-          safeFields.sifre = fields.sifre.trim();
+          const trimmedPass = fields.sifre.trim();
+          if (trimmedPass.length < 4) {
+            return NextResponse.json(
+              { ok: false, error: "Yeni şifre en az 4 karakter olmalıdır." },
+              { status: 400 }
+            );
+          }
+          safeFields.sifre = hashPassword(trimmedPass);
           safeFields.gecici_sifre_mi = false;
           safeFields.gecici_sifre_son_kullanma = null;
         }
+
+        if (Object.keys(safeFields).length === 0) {
+          return NextResponse.json({ ok: true });
+        }
+
         const { error } = await supabase
           .from("ogrenciler")
           .update(safeFields)
-          .eq("yurt_id", yurtId)
-          .ilike("ad_soyad", targetStudentName);
+          .eq("id", targetStudentId)
+          .eq("yurt_id", yurtId);
         if (error) {
-          return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          return dbErrorResponse(action, error, "Profil bilgileri güncellenemedi.");
         }
         return NextResponse.json({ ok: true });
       }
@@ -352,20 +705,20 @@ export async function POST(req: NextRequest) {
       case "room_add": {
         const row = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
         const { error } = await supabase.from("odalar").insert(row);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Oda eklenemedi.");
         return NextResponse.json({ ok: true });
       }
 
       case "room_update": {
         const id = String(p.id || "").trim();
-        const fields = { ...(p.fields as Record<string, unknown>) };
-        delete fields.yurt_id;
+        const rawFields = (p.fields || {}) as Record<string, unknown>;
+        const safeFields = pickAllowedFields(rawFields, ROOM_UPDATE_ALLOWED_FIELDS);
         const { error } = await supabase
           .from("odalar")
-          .update(fields)
+          .update(safeFields)
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Oda güncellenemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -376,7 +729,7 @@ export async function POST(req: NextRequest) {
           .delete()
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Oda silinemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -384,7 +737,7 @@ export async function POST(req: NextRequest) {
       case "machine_add": {
         const row = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
         const { error } = await supabase.from("camasirhane_makineler").insert(row);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Makine eklenemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -395,18 +748,69 @@ export async function POST(req: NextRequest) {
           .delete()
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Makine silinemedi.");
         return NextResponse.json({ ok: true });
       }
 
-      case "laundry_add":
-      case "laundry_book": {
+      case "laundry_add": {
         const row: Record<string, unknown> = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
-        if (session.role === "ogrenci") {
-          row.ogrenci_ad = session.name;
-        }
         const { error } = await supabase.from("camasirhane_randevular").upsert(row);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Çamaşırhane randevusu kaydedilemedi.");
+        return NextResponse.json({ ok: true });
+      }
+
+      case "laundry_book": {
+        const rawRow = (p.row || {}) as Record<string, unknown>;
+        const requestedId = String(rawRow.id || "").trim();
+        const slotId =
+          requestedId || `slot_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+
+        // Ogrencinin mevcut bir randevu ID'si gondererek baskasinin kaydini ezmesini (overwrite) engelle
+        const { data: existingSlot } = await supabase
+          .from("camasirhane_randevular")
+          .select("id")
+          .eq("id", slotId)
+          .maybeSingle();
+
+        if (existingSlot) {
+          return NextResponse.json(
+            { ok: false, error: "Bu randevu kaydı zaten mevcut." },
+            { status: 409 }
+          );
+        }
+
+        let studentName = session.name;
+        let roomNo = String(rawRow.oda_no || "").trim();
+
+        if (session.role === "ogrenci") {
+          const selfRow = await resolveAuthenticatedStudent(supabase, yurtId, session);
+          if (selfRow) {
+            studentName = selfRow.ad_soyad;
+            if (selfRow.oda_no) {
+              roomNo = selfRow.oda_no;
+            }
+          }
+        }
+
+        const safeRow: Record<string, unknown> = {
+          id: slotId,
+          yurt_id: yurtId,
+          ogrenci_ad: studentName,
+          oda_no: roomNo,
+          makine_no: String(rawRow.makine_no || "").trim(),
+          tarih: String(rawRow.tarih || "").trim(),
+          saat_araligi: String(rawRow.saat_araligi || "").trim(),
+          program: rawRow.program || null,
+          durum:
+            rawRow.durum === "Yıkanıyor" || rawRow.durum === "Sırada"
+              ? rawRow.durum
+              : "Sırada",
+          not_bilgisi:
+            typeof rawRow.not_bilgisi === "string" ? rawRow.not_bilgisi.slice(0, 200) : null,
+        };
+
+        const { error } = await supabase.from("camasirhane_randevular").insert(safeRow);
+        if (error) return dbErrorResponse(action, error, "Çamaşırhane randevusu oluşturulamadı.");
         return NextResponse.json({ ok: true });
       }
 
@@ -417,24 +821,47 @@ export async function POST(req: NextRequest) {
           .update({ durum: p.durum })
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Randevu durumu güncellenemedi.");
         return NextResponse.json({ ok: true });
       }
 
       case "laundry_cancel": {
         const id = String(p.id || "").trim();
-        let deleteQuery = supabase
+        if (!id) {
+          return NextResponse.json({ ok: false, error: "Randevu ID zorunludur." }, { status: 400 });
+        }
+
+        if (session.role === "ogrenci") {
+          const selfRow = await resolveAuthenticatedStudent(supabase, yurtId, session);
+          const expectedOwner = (selfRow?.ad_soyad || session.name).trim().toLocaleLowerCase("tr-TR");
+          const { data: slotRow } = await supabase
+            .from("camasirhane_randevular")
+            .select("id, ogrenci_ad")
+            .eq("id", id)
+            .eq("yurt_id", yurtId)
+            .maybeSingle();
+
+          if (!slotRow) {
+            return NextResponse.json({ ok: false, error: "Randevu bulunamadı." }, { status: 404 });
+          }
+
+          const actualOwner = String((slotRow as { ogrenci_ad?: string }).ogrenci_ad || "")
+            .trim()
+            .toLocaleLowerCase("tr-TR");
+          if (actualOwner !== expectedOwner) {
+            return NextResponse.json(
+              { ok: false, error: "Yalnızca kendi çamaşırhane randevunuzu iptal edebilirsiniz." },
+              { status: 403 }
+            );
+          }
+        }
+
+        const { error } = await supabase
           .from("camasirhane_randevular")
           .delete()
           .eq("id", id)
           .eq("yurt_id", yurtId);
-
-        if (session.role === "ogrenci") {
-          deleteQuery = deleteQuery.ilike("ogrenci_ad", session.name.trim());
-        }
-
-        const { error } = await deleteQuery;
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Randevu iptal edilemedi.");
 
         if (p.promotedSlot && typeof p.promotedSlot === "object") {
           const ps = p.promotedSlot as { id?: string; durum?: string; not_bilgisi?: string };
@@ -479,7 +906,6 @@ export async function POST(req: NextRequest) {
       case "meal_rating_upsert": {
         const row: Record<string, unknown> = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
         if (session.role === "ogrenci" && action === "meal_rating_upsert") {
-          // Ogrenci yalnizca saatler.ratings alanini guncelleyebilir, menu metnini degistiremez
           const menuId = String(row.id || "");
           const { error } = await supabase
             .from("yemekhane_menu")
@@ -487,12 +913,12 @@ export async function POST(req: NextRequest) {
             .eq("id", menuId)
             .eq("yurt_id", yurtId);
           if (error) {
-            return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+            return dbErrorResponse(action, error, "Değerlendirme kaydedilemedi.");
           }
           return NextResponse.json({ ok: true });
         }
         const { error } = await supabase.from("yemekhane_menu").upsert(row);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Menü kaydedilemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -506,19 +932,20 @@ export async function POST(req: NextRequest) {
           })
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Kalori bilgisi güncellenemedi.");
         return NextResponse.json({ ok: true });
       }
 
       case "past_menu_update": {
         const id = String(p.id || "").trim();
-        const fields = (p.fields || {}) as Record<string, unknown>;
+        const rawFields = (p.fields || {}) as Record<string, unknown>;
+        const safeFields = pickAllowedFields(rawFields, PAST_MENU_UPDATE_ALLOWED_FIELDS);
         const { error } = await supabase
           .from("yemekhane_menu")
-          .update(fields)
+          .update(safeFields)
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Geçmiş menü güncellenemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -529,30 +956,23 @@ export async function POST(req: NextRequest) {
           .delete()
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Geçmiş menü silinemedi.");
         return NextResponse.json({ ok: true });
       }
 
       case "meal_attendance_upsert": {
         const row: Record<string, unknown> = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
         if (session.role === "ogrenci") {
-          row.student_name = session.name;
-          const { data: matchedStd } = await supabase
-            .from("ogrenciler")
-            .select("id")
-            .eq("yurt_id", yurtId)
-            .ilike("ad_soyad", session.name.trim())
-            .limit(1)
-            .maybeSingle();
-          const uniqueKey = matchedStd?.id
-            ? `std:${matchedStd.id}`
+          const selfRow = await resolveAuthenticatedStudent(supabase, yurtId, session);
+          row.student_name = selfRow?.ad_soyad || session.name;
+          row.student_key = selfRow?.id
+            ? `std:${selfRow.id}`
             : (session.identifier || session.name).trim().toLowerCase();
-          row.student_key = uniqueKey;
         }
         const { error } = await supabase
           .from("yemek_katilim")
           .upsert(row, { onConflict: "student_key,date" });
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Yemek katılım bilgisi kaydedilemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -564,7 +984,7 @@ export async function POST(req: NextRequest) {
         }
         const row = { ...rawRow, malzeme_adi: name, yurt_id: yurtId };
         const { error } = await supabase.from("mutfak_stok").upsert(row);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Stok kalemi kaydedilemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -582,7 +1002,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ ok: true });
         }
         const { error } = await supabase.from("mutfak_stok").upsert(rows);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Toplu stok kaydedilemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -593,7 +1013,7 @@ export async function POST(req: NextRequest) {
           .update({ miktar: p.miktar, son_guncelleme: p.son_guncelleme })
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Stok miktarı güncellenemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -604,7 +1024,7 @@ export async function POST(req: NextRequest) {
           .delete()
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Stok kalemi silinemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -616,19 +1036,24 @@ export async function POST(req: NextRequest) {
             .update({ miktar: u.miktar, son_guncelleme: u.son_guncelleme })
             .eq("id", u.id)
             .eq("yurt_id", yurtId);
-          if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+          if (error) return dbErrorResponse(action, error, "Stok düşümü tamamlanamadı.");
         }
         return NextResponse.json({ ok: true });
       }
 
       // --- ARIZA & DUYURU ---
       case "maintenance_create": {
-        const row: Record<string, unknown> = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
+        const rawRow = (p.row || {}) as Record<string, unknown>;
+        const row: Record<string, unknown> = { ...rawRow, yurt_id: yurtId };
         if (session.role === "ogrenci") {
-          row.bildiren = session.name;
+          const selfRow = await resolveAuthenticatedStudent(supabase, yurtId, session);
+          row.bildiren = selfRow?.ad_soyad || session.name;
+          if (selfRow?.oda_no) {
+            row.oda_no = selfRow.oda_no;
+          }
         }
         const { error } = await supabase.from("arizalar").insert(row);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Arıza kaydı oluşturulamadı.");
         return NextResponse.json({ ok: true });
       }
 
@@ -639,7 +1064,7 @@ export async function POST(req: NextRequest) {
           .update({ durum: p.durum })
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Arıza durumu güncellenemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -651,10 +1076,11 @@ export async function POST(req: NextRequest) {
           .eq("id", id)
           .eq("yurt_id", yurtId);
         if (session.role === "ogrenci") {
-          query = query.ilike("bildiren", session.name.trim());
+          const selfRow = await resolveAuthenticatedStudent(supabase, yurtId, session);
+          query = query.ilike("bildiren", (selfRow?.ad_soyad || session.name).trim());
         }
         const { error } = await query;
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Arıza değerlendirmesi kaydedilemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -666,32 +1092,34 @@ export async function POST(req: NextRequest) {
           .eq("id", id)
           .eq("yurt_id", yurtId);
         if (session.role === "ogrenci") {
-          query = query.ilike("bildiren", session.name.trim());
+          const selfRow = await resolveAuthenticatedStudent(supabase, yurtId, session);
+          query = query.ilike("bildiren", (selfRow?.ad_soyad || session.name).trim());
         }
         const { error } = await query;
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Arıza kaydı silinemedi.");
         return NextResponse.json({ ok: true });
       }
 
       case "announcement_add": {
         const row = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
         const { error } = await supabase.from("duyurular").insert(row);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Duyuru eklenemedi.");
         return NextResponse.json({ ok: true });
       }
 
       case "announcement_update": {
         const id = String(p.id || "").trim();
-        const fields = (p.fields || {}) as Record<string, unknown>;
+        const rawFields = (p.fields || {}) as Record<string, unknown>;
         if (!id) {
           return NextResponse.json({ ok: false, error: "Duyuru ID zorunludur." }, { status: 400 });
         }
+        const safeFields = pickAllowedFields(rawFields, ANNOUNCEMENT_UPDATE_ALLOWED_FIELDS);
         const { error } = await supabase
           .from("duyurular")
-          .update(fields)
+          .update(safeFields)
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Duyuru güncellenemedi.");
         return NextResponse.json({ ok: true });
       }
 
@@ -702,7 +1130,7 @@ export async function POST(req: NextRequest) {
           .delete()
           .eq("id", id)
           .eq("yurt_id", yurtId);
-        if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+        if (error) return dbErrorResponse(action, error, "Duyuru silinemedi.");
         return NextResponse.json({ ok: true });
       }
 

@@ -82,7 +82,6 @@ interface DbYurtRow {
   kapasite?: number | null;
   mevcut_ogrenci?: number | null;
   yetkili_ad?: string | null;
-  yetkili_tel?: string | null;
   yetkili_eposta?: string | null;
   durum?: "aktif" | "askida" | "deneme" | null;
   yurt_turu?: string | null;
@@ -107,9 +106,6 @@ interface DbStudentRow {
   gecici_sifre_son_kullanma?: string | null;
   oda_no?: string | null;
   yatak_no?: string | null;
-  telefon?: string | null;
-  veli_ad?: string | null;
-  veli_tel?: string | null;
   kayit_tarihi?: string | null;
   yurt_id?: string;
 }
@@ -868,7 +864,6 @@ export default function Home() {
     ilce: string;
     adres: string;
     yetkiliAd: string;
-    yetkiliTel: string;
     kapasite: number | string;
     sonGirisHaftaIci: string;
     sonGirisHaftaSonu: string;
@@ -892,7 +887,6 @@ export default function Home() {
     ilce: "Yenimahalle",
     adres: "",
     yetkiliAd: "Aybuke Karahan",
-    yetkiliTel: "",
     kapasite: 30,
     sonGirisHaftaIci: "23:00",
     sonGirisHaftaSonu: "23:45",
@@ -960,7 +954,6 @@ export default function Home() {
     adres: "",
     kapasite: 200,
     yetkiliAd: "",
-    yetkiliTel: "",
     yetkiliEposta: "",
     yurtTuru: "Kız Öğrenci Yurdu",
   });
@@ -1087,7 +1080,6 @@ export default function Home() {
         kapasite: d.kapasite || 100,
         mevcutOgrenci: d.mevcut_ogrenci ?? 0,
         yetkiliAd: d.yetkili_ad || "Yetkili",
-        yetkiliTel: d.yetkili_tel || "",
         yetkiliEposta: d.yetkili_eposta || "",
         durum: d.durum || "aktif",
         yurtTuru: d.yurt_turu || "Kız Öğrenci Yurdu",
@@ -1157,9 +1149,6 @@ export default function Home() {
         geciciSifreSonKullanma: d.gecici_sifre_son_kullanma ?? null,
         odaNo: d.oda_no || "",
         yatakNo: d.yatak_no || "1",
-        telefon: d.telefon || undefined,
-        veliAd: d.veli_ad || undefined,
-        veliTel: d.veli_tel || undefined,
         kayitTarihi: d.kayit_tarihi || undefined,
         yurtId: d.yurt_id,
       }));
@@ -2608,6 +2597,14 @@ export default function Home() {
         }
       }
 
+      if (activeRole === "ogrenci") {
+        if (/\s/.test(enteredIdentifier)) {
+          recordFailedAttempt("Giriş için ad soyad kullanılamaz. Lütfen öğrenci e-posta adresinizi veya kullanıcı adınızı giriniz.");
+          setIsLoading(false);
+          return;
+        }
+      }
+
       // Tüm roller için sunucu API'si üzerinden kimlik doğrulama ve imzalı httpOnly oturum çerezi alma
       const loginRes = await fetch("/api/auth/login", {
         method: "POST",
@@ -2827,7 +2824,6 @@ export default function Home() {
       kapasite: Number(newYurt.kapasite) || 100,
       mevcut_ogrenci: 0,
       yetkili_ad: newYurt.yetkiliAd.trim(),
-      yetkili_tel: newYurt.yetkiliTel.trim(),
       yetkili_eposta: newYurt.yetkiliEposta.trim(),
       durum: "aktif",
       yurt_turu: newYurt.yurtTuru,
@@ -2911,7 +2907,6 @@ export default function Home() {
       adres: "",
       kapasite: 200,
       yetkiliAd: "",
-      yetkiliTel: "",
       yetkiliEposta: "",
       yurtTuru: "Kız Öğrenci Yurdu",
     });
@@ -3000,10 +2995,8 @@ export default function Home() {
         yurt_turu: updatedData.yurtTuru,
         durum: updatedData.durum,
         yetkili_ad: updatedData.yetkiliAd,
-        yetkili_tel: updatedData.yetkiliTel,
         yetkili_eposta: updatedData.yetkiliEposta,
         admin_kullanici_adi: nextAdminUsername,
-        admin_sifre: updatedData.admin_sifre,
       };
 
       const res = await portalMutate("yurt_update", {
@@ -3713,9 +3706,6 @@ export default function Home() {
         eposta: cleanEmail || null,
         oda_no: sanitizedStudent.odaNo,
         yatak_no: sanitizedStudent.yatakNo,
-        telefon: sanitizedStudent.telefon || null,
-        veli_ad: sanitizedStudent.veliAd || null,
-        veli_tel: sanitizedStudent.veliTel || null,
       },
     }).then((res) => {
       if (res.ok) broadcastPortalSync(targetYurtId);

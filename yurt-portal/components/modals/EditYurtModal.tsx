@@ -69,10 +69,8 @@ function EditYurtModalContent({
         yurtTuru: formData.yurtTuru,
         durum: formData.durum,
         yetkiliAd: formData.yetkiliAd.trim(),
-        yetkiliTel: yurt.yetkiliTel || "",
         yetkiliEposta: formData.yetkiliEposta.trim(),
         admin_kullanici_adi: formData.adminKullaniciAdi.trim() || formData.yetkiliEposta.trim(),
-        admin_sifre: yurt.admin_sifre || "mudur123456",
       });
       onClose();
     } catch (err) {

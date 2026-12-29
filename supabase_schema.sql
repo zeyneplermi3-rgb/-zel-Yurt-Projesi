@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS public.yurtlar (
     kapasite INTEGER NOT NULL DEFAULT 100,
     mevcut_ogrenci INTEGER NOT NULL DEFAULT 0,
     yetkili_ad VARCHAR(150) NOT NULL,
-    yetkili_tel VARCHAR(50) NOT NULL,
     yetkili_eposta VARCHAR(150) NOT NULL,
     durum VARCHAR(30) NOT NULL DEFAULT 'aktif', -- 'aktif', 'deneme', 'askida'
     yurt_turu VARCHAR(50) NOT NULL DEFAULT 'Kız Öğrenci Yurdu',
@@ -31,12 +30,9 @@ CREATE TABLE IF NOT EXISTS public.ogrenciler (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     yurt_id UUID REFERENCES public.yurtlar(id) ON DELETE CASCADE,
     ad_soyad VARCHAR(150) NOT NULL,
-    telefon VARCHAR(30) NOT NULL,
     eposta VARCHAR(150),
     oda_no VARCHAR(20) NOT NULL,
     yatak_no VARCHAR(10) DEFAULT '1',
-    veli_ad VARCHAR(150) NOT NULL,
-    veli_tel VARCHAR(30) NOT NULL,
     kayit_tarihi DATE DEFAULT CURRENT_DATE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );

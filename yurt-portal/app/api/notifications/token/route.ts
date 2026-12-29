@@ -63,14 +63,19 @@ export async function POST(req: NextRequest) {
       }
 
       if (error) {
+        console.error("notifications/token register error:", error);
         return NextResponse.json(
-          { ok: false, error: error.message },
+          { ok: false, error: "Bildirim anahtarı kaydedilemedi." },
           { status: 400 }
         );
       }
 
       return NextResponse.json({ ok: true });
     }
+
+    const sessionIdent = (session.identifier || session.details || session.name)
+      .trim()
+      .toLowerCase();
 
     if (action === "save_prefs") {
       const { error } = await supabase
@@ -79,11 +84,13 @@ export async function POST(req: NextRequest) {
           preferences: body.preferences || {},
           updated_at: new Date().toISOString(),
         })
-        .eq("fcm_token", fcmToken);
+        .eq("fcm_token", fcmToken)
+        .eq("user_identifier", sessionIdent);
 
       if (error) {
+        console.error("notifications/token save_prefs error:", error);
         return NextResponse.json(
-          { ok: false, error: error.message },
+          { ok: false, error: "Bildirim tercihleri kaydedilemedi." },
           { status: 400 }
         );
       }
@@ -94,11 +101,13 @@ export async function POST(req: NextRequest) {
       const { error } = await supabase
         .from("push_tokens")
         .update({ is_active: false, updated_at: new Date().toISOString() })
-        .eq("fcm_token", fcmToken);
+        .eq("fcm_token", fcmToken)
+        .eq("user_identifier", sessionIdent);
 
       if (error) {
+        console.error("notifications/token deactivate error:", error);
         return NextResponse.json(
-          { ok: false, error: error.message },
+          { ok: false, error: "Bildirim kaydı devre dışı bırakılamadı." },
           { status: 400 }
         );
       }

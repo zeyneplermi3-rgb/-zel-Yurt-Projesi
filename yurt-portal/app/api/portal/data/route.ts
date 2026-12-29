@@ -45,8 +45,9 @@ export async function GET(req: NextRequest) {
         .limit(80);
 
       if (error) {
+        console.error("portal/data past-menus error:", error);
         return NextResponse.json(
-          { ok: false, error: `Menüler yüklenemedi: ${error.message}` },
+          { ok: false, error: "Menüler yüklenemedi." },
           { status: 500 }
         );
       }
@@ -66,18 +67,15 @@ export async function GET(req: NextRequest) {
 
     const { data: yurtRowsRaw, error: yurtErr } = await yurtQuery;
     if (yurtErr) {
+      console.error("portal/data yurtlar error:", yurtErr);
       return NextResponse.json(
-        { ok: false, error: `Yurt verisi alınamadı: ${yurtErr.message}` },
+        { ok: false, error: "Yurt verisi alınamadı." },
         { status: 500 }
       );
     }
 
     const yurtRows = (yurtRowsRaw || []) as Array<Record<string, unknown>>;
     const sanitizedYurtlar = yurtRows.map((row) => {
-      if (session.role === "superadmin") {
-        return row;
-      }
-      // Yonetici ve ogrenciye admin_sifre alani gonderilmez
       const copy = { ...row };
       delete copy.admin_sifre;
       return copy;
@@ -153,24 +151,58 @@ export async function GET(req: NextRequest) {
     ]);
 
     const rawStudents = (stdRes.data || []) as Array<Record<string, unknown>>;
-    const sessionNameLower = session.name.trim().toLowerCase();
-    const sanitizedStudents = rawStudents.map((st) => {
-      const isSelfStudent =
-        String(st.ad_soyad || "").trim().toLowerCase() === sessionNameLower;
-      if (session.role === "ogrenci" && !isSelfStudent) {
-        return {
-          id: st.id,
-          yurt_id: st.yurt_id,
-          ad_soyad: st.ad_soyad,
-          oda_no: st.oda_no,
-          yatak_no: st.yatak_no,
-        };
-      }
-      // Hicbir rolde baska kullanicinin duz metin sifresi istemciye acilmaz
+    const sessionNameLower = session.name.trim().toLocaleLowerCase("tr-TR");
+    const selfStudentRow =
+      session.role === "ogrenci"
+        ? rawStudents.find((st) =>
+            session.userId
+              ? String(st.id || "") === session.userId
+              : String(st.ad_soyad || "").trim().toLocaleLowerCase("tr-TR") ===
+                sessionNameLower
+          )
+        : null;
+
+    const selfStudentId = selfStudentRow ? String(selfStudentRow.id || "") : "";
+    const selfStudentNameLower = selfStudentRow
+      ? String(selfStudentRow.ad_soyad || "").trim().toLocaleLowerCase("tr-TR")
+      : sessionNameLower;
+
+    const sanitizedStudents = (
+      session.role === "ogrenci"
+        ? selfStudentRow
+          ? [selfStudentRow]
+          : []
+        : rawStudents
+    ).map((st) => {
       const copy = { ...st };
       delete copy.sifre;
       return copy;
     });
+
+    const rawMaintenance = (mntRes.data || []) as Array<Record<string, unknown>>;
+    const scopedMaintenance =
+      session.role === "ogrenci"
+        ? rawMaintenance.filter(
+            (m) =>
+              String(m.bildiren || "").trim().toLocaleLowerCase("tr-TR") ===
+              selfStudentNameLower
+          )
+        : rawMaintenance;
+
+    const rawAttendance = (attRes.data || []) as Array<Record<string, unknown>>;
+    const scopedAttendance =
+      session.role === "ogrenci"
+        ? rawAttendance.filter((a) => {
+            const key = String(a.student_key || "").trim().toLowerCase();
+            const sName = String(a.student_name || "")
+              .trim()
+              .toLocaleLowerCase("tr-TR");
+            return (
+              (selfStudentId && key === `std:${selfStudentId.toLowerCase()}`) ||
+              sName === selfStudentNameLower
+            );
+          })
+        : rawAttendance;
 
     return NextResponse.json(
       {
@@ -179,12 +211,12 @@ export async function GET(req: NextRequest) {
         yurtlar: sanitizedYurtlar,
         students: sanitizedStudents,
         rooms: roomRes.data || [],
-        maintenanceTickets: mntRes.data || [],
+        maintenanceTickets: scopedMaintenance,
         announcements: ancRes.data || [],
         laundryMachines: machRes.data || [],
         laundrySlots: slotRes.data || [],
         menuRows: menuRes.data || [],
-        mealAttendance: attRes.data || [],
+        mealAttendance: scopedAttendance,
         kitchenStock: session.role === "ogrenci" ? [] : stockRes.data || [],
       },
       {

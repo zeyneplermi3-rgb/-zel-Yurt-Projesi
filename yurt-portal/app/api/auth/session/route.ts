@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
   }
 
   const user = {
+    ...(session.userId ? { userId: session.userId } : {}),
     role: session.role,
     name: session.name,
     details: session.details,
