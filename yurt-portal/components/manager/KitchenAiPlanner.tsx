@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
+import { getTodayDateKey } from "../../lib/menuUtils";
 import { getTabAuthHeaders } from "../../lib/portalClient";
 import {
   AiMenuPlanResult,
@@ -91,10 +92,24 @@ export default function KitchenAiPlanner({
   const [isUpdatingItem, setIsUpdatingItem] = useState(false);
   const newNameInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Ortalama günlük öğrenci katılım hesabı (yurt mevcudunun ~%65'i taban alınarak gerçek kayıtlarla desteklenir)
+  const [mealType, setMealType] = useState<"aksam" | "kahvalti">("aksam");
+
+  const selectedMealTodayVarCount = useMemo(() => {
+    const todayKey = getTodayDateKey();
+    return mealAttendance.filter(
+      (a) =>
+        a.date === todayKey &&
+        a.status === "var" &&
+        (a.mealType || "aksam") === mealType
+    ).length;
+  }, [mealAttendance, mealType]);
+
+  // Ortalama günlük öğrenci katılım hesabı (seçili öğüne göre gerçek kayıtlarla desteklenir)
   const avgAttendanceCount = useMemo(() => {
     const baselineExpected = Math.max(13, Math.round((totalStudents || 20) * 0.65));
-    const varRecords = mealAttendance.filter((a) => a.status === "var");
+    const varRecords = mealAttendance.filter(
+      (a) => a.status === "var" && (a.mealType || "aksam") === mealType
+    );
     let meaningfulAvg = 0;
     if (varRecords.length > 0) {
       const byDate = new Map<string, number>();
@@ -107,20 +122,19 @@ export default function KitchenAiPlanner({
         topCounts.reduce((sum, c) => sum + c, 0) / Math.max(1, topCounts.length)
       );
     }
-    return Math.max(baselineExpected, meaningfulAvg, todayVarCount);
-  }, [mealAttendance, todayVarCount, totalStudents]);
+    return Math.max(baselineExpected, meaningfulAvg, selectedMealTodayVarCount);
+  }, [mealAttendance, mealType, selectedMealTodayVarCount, totalStudents]);
 
   const [attendeeCount, setAttendeeCount] = useState<number>(() =>
-    Math.max(todayVarCount, avgAttendanceCount)
+    Math.max(selectedMealTodayVarCount, avgAttendanceCount, todayVarCount)
   );
   const hasManualAttendeeEditRef = useRef(false);
 
   useEffect(() => {
     if (!hasManualAttendeeEditRef.current) {
-      setAttendeeCount(Math.max(todayVarCount, avgAttendanceCount));
+      setAttendeeCount(Math.max(selectedMealTodayVarCount, avgAttendanceCount));
     }
-  }, [todayVarCount, avgAttendanceCount]);
-  const [mealType, setMealType] = useState<"aksam" | "kahvalti">("aksam");
+  }, [selectedMealTodayVarCount, avgAttendanceCount]);
   const [customNote, setCustomNote] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [aiPlan, setAiPlan] = useState<AiMenuPlanResult | null>(null);
@@ -359,16 +373,16 @@ export default function KitchenAiPlanner({
               <button
                 type="button"
                 onClick={() => {
-                  if (todayVarCount <= 0) {
-                    showToast("Bugün henüz katılım işaretleyen öğrenci bulunmuyor.");
+                  if (selectedMealTodayVarCount <= 0) {
+                    showToast("Seçili öğün için bugün henüz katılım işaretleyen öğrenci bulunmuyor.");
                     return;
                   }
                   hasManualAttendeeEditRef.current = true;
-                  setAttendeeCount(todayVarCount);
+                  setAttendeeCount(selectedMealTodayVarCount);
                 }}
                 className="min-h-[44px] px-3.5 py-1.5 rounded-xl text-[11px] font-bold bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#0284C7] cursor-pointer transition-colors"
               >
-                Bugünkü Katılım ({todayVarCount})
+                Bugünkü Katılım ({selectedMealTodayVarCount})
               </button>
               <button
                 type="button"

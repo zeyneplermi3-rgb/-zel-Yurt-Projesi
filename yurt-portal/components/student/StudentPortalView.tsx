@@ -75,7 +75,10 @@ interface StudentPortalViewProps {
     updates: { kullaniciAdi?: string; eposta?: string; sifre?: string }
   ) => void;
   mealAttendance?: MealAttendanceRecord[];
-  onSaveMealAttendance?: (status: "var" | "yok") => void | boolean | Promise<boolean>;
+  onSaveMealAttendance?: (
+    status: "var" | "yok",
+    mealType?: "kahvalti" | "aksam"
+  ) => void | boolean | Promise<boolean>;
   mealRatings?: MealRatingRecord[];
   onSaveMealRating?: (rating: number, comment: string) => void;
   onRateMaintenanceTicket?: (id: string, satisfaction: "evet" | "hayir") => void;
@@ -331,76 +334,110 @@ export default function StudentPortalView({
       r.odaNo.replace(/\D/g, "") === odaNo!.replace(/\D/g, "")
   );
 
-  // Günlük yemek katılım (Varım / Yokum) tespiti ve durumu
+  // Öğün bazlı (Kahvaltı / Akşam Yemeği) katılım (Varım / Yokum) tespiti ve durumu
   const todayDateStr = getTodayDateKey();
-  const currentAttendance = mealAttendance?.find(
-    (a) =>
-      a.date === todayDateStr &&
-      ((Boolean(currentStudent?.id) &&
-        a.studentKey.toLowerCase() === `std:${currentStudent!.id}`.toLowerCase()) ||
-        (Boolean(currentStudent?.eposta) &&
-          a.studentKey.toLowerCase() === currentStudent!.eposta!.toLowerCase()) ||
-        a.studentKey.toLowerCase() === currentUser.name.toLowerCase() ||
-        a.studentName.toLowerCase() === currentUser.name.toLowerCase())
+  const isMyTodayAttendance = (a: MealAttendanceRecord) =>
+    a.date === todayDateStr &&
+    ((Boolean(currentStudent?.id) &&
+      a.studentKey.toLowerCase() === `std:${currentStudent!.id}`.toLowerCase()) ||
+      (Boolean(currentStudent?.eposta) &&
+        a.studentKey.toLowerCase() === currentStudent!.eposta!.toLowerCase()) ||
+      a.studentKey.toLowerCase() === currentUser.name.toLowerCase() ||
+      a.studentName.toLowerCase() === currentUser.name.toLowerCase());
+
+  const currentKahvaltiAttendance = mealAttendance?.find(
+    (a) => isMyTodayAttendance(a) && a.mealType === "kahvalti"
+  );
+  const currentAksamAttendance = mealAttendance?.find(
+    (a) => isMyTodayAttendance(a) && (a.mealType === "aksam" || !a.mealType)
   );
 
-  const isMenuPublished = Boolean(
-    dailyMenu &&
-    (!dailyMenu.tarih || dailyMenu.tarih === todayDateStr) &&
-    (dailyMenu.gorunumModu === "tek"
-      ? (dailyMenu.aktifOgun === "kahvalti"
-          ? Boolean(dailyMenu.kahvalti?.trim())
-          : Boolean(dailyMenu.aksam?.trim()))
-      : Boolean(dailyMenu.kahvalti?.trim() || dailyMenu.aksam?.trim()))
+  const isMenuForToday = Boolean(
+    dailyMenu && (!dailyMenu.tarih || dailyMenu.tarih === todayDateStr)
   );
+  const isKahvaltiPublished = Boolean(
+    isMenuForToday &&
+      (dailyMenu.gorunumModu === "birlikte" || dailyMenu.aktifOgun === "kahvalti") &&
+      dailyMenu.kahvalti?.trim()
+  );
+  const isAksamPublished = Boolean(
+    isMenuForToday &&
+      (dailyMenu.gorunumModu === "birlikte" || dailyMenu.aktifOgun === "aksam") &&
+      dailyMenu.aksam?.trim()
+  );
+  const isMenuPublished = isKahvaltiPublished || isAksamPublished;
 
-  const [draftAttendance, setDraftAttendance] = useState<"var" | "yok" | null>(null);
-  const selectedAttendance = draftAttendance ?? currentAttendance?.status ?? null;
-  const setSelectedAttendance = setDraftAttendance;
-  const [justSaved, setJustSaved] = useState(false);
-  const [isSavingAttendance, setIsSavingAttendance] = useState(false);
+  const [draftAttendanceByMeal, setDraftAttendanceByMeal] = useState<{
+    kahvalti: "var" | "yok" | null;
+    aksam: "var" | "yok" | null;
+  }>({ kahvalti: null, aksam: null });
+  const [justSavedByMeal, setJustSavedByMeal] = useState<{
+    kahvalti: boolean;
+    aksam: boolean;
+  }>({ kahvalti: false, aksam: false });
+  const [isSavingByMeal, setIsSavingByMeal] = useState<{
+    kahvalti: boolean;
+    aksam: boolean;
+  }>({ kahvalti: false, aksam: false });
 
-  const handleSelectAttendance = (status: "var" | "yok") => {
-    if (!isMenuPublished) {
-      showToast("Günün menüsü henüz yayınlanmadı. Menü yayınlandıktan sonra katılım bildirimi yapabilirsiniz.");
+  const handleSelectMealAttendance = (
+    mealType: "kahvalti" | "aksam",
+    status: "var" | "yok"
+  ) => {
+    const published =
+      mealType === "kahvalti" ? isKahvaltiPublished : isAksamPublished;
+    if (!published) {
+      showToast("Bu öğünün menüsü henüz yayınlanmadı.");
       return;
     }
-    if (isSavingAttendance) return;
-    setSelectedAttendance(status);
-    if (currentAttendance?.status !== status) {
-      setJustSaved(false);
+    if (isSavingByMeal[mealType]) return;
+    const existing =
+      mealType === "kahvalti" ? currentKahvaltiAttendance : currentAksamAttendance;
+    setDraftAttendanceByMeal((prev) => ({ ...prev, [mealType]: status }));
+    if (existing?.status !== status) {
+      setJustSavedByMeal((prev) => ({ ...prev, [mealType]: false }));
     }
   };
 
-  const handleSaveAttendance = async () => {
-    if (!isMenuPublished) {
-      showToast("Günün menüsü henüz yayınlanmadığı için katılım tercihi kaydedilemez.");
+  const handleSaveMealAttendanceForMeal = async (
+    mealType: "kahvalti" | "aksam"
+  ) => {
+    const published =
+      mealType === "kahvalti" ? isKahvaltiPublished : isAksamPublished;
+    const mealLabel =
+      mealType === "kahvalti" ? "Sabah Kahvaltısı" : "Akşam Yemeği";
+    if (!published) {
+      showToast(`${mealLabel} menüsü henüz yayınlanmadığı için katılım kaydedilemez.`);
       return;
     }
-    if (!selectedAttendance) {
+    const existing =
+      mealType === "kahvalti" ? currentKahvaltiAttendance : currentAksamAttendance;
+    const selected =
+      draftAttendanceByMeal[mealType] ?? existing?.status ?? null;
+    if (!selected) {
       showToast("Lütfen 'Varım' veya 'Yokum' seçeneklerinden birini işaretleyiniz.");
       return;
     }
-    if (isSavingAttendance) return;
+    if (isSavingByMeal[mealType]) return;
     if (!onSaveMealAttendance) {
-      setJustSaved(true);
+      setJustSavedByMeal((prev) => ({ ...prev, [mealType]: true }));
       return;
     }
-    setIsSavingAttendance(true);
+    setIsSavingByMeal((prev) => ({ ...prev, [mealType]: true }));
     try {
-      const result = await onSaveMealAttendance(selectedAttendance);
+      const result = await onSaveMealAttendance(selected, mealType);
       if (result === false) {
-        setJustSaved(false);
+        setJustSavedByMeal((prev) => ({ ...prev, [mealType]: false }));
         return;
       }
-      setJustSaved(true);
+      setJustSavedByMeal((prev) => ({ ...prev, [mealType]: true }));
       showToast(
-        selectedAttendance === "var"
-          ? "Yemek tercihiniz 'Varım (Katılacağım)' olarak kaydedildi!"
-          : "Yemek tercihiniz 'Yokum (Katılmayacağım)' olarak kaydedildi!"
+        selected === "var"
+          ? `${mealLabel} tercihiniz 'Varım (Katılacağım)' olarak kaydedildi!`
+          : `${mealLabel} tercihiniz 'Yokum (Katılmayacağım)' olarak kaydedildi!`
       );
     } finally {
-      setIsSavingAttendance(false);
+      setIsSavingByMeal((prev) => ({ ...prev, [mealType]: false }));
     }
   };
 
@@ -817,111 +854,172 @@ export default function StudentPortalView({
               )
             )}
 
-            {/* Yemek Katılım Bildirimi (Varım / Yokum & Kaydet) */}
+            {/* Öğün Bazlı Yemek Katılım Bildirimi (Kahvaltı ve Akşam Ayrı Ayrı Varım / Yokum) */}
             {yurtSettings.yemekKatilimAktif !== false && (
               <div className="pt-3 border-t border-[#E2E8F0] dark:border-[#334155] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                    Yemek Katılımı
-                  </span>
-                  {isMenuPublished && currentAttendance?.status && (
-                    <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${currentAttendance.status === "var"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                          : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-                        }`}
-                    >
-                      Seçim: {currentAttendance.status === "var" ? "Varım" : "Yokum"}
-                    </span>
-                  )}
-                </div>
-
                 {!isMenuPublished ? (
-                  <div className="p-3.5 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 rounded-2xl flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                      </svg>
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                        Yemek Katılımı
+                      </span>
                     </div>
-                    <div className="text-xs">
-                      <p className="font-bold text-amber-900 dark:text-amber-300">
-                        Menü Henüz Yayınlanmadı
-                      </p>
-                      <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
-                        Günün yemek menüsü yurt yönetimi tarafından yayınlandıktan sonra katılım tercihinizi kaydedebilirsiniz.
-                      </p>
+                    <div className="p-3.5 bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 rounded-2xl flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                      </div>
+                      <div className="text-xs">
+                        <p className="font-bold text-amber-900 dark:text-amber-300">
+                          Menü Henüz Yayınlanmadı
+                        </p>
+                        <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
+                          Günün yemek menüsü yurt yönetimi tarafından yayınlandıktan sonra katılım tercihinizi kaydedebilirsiniz.
+                        </p>
+                      </div>
                     </div>
+                  </>
+                ) : (
+                  <div
+                    className={`grid grid-cols-1 ${
+                      isKahvaltiPublished && isAksamPublished ? "md:grid-cols-2" : ""
+                    } gap-3`}
+                  >
+                    {(
+                      [
+                        isKahvaltiPublished
+                          ? {
+                              mealType: "kahvalti" as const,
+                              title: "Sabah Kahvaltısı Katılımı",
+                              existing: currentKahvaltiAttendance,
+                            }
+                          : null,
+                        isAksamPublished
+                          ? {
+                              mealType: "aksam" as const,
+                              title: "Akşam Yemeği Katılımı",
+                              existing: currentAksamAttendance,
+                            }
+                          : null,
+                      ].filter(Boolean) as Array<{
+                        mealType: "kahvalti" | "aksam";
+                        title: string;
+                        existing: MealAttendanceRecord | undefined;
+                      }>
+                    ).map(({ mealType, title, existing }) => {
+                      const selected =
+                        draftAttendanceByMeal[mealType] ?? existing?.status ?? null;
+                      const isSaving = isSavingByMeal[mealType];
+                      const isSaved = Boolean(
+                        justSavedByMeal[mealType] ||
+                          (existing?.status && existing.status === selected)
+                      );
+                      const isUpdate = Boolean(
+                        existing?.status && selected && existing.status !== selected
+                      );
+
+                      return (
+                        <div
+                          key={mealType}
+                          className="p-3 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A]/60 border border-[#E2E8F0] dark:border-[#334155] space-y-2.5 min-w-0"
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                              {title}
+                            </span>
+                            {existing?.status && (
+                              <span
+                                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                  existing.status === "var"
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                                    : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                                }`}
+                              >
+                                Seçim: {existing.status === "var" ? "Varım" : "Yokum"}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectMealAttendance(mealType, "var")}
+                              className={`flex-1 min-w-[88px] py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer min-h-[44px] active:scale-95 ${
+                                selected === "var"
+                                  ? "bg-emerald-600 text-white shadow-xs font-black ring-2 ring-emerald-500/30"
+                                  : "bg-white dark:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] hover:border-emerald-500"
+                              }`}
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full ${
+                                  selected === "var" ? "bg-white" : "bg-emerald-500"
+                                }`}
+                              />
+                              Varım
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleSelectMealAttendance(mealType, "yok")}
+                              className={`flex-1 min-w-[88px] py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer min-h-[44px] active:scale-95 ${
+                                selected === "yok"
+                                  ? "bg-rose-600 text-white shadow-xs font-black ring-2 ring-rose-500/30"
+                                  : "bg-white dark:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] hover:border-rose-500"
+                              }`}
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full ${
+                                  selected === "yok" ? "bg-white" : "bg-rose-500"
+                                }`}
+                              />
+                              Yokum
+                            </button>
+
+                            {isSaving ? (
+                              <button
+                                type="button"
+                                disabled
+                                className="w-full sm:w-auto px-4 py-2 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[#0284C7] dark:text-sky-300 font-bold text-xs sm:text-sm rounded-xl shadow-xs min-h-[44px] flex items-center justify-center gap-1.5 cursor-wait"
+                              >
+                                <span>Kaydediliyor...</span>
+                              </button>
+                            ) : isSaved ? (
+                              <button
+                                type="button"
+                                disabled
+                                className="w-full sm:w-auto px-4 py-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700/60 text-emerald-700 dark:text-emerald-300 font-bold text-xs sm:text-sm rounded-xl shadow-xs min-h-[44px] flex items-center justify-center gap-1.5 cursor-default transition-all"
+                              >
+                                <svg
+                                  className="w-4 h-4 stroke-[2.5]"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M5 13l4 4L19 7"
+                                  />
+                                </svg>
+                                <span>Kaydedildi</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleSaveMealAttendanceForMeal(mealType)}
+                                disabled={!selected}
+                                className="w-full sm:w-auto px-5 py-2 bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm rounded-xl cursor-pointer transition-all shadow-xs active:scale-95 min-h-[44px] flex items-center justify-center gap-1.5"
+                              >
+                                <span>{isUpdate ? "Güncelle" : "Kaydet"}</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                ) : (() => {
-                  const isSaved = Boolean(
-                    justSaved ||
-                    (currentAttendance?.status && currentAttendance.status === selectedAttendance)
-                  );
-                  const isUpdate = Boolean(
-                    currentAttendance?.status && selectedAttendance && currentAttendance.status !== selectedAttendance
-                  );
-
-                  return (
-                    <div className="flex items-center gap-2">
-                      {/* Varım Butonu */}
-                      <button
-                        type="button"
-                        onClick={() => handleSelectAttendance("var")}
-                        className={`flex-1 py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer min-h-[44px] active:scale-95 ${selectedAttendance === "var"
-                            ? "bg-emerald-600 text-white shadow-xs font-black ring-2 ring-emerald-500/30"
-                            : "bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] hover:border-emerald-500"
-                          }`}
-                      >
-                        <span className={`w-2 h-2 rounded-full ${selectedAttendance === "var" ? "bg-white" : "bg-emerald-500"}`} />
-                        Varım
-                      </button>
-
-                      {/* Yokum Butonu */}
-                      <button
-                        type="button"
-                        onClick={() => handleSelectAttendance("yok")}
-                        className={`flex-1 py-2 px-3 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer min-h-[44px] active:scale-95 ${selectedAttendance === "yok"
-                            ? "bg-rose-600 text-white shadow-xs font-black ring-2 ring-rose-500/30"
-                            : "bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F1F5F9] border border-[#E2E8F0] dark:border-[#334155] hover:border-rose-500"
-                          }`}
-                      >
-                        <span className={`w-2 h-2 rounded-full ${selectedAttendance === "yok" ? "bg-white" : "bg-rose-500"}`} />
-                        Yokum
-                      </button>
-
-                      {/* Kaydet / Kaydedildi / Kaydediliyor Butonu */}
-                      {isSavingAttendance ? (
-                        <button
-                          type="button"
-                          disabled
-                          className="px-4 py-2 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[#0284C7] dark:text-sky-300 font-bold text-xs sm:text-sm rounded-xl shadow-xs min-h-[44px] flex items-center justify-center gap-1.5 cursor-wait"
-                        >
-                          <span>Kaydediliyor...</span>
-                        </button>
-                      ) : isSaved ? (
-                        <button
-                          type="button"
-                          disabled
-                          className="px-4 py-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700/60 text-emerald-700 dark:text-emerald-300 font-bold text-xs sm:text-sm rounded-xl shadow-xs min-h-[44px] flex items-center justify-center gap-1.5 cursor-default transition-all"
-                        >
-                          <svg className="w-4 h-4 stroke-[2.5]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                          </svg>
-                          <span>Kaydedildi</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleSaveAttendance}
-                          disabled={!selectedAttendance}
-                          className="px-5 py-2 bg-[#0284C7] hover:bg-[#0369A1] disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm rounded-xl cursor-pointer transition-all shadow-xs active:scale-95 min-h-[44px] flex items-center justify-center gap-1.5"
-                        >
-                          <span>{isUpdate ? "Güncelle" : "Kaydet"}</span>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })()}
+                )}
               </div>
             )}
 

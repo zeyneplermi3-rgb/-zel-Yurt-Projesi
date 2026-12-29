@@ -104,6 +104,7 @@ export interface MealAttendanceRecord {
   studentKey: string;
   studentName: string;
   date: string; // YYYY-MM-DD
+  mealType?: "kahvalti" | "aksam";
   status: "var" | "yok";
   updatedAt: string;
 }

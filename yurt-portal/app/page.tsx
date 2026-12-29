@@ -172,6 +172,7 @@ interface DbMealAttendanceRow {
   student_key: string;
   student_name: string;
   date: string;
+  meal_type?: string | null;
   status: string;
   updated_at: string;
 }
@@ -776,9 +777,10 @@ export default function Home() {
     aksam?: ReturnType<typeof setTimeout>;
   }>({});
 
-  // Günlük Yemek Katılım Bildirimi State'i (Öğrenci Varım / Yokum tercihleri)
+  // Günlük Yemek Katılım Bildirimi State'i (Öğrenci Kahvaltı / Akşam Varım - Yokum tercihleri)
   const [mealAttendance, setMealAttendance] = useState<MealAttendanceRecord[]>([]);
   const [isAttendanceListOpen, setIsAttendanceListOpen] = useState(false);
+  const [attendanceMealFilter, setAttendanceMealFilter] = useState<"kahvalti" | "aksam">("aksam");
 
   // Günlük Yemek Menüsü Değerlendirme & Yorum State'i (Öğrenci 1-5 Yıldız ve Geri Bildirimleri)
   const [mealRatings, setMealRatings] = useState<MealRatingRecord[]>([]);
@@ -786,11 +788,32 @@ export default function Home() {
   // Mutfak Stok Envanteri State'i (Yapay Zeka Menü & Maliyet Planlayıcı)
   const [kitchenStock, setKitchenStock] = useState<KitchenStockItem[]>([]);
 
-  // Günün yemek katılım hesaplamaları (Müdürün göreceği sayılar)
+  // Günün yemek katılım hesaplamaları (Müdürün öğün bazlı göreceği sayılar)
   const todayMealDateKey = getTodayDateKey();
-  const todayMealAttendance = useMemo(() => {
+  const todayAllMealAttendance = useMemo(() => {
     return mealAttendance.filter((a) => a.date === todayMealDateKey);
   }, [mealAttendance, todayMealDateKey]);
+
+  const effectiveManagerAttendanceMeal: "kahvalti" | "aksam" =
+    dailyMenu.gorunumModu === "tek" ? dailyMenu.aktifOgun : attendanceMealFilter;
+
+  const todayKahvaltiVarCount = useMemo(() => {
+    return todayAllMealAttendance.filter(
+      (a) => a.mealType === "kahvalti" && a.status === "var"
+    ).length;
+  }, [todayAllMealAttendance]);
+
+  const todayAksamVarCount = useMemo(() => {
+    return todayAllMealAttendance.filter(
+      (a) => (a.mealType || "aksam") === "aksam" && a.status === "var"
+    ).length;
+  }, [todayAllMealAttendance]);
+
+  const todayMealAttendance = useMemo(() => {
+    return todayAllMealAttendance.filter(
+      (a) => (a.mealType || "aksam") === effectiveManagerAttendanceMeal
+    );
+  }, [todayAllMealAttendance, effectiveManagerAttendanceMeal]);
 
   const attendingCount = useMemo(() => {
     return todayMealAttendance.filter((a) => a.status === "var").length;
@@ -1366,6 +1389,7 @@ export default function Home() {
         studentKey: a.student_key,
         studentName: a.student_name,
         date: a.date,
+        mealType: a.meal_type === "kahvalti" ? "kahvalti" : "aksam",
         status: a.status as "var" | "yok",
         updatedAt: a.updated_at,
       }));
@@ -4084,23 +4108,24 @@ export default function Home() {
     }
   };
 
-  // Günlük yemek katılım tercihini kaydet (Öğrenci Varım / Yokum tercihi)
+  // Öğün bazlı yemek katılım tercihini kaydet (Öğrenci Kahvaltı / Akşam Varım - Yokum tercihi)
   const handleSaveMealAttendance = async (
     status: "var" | "yok",
+    mealType: "kahvalti" | "aksam" = "aksam",
     studentName?: string,
     studentKey?: string
   ): Promise<boolean> => {
-    const isMenuPublished = Boolean(
+    const isTargetMealPublished = Boolean(
       dailyMenu &&
-      (dailyMenu.gorunumModu === "tek"
-        ? (dailyMenu.aktifOgun === "kahvalti"
-            ? Boolean(dailyMenu.kahvalti?.trim())
-            : Boolean(dailyMenu.aksam?.trim()))
-        : Boolean(dailyMenu.kahvalti?.trim() || dailyMenu.aksam?.trim()))
+        (mealType === "kahvalti"
+          ? (dailyMenu.gorunumModu === "birlikte" || dailyMenu.aktifOgun === "kahvalti") &&
+            Boolean(dailyMenu.kahvalti?.trim())
+          : (dailyMenu.gorunumModu === "birlikte" || dailyMenu.aktifOgun === "aksam") &&
+            Boolean(dailyMenu.aksam?.trim()))
     );
 
-    if (!isMenuPublished) {
-      showToast("Günün menüsü henüz yayınlanmadığı için katılım tercihi kaydedilemez.");
+    if (!isTargetMealPublished) {
+      showToast("Bu öğünün menüsü henüz yayınlanmadığı için katılım tercihi kaydedilemez.");
       return false;
     }
 
@@ -4134,6 +4159,7 @@ export default function Home() {
       (r) =>
         !(
           r.date === today &&
+          (r.mealType || "aksam") === mealType &&
           (r.studentKey.toLowerCase() === sKey.toLowerCase() ||
             r.studentName.toLowerCase() === sName.toLowerCase())
         )
@@ -4147,6 +4173,7 @@ export default function Home() {
       studentKey: sKey,
       studentName: sName,
       date: today,
+      mealType: mealType,
       status: status,
       updatedAt: timeStr,
     };
@@ -4165,6 +4192,7 @@ export default function Home() {
         student_key: newRecord.studentKey,
         student_name: newRecord.studentName,
         date: newRecord.date,
+        meal_type: mealType,
         status: newRecord.status,
         updated_at: newRecord.updatedAt,
       },
@@ -6459,13 +6487,13 @@ export default function Home() {
                     {/* 3. Günlük Yemeğe Katılım Durumu Kartı (Sadece Aktifken Görünür) */}
                     {yurtSettings.yemekKatilimAktif !== false && (
                       <div className="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-[#334155] p-4 sm:p-5 rounded-2xl sm:rounded-3xl space-y-3.5 shadow-xs transition-colors">
-                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0] dark:border-[#334155]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0] dark:border-[#334155]">
                           <div className="flex items-center gap-2">
                             <h3 className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                               Yemek Katılımı
                             </h3>
                             <span className="text-xs text-[#64748B] dark:text-[#94A3B8]">
-                              Bugün
+                              Bugün • {effectiveManagerAttendanceMeal === "kahvalti" ? "Kahvaltı" : "Akşam Yemeği"}
                             </span>
                           </div>
                           <button
@@ -6476,6 +6504,33 @@ export default function Home() {
                             Menüye Git →
                           </button>
                         </div>
+
+                        {dailyMenu.gorunumModu === "birlikte" && (
+                          <div className="grid grid-cols-2 gap-2 p-1 bg-[#F8FAFC] dark:bg-[#0F172A] rounded-xl border border-[#E2E8F0] dark:border-[#334155]">
+                            <button
+                              type="button"
+                              onClick={() => setAttendanceMealFilter("kahvalti")}
+                              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                                effectiveManagerAttendanceMeal === "kahvalti"
+                                  ? "bg-[#0284C7] text-white shadow-2xs"
+                                  : "text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
+                              }`}
+                            >
+                              Sabah Kahvaltısı ({todayKahvaltiVarCount})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAttendanceMealFilter("aksam")}
+                              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                                effectiveManagerAttendanceMeal === "aksam"
+                                  ? "bg-[#0284C7] text-white shadow-2xs"
+                                  : "text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]"
+                              }`}
+                            >
+                              Akşam Yemeği ({todayAksamVarCount})
+                            </button>
+                          </div>
+                        )}
 
                         {/* 2 Sade Sayaç */}
                         <div className="grid grid-cols-2 gap-3">

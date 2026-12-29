@@ -961,7 +961,13 @@ export async function POST(req: NextRequest) {
       }
 
       case "meal_attendance_upsert": {
-        const row: Record<string, unknown> = { ...(p.row as Record<string, unknown>), yurt_id: yurtId };
+        const rawRow = (p.row || {}) as Record<string, unknown>;
+        const mealType = rawRow.meal_type === "kahvalti" ? "kahvalti" : "aksam";
+        const row: Record<string, unknown> = {
+          ...rawRow,
+          meal_type: mealType,
+          yurt_id: yurtId,
+        };
         if (session.role === "ogrenci") {
           const selfRow = await resolveAuthenticatedStudent(supabase, yurtId, session);
           row.student_name = selfRow?.ad_soyad || session.name;
@@ -971,7 +977,7 @@ export async function POST(req: NextRequest) {
         }
         const { error } = await supabase
           .from("yemek_katilim")
-          .upsert(row, { onConflict: "student_key,date" });
+          .upsert(row, { onConflict: "student_key,date,meal_type" });
         if (error) return dbErrorResponse(action, error, "Yemek katılım bilgisi kaydedilemedi.");
         return NextResponse.json({ ok: true });
       }
