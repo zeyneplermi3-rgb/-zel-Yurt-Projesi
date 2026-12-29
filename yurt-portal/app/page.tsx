@@ -9558,7 +9558,7 @@ export default function Home() {
         )}
       </main>
 
-      <footer className="mt-auto border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] px-4 py-3 mb-20 md:mb-0 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
+      <footer className="ios-bottom-spacer mt-auto border-t border-[#E2E8F0] dark:border-[#1E293B] bg-[#F8FAFC] dark:bg-[#0B1220] px-4 py-3 mb-20 md:mb-0 text-center text-xs text-[#64748B] dark:text-[#94A3B8]">
         Yurtify • Bilgi & Otomasyon Sistemi
       </footer>
       </div>
@@ -9568,7 +9568,7 @@ export default function Home() {
       {/* ======================================================== */}
       {currentUser.role === "yonetici" && (
         <nav
-          className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] shadow-lg px-2 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] transform translate-z-0 select-none touch-none"
+          className="ios-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] shadow-lg px-2 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] transform translate-z-0 select-none touch-none"
           aria-label="Yönetici Alt Menü"
         >
           <div className="flex items-center justify-around gap-0.5 max-w-lg mx-auto">
@@ -9609,7 +9609,7 @@ export default function Home() {
       {/* ======================================================== */}
       {currentUser.role === "ogrenci" && (
         <nav
-          className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] shadow-lg px-2 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] transform translate-z-0 select-none touch-none"
+          className="ios-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#1E293B] shadow-lg px-2 py-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] transform translate-z-0 select-none touch-none"
           aria-label="Öğrenci Alt Menü"
         >
           <div className="flex items-center justify-around gap-1 max-w-lg mx-auto">
